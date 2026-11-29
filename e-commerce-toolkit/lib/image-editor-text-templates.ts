@@ -524,7 +524,9 @@ export function placePosterTemplateFromDecompose(
     layers: SellingPosterDecomposeLayer[];
     exportW: number;
     exportH: number;
-    /** 底图为整张模板 cover 时，跳过大面积 block，避免与底图双重复合 */
+    /** 中栏仅白底，背景也进叠层（与卖点取消组合后一致） */
+    layersOnlyCanvas?: boolean;
+    /** @deprecated 仅 legacy：整图当底时跳过大 block */
     fullTemplateBase?: boolean;
   },
 ): { doc: ImageEditorTextDocument; layerId: string; layerIds: string[]; groupId: string } {
@@ -536,8 +538,14 @@ export function placePosterTemplateFromDecompose(
   let next = doc;
   const layerIds: string[] = [];
   let textId = "";
-  const foreground = posterDecomposeForegroundLayersForBase(input.layers, Boolean(input.fullTemplateBase));
-  const ordered = [...foreground].sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
+  const toPlace = input.layersOnlyCanvas
+    ? input.layers
+    : posterDecomposeForegroundLayersForBase(input.layers, Boolean(input.fullTemplateBase));
+  const ordered = [...toPlace].sort((a, b) => {
+    const az = a.role === "background" ? -1 : a.z ?? 0;
+    const bz = b.role === "background" ? -1 : b.z ?? 0;
+    return az - bz;
+  });
   for (const piece of ordered) {
     if (piece.role === "text" && !sellingDecomposeLayerUsesRaster(piece) && piece.w * piece.h > 0.08) continue;
     const id = newOverlayLayerId(next.overlay);

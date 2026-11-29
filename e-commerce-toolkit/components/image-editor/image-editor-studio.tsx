@@ -139,12 +139,7 @@ import {
   placePosterTemplateFromDecompose,
   replaceSellingGroupWithDecompose,
 } from "@/lib/image-editor-text-templates";
-import {
-  posterDecomposeBackgroundLayer,
-  posterDecomposeBackgroundUrl,
-  posterDecomposePackViable,
-  posterShouldUseBackgroundOnlyBase,
-} from "@/lib/image-editor-poster-pieces";
+import { posterDecomposeBackgroundUrl, posterDecomposePackViable } from "@/lib/image-editor-poster-pieces";
 import {
   ensurePosterTemplateDecompose,
   ensureSellingPosterDecompose,
@@ -2372,22 +2367,9 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
 
           if (posterDecomposePackViable(pack)) {
             bgPreview = posterDecomposeBackgroundUrl(pack, src);
-            const bgOnlyBase = posterShouldUseBackgroundOnlyBase(pack);
-            const baseSrc = bgOnlyBase ? bgPreview : src;
-            if (!bgOnlyBase && posterDecomposeBackgroundLayer(pack)) {
-              toast({
-                title: "主体未单独分层",
-                message: "人物可能未拆出，已用整张模板作底；可重试拆层或换模板。",
-              });
-            }
-            const baseData = await urlToDataUrl(baseSrc);
-            const baseImg = await loadImage(baseData);
-            const fittedBg = fitImageCoverToCanvasDataUrl(baseImg, w, h);
-            if (fittedBg) {
-              canvasUrl = fittedBg;
-              setImageUrl(fittedBg);
-              setDisplayUrl(fittedBg);
-            }
+            canvasUrl = url;
+            setImageUrl(url);
+            setDisplayUrl(url);
             setNaturalW(w);
             setNaturalH(h);
 
@@ -2399,7 +2381,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
               layers: pack.layers,
               exportW: w,
               exportH: h,
-              fullTemplateBase: !bgOnlyBase,
+              layersOnlyCanvas: true,
             });
             if (placed.layerIds.length) {
               placedDoc = placed.doc;
@@ -3185,7 +3167,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
 
           <div
             className={cn(
-              "flex min-h-0 w-full shrink-0 flex-col overflow-hidden border-t border-[var(--ie-border-soft)] lg:h-full lg:w-[300px] lg:self-stretch lg:border-l lg:border-t-0",
+              "flex min-h-0 w-full shrink-0 flex-col overflow-x-visible overflow-y-hidden border-t border-[var(--ie-border-soft)] lg:h-full lg:w-[300px] lg:self-stretch lg:border-l lg:border-t-0",
               (!rightPanelOpen || cutoutOpen || inpaintOpen || outpaintOpen || aiGenOpen) && "hidden",
             )}
           >

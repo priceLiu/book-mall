@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeftRight, Crop, FlipHorizontal2, Focus, Sparkles } from "lucide-react";
 
 import { useDialogs } from "@/components/dialogs/dialog-provider";
@@ -36,6 +37,23 @@ export function ImageEditorPosterCanvasRightPanel({
   const [bgTab, setBgTab] = useState<BgTab>("image");
   const [bgColor, setBgColor] = useState("#ffffff");
   const [bgOpacity, setBgOpacity] = useState(100);
+  const bgThumbRef = useRef<HTMLDivElement>(null);
+  const [bgZoom, setBgZoom] = useState<{ left: number; top: number; width: number } | null>(null);
+
+  const openBgZoom = useCallback(() => {
+    const el = bgThumbRef.current;
+    if (!el || !previewUrl) return;
+    const r = el.getBoundingClientRect();
+    const popW = Math.min(300, Math.round(window.innerWidth * 0.42));
+    const gap = 14;
+    let left = r.left - popW - gap;
+    if (left < 10) left = r.right + gap;
+    if (left + popW > window.innerWidth - 10) left = Math.max(10, window.innerWidth - popW - 10);
+    const top = Math.min(window.innerHeight - 24, Math.max(12, r.top + r.height / 2));
+    setBgZoom({ left, top, width: popW });
+  }, [previewUrl]);
+
+  const closeBgZoom = useCallback(() => setBgZoom(null), []);
 
   return (
     <aside className="ecom-scrollbar-thin flex min-h-0 w-full shrink-0 flex-col gap-4 overflow-y-auto border-[var(--ie-border-soft)] bg-[var(--ie-cream)] p-4 lg:w-[300px] lg:border-l">
@@ -146,13 +164,49 @@ export function ImageEditorPosterCanvasRightPanel({
           </label>
         ) : (
           <div className="space-y-2">
-            <div className="flex aspect-square w-full max-w-[140px] items-center justify-center overflow-hidden rounded-lg border border-[var(--ie-border-soft)] bg-[var(--ie-cream-muted)]">
-              {previewUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={previewUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="text-[10px] text-[var(--ie-subtle)]">暂无背景</span>
-              )}
+            <div
+              ref={bgThumbRef}
+              className={cn("relative mx-auto w-full max-w-[168px]", previewUrl && "cursor-zoom-in")}
+              onMouseEnter={openBgZoom}
+              onMouseLeave={closeBgZoom}
+              onFocus={openBgZoom}
+              onBlur={closeBgZoom}
+            >
+              <div
+                className={cn(
+                  "flex w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--ie-border-soft)] bg-white shadow-sm transition-shadow",
+                  bgZoom && "border-[#3b82f6]/35 shadow-md",
+                )}
+                style={{
+                  aspectRatio:
+                    width > 0 && height > 0 ? `${Math.round(width)} / ${Math.round(height)}` : "3 / 4",
+                }}
+              >
+                {previewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={previewUrl} alt="" className="h-full w-full object-contain" draggable={false} />
+                ) : (
+                  <span className="px-2 py-6 text-[10px] text-[var(--ie-subtle)]">暂无背景</span>
+                )}
+              </div>
+              {bgZoom && previewUrl && typeof document !== "undefined"
+                ? createPortal(
+                    <div
+                      className="pointer-events-none fixed z-[10000] -translate-y-1/2 rounded-xl border border-[var(--ie-border-soft)] bg-white p-2 shadow-2xl"
+                      style={{ left: bgZoom.left, top: bgZoom.top, width: bgZoom.width }}
+                      aria-hidden
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={previewUrl}
+                        alt=""
+                        className="block max-h-[min(72vh,560px)] w-full rounded-lg object-contain"
+                        draggable={false}
+                      />
+                    </div>,
+                    document.body,
+                  )
+                : null}
             </div>
             <button
               type="button"
