@@ -15,6 +15,7 @@ import {
   computeCanvasSizeFromHandleDrag,
   frameScaleFromElement,
   placeImageInCanvas,
+  resizeDragAnchorShift,
   type ImageEditorFrameResizeHandleId,
 } from "@/lib/image-editor-frame-resize";
 import {
@@ -82,6 +83,8 @@ type Props = {
   onShapeMaskConfirm?: () => void;
   onShapeMaskRotateDeg?: (deg: number) => void;
   onCanvasResize?: (width: number, height: number) => void;
+  /** 右栏改尺寸、换图、适应屏幕时递增，预览重新按画布比例适配视口。拖手柄不递增。 */
+  canvasFitNonce?: number;
   onShapeMaskResize?: (width: number, height: number) => void;
   onCanvasDragActiveChange?: (active: boolean) => void;
   onClearImage?: () => void;
@@ -101,7 +104,25 @@ type Props = {
   onTextCopyStyle?: (id: string) => void;
   onTextAiFlower?: (id: string) => void;
   eraseOverlay?: ReactNode;
+  /** 海报空白页：不展示「打开图片」上传引导 */
+  emptyVariant?: "default" | "poster";
+  /** 海报设计 · 画布按真实比例自适应视口，无外框描边 */
+  posterCanvasFrame?: boolean;
 };
+
+function containFrameSize(availW: number, availH: number, aspect: number, zoomPct: number) {
+  let w = Math.min(availW, availH * aspect);
+  let h = w / Math.max(0.01, aspect);
+  if (h > availH) {
+    h = availH;
+    w = h * aspect;
+  }
+  const z = zoomPct / 100;
+  return {
+    width: Math.max(1, Math.round(w * z)),
+    height: Math.max(1, Math.round(h * z)),
+  };
+}
 
 type LayerPanelRow = {
   key: string;
@@ -193,6 +214,49 @@ function composeFrameImageStyle(base: string, correction?: string, filter?: stri
   };
 }
 
+/** 挂在画布上方，宽度按内容撑开，避免小画布把「取消 / 确定」挤换行。 */
+function ImageEditorFrameActionBar({
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  busy?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div
+      className="pointer-events-none absolute left-1/2 top-0 z-[80] flex w-max max-w-none items-center gap-1 whitespace-nowrap rounded-full border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] px-1.5 py-1 shadow-md"
+      style={{ transform: "translate(-50%, calc(-100% - 14px))" }}
+    >
+      <button
+        type="button"
+        disabled={busy}
+        className="pointer-events-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] disabled:opacity-40"
+        onClick={(e) => {
+          e.stopPropagation();
+          onCancel();
+        }}
+      >
+        <X className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        取消
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        className="pointer-events-auto inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[var(--ie-ink)] px-2.5 py-1 text-[11px] text-[var(--ie-cream)] hover:opacity-90 disabled:opacity-40"
+        onClick={(e) => {
+          e.stopPropagation();
+          onConfirm();
+        }}
+      >
+        <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        确定
+      </button>
+    </div>
+  );
+}
+
 export function ImageEditorCanvasStage({
   imageUrl,
   displayUrl,
@@ -222,7 +286,6 @@ export function ImageEditorCanvasStage({
   frameOffsetX = 0,
   frameOffsetY = 0,
   onFrameOffset,
-  pasteReady,
   dragOver,
   dropZoneProps,
   onOpenFile,
@@ -232,6 +295,7 @@ export function ImageEditorCanvasStage({
   onShapeMaskConfirm,
   onShapeMaskRotateDeg,
   onCanvasResize,
+  canvasFitNonce = 0,
   onShapeMaskResize,
   onCanvasDragActiveChange,
   onClearImage,
@@ -251,6 +315,8 @@ export function ImageEditorCanvasStage({
   onTextCopyStyle,
   onTextAiFlower,
   eraseOverlay,
+  emptyVariant = "default",
+  posterCanvasFrame = false,
 }: Props) {
   const frameInteract = Boolean(shapeMaskInteract || canvasCropInteract);
   const empty = !imageUrl && !displayUrl;
@@ -354,13 +420,53 @@ export function ImageEditorCanvasStage({
   const savedShownRef = useRef<number | null>(null);
 
   const stageAspect =
-    resizeInteract && naturalWidth > 0 && naturalHeight > 0
-      ? naturalWidth / naturalHeight
+    resizeInteract && canvasWidth > 0 && canvasHeight > 0
+      ? canvasWidth / canvasHeight
       : frameInteract && naturalWidth > 0 && naturalHeight > 0
         ? naturalWidth / naturalHeight
         : canvasWidth > 0 && canvasHeight > 0
           ? canvasWidth / canvasHeight
           : 1;
+
+  /** 拖手柄期间冻结的「屏幕像素 / 画布像素」。空则按当前画布适配视口。 */
+  const resizeDragRef = useRef(false);
+  const [heldResizeScale, setHeldResizeScale] = useState<number | null>(null);
+  const [resizeDrag, setResizeDrag] = useState<{
+    handle: ImageEditorFrameResizeHandleId;
+    startW: number;
+    startH: number;
+    scaleX: number;
+    scaleY: number;
+  } | null>(null);
+
+  const resizeFitScale = useMemo(() => {
+    if (!resizeInteract || wellBox.w < 48 || wellBox.h < 48) return 0;
+    const padX = 28;
+    const padY = 72;
+    const availW = Math.max(1, wellBox.w - padX);
+    const availH = Math.max(1, wellBox.h - padY);
+    // 以原图像素为基准适配视口。选更小的尺寸时画布变小，不会被重新拉满成同一块。
+    const refW = naturalWidth > 0 ? naturalWidth : Math.max(1, canvasWidth);
+    const refH = naturalHeight > 0 ? naturalHeight : Math.max(1, canvasHeight);
+    return Math.min(availW / refW, availH / refH) * (zoom / 100);
+  }, [canvasHeight, canvasWidth, naturalHeight, naturalWidth, resizeInteract, wellBox.h, wellBox.w, zoom]);
+
+  useEffect(() => {
+    if (resizeDragRef.current) return;
+    setHeldResizeScale(null);
+  }, [canvasFitNonce, resizeInteract, zoom]);
+
+  const lastPosterAutoFitRef = useRef(0);
+
+  useEffect(() => {
+    if (canvasFitNonce < 1) return;
+    setZoom(100);
+    setFitAvail(0);
+    resizeDragRef.current = false;
+    setHeldResizeScale(null);
+  }, [canvasFitNonce]);
+
+  const resizeScale = heldResizeScale && heldResizeScale > 0 ? heldResizeScale : resizeFitScale;
 
   useEffect(() => {
     const el = wellRef.current;
@@ -391,20 +497,77 @@ export function ImageEditorCanvasStage({
   }, [empty, stageAspect, zoom]);
 
   const frameLayout = useMemo(() => {
-    const padX = 48;
+    const padX = posterCanvasFrame ? 8 : 16;
+    const padY = posterCanvasFrame ? 48 : 16;
     const availW = Math.max(1, wellBox.w - padX);
-    const width = Math.max(1, Math.round(availW * (zoom / 100)));
-    const height = Math.max(1, Math.round(width / stageAspect));
+    const availH = Math.max(1, wellBox.h - padY);
+    const aspect = stageAspect > 0 ? stageAspect : 1;
+    if (resizeInteract && canvasWidth > 0 && canvasHeight > 0 && resizeScale > 0) {
+      const width = Math.max(1, Math.round(canvasWidth * resizeScale));
+      const height = Math.max(1, Math.round(canvasHeight * resizeScale));
+      const shownZoom =
+        posterCanvasFrame && canvasWidth > 0
+          ? Math.max(1, Math.round((width / canvasWidth) * 100))
+          : fitAvail > 0
+            ? Math.max(1, Math.round((zoom * availW) / fitAvail))
+            : Math.round(zoom);
+      return { width, height, availW, shownZoom };
+    }
+    const { width, height } = containFrameSize(availW, availH, aspect, zoom);
     const shownZoom =
-      fitAvail > 0 ? Math.max(1, Math.round((zoom * availW) / fitAvail)) : Math.round(zoom);
+      posterCanvasFrame && canvasWidth > 0
+        ? Math.max(1, Math.round((width / canvasWidth) * 100))
+        : fitAvail > 0
+          ? Math.max(1, Math.round((zoom * availW) / fitAvail))
+          : Math.round(zoom);
     return { width, height, availW, shownZoom };
-  }, [fitAvail, stageAspect, wellBox.w, zoom]);
+  }, [
+    canvasHeight,
+    canvasWidth,
+    fitAvail,
+    posterCanvasFrame,
+    resizeInteract,
+    resizeScale,
+    stageAspect,
+    wellBox.h,
+    wellBox.w,
+    zoom,
+  ]);
 
   useEffect(() => {
-    if (wellBox.w > 48 && fitAvail === 0) setFitAvail(wellBox.w - 48);
-  }, [fitAvail, wellBox.w]);
+    if (wellBox.w < 48) return;
+    if (posterCanvasFrame) {
+      const base = Math.max(1, wellBox.w - 8);
+      if (fitAvail !== base) setFitAvail(base);
+      return;
+    }
+    if (fitAvail === 0) setFitAvail(wellBox.w - 48);
+  }, [fitAvail, posterCanvasFrame, wellBox.w]);
+
+  const posterZoomPads = () => ({
+    padX: 8,
+    padY: 48,
+    availW: Math.max(1, wellBox.w - 8),
+    availH: Math.max(1, wellBox.h - 48),
+  });
+
+  const internalZoomFromShown = (shown: number) => {
+    if (!posterCanvasFrame || canvasWidth < 1) return shown;
+    const { availW, availH } = posterZoomPads();
+    const fit100 = containFrameSize(availW, availH, stageAspect > 0 ? stageAspect : 1, 100);
+    if (fit100.width < 1) return 100;
+    return Math.min(400, Math.max(15, (shown / 100) * (canvasWidth / fit100.width) * 100));
+  };
 
   const stepShownZoom = (delta: number) => {
+    if (posterCanvasFrame && canvasWidth > 0) {
+      const { availW, availH } = posterZoomPads();
+      const fit100 = containFrameSize(availW, availH, stageAspect > 0 ? stageAspect : 1, 100);
+      const frameW = containFrameSize(availW, availH, stageAspect > 0 ? stageAspect : 1, zoom).width;
+      const shown = Math.round((frameW / canvasWidth) * 100);
+      setZoom(internalZoomFromShown(Math.min(400, Math.max(15, shown + delta))));
+      return;
+    }
     setZoom((z) => {
       const avail = Math.max(1, wellBox.w - 48);
       const base = fitAvail > 0 ? fitAvail : avail;
@@ -424,23 +587,46 @@ export function ImageEditorCanvasStage({
   }, [zoomMenu]);
 
   const applyShownZoom = (shown: number) => {
+    const next = Math.min(400, Math.max(15, shown));
+    if (posterCanvasFrame && canvasWidth > 0) {
+      setZoom(internalZoomFromShown(next));
+      return;
+    }
     const avail = Math.max(1, wellBox.w - 48);
     const base = fitAvail > 0 ? fitAvail : avail;
-    setZoom((Math.min(400, Math.max(15, shown)) * base) / avail);
+    setZoom((next * base) / avail);
   };
 
   const fitToScreen = () => {
-    const padX = 48;
-    const tallChrome = frameInteract || resizeInteract || correctionInteract;
-    const padY = tallChrome ? 136 : 88;
+    if (resizeInteract) {
+      resizeDragRef.current = false;
+      setHeldResizeScale(null);
+      setZoom(100);
+      setZoomMenu(false);
+      return;
+    }
+    const padX = posterCanvasFrame ? 8 : 48;
+    const tallChrome = frameInteract || correctionInteract;
+    const padY = posterCanvasFrame ? 48 : tallChrome ? 136 : 88;
     const availW = Math.max(1, wellBox.w - padX);
     const availH = Math.max(1, wellBox.h - padY);
     const aspect = stageAspect > 0 ? stageAspect : 1;
-    const fitW = Math.min(availW, availH * aspect);
+    const fit = containFrameSize(availW, availH, aspect, 100);
     const base = fitAvail > 0 ? fitAvail : availW;
-    applyShownZoom((fitW / base) * 100);
+    if (posterCanvasFrame) {
+      setZoom(100);
+    } else {
+      applyShownZoom((fit.width / base) * 100);
+    }
     setZoomMenu(false);
   };
+
+  useEffect(() => {
+    if (!posterCanvasFrame || canvasFitNonce < 1 || wellBox.w < 48 || wellBox.h < 48) return;
+    if (lastPosterAutoFitRef.current === canvasFitNonce) return;
+    lastPosterAutoFitRef.current = canvasFitNonce;
+    fitToScreen();
+  }, [canvasFitNonce, posterCanvasFrame, wellBox.h, wellBox.w]);
 
   const canvasSizeLabel =
     canvasWidth > 0 && canvasHeight > 0
@@ -488,20 +674,23 @@ export function ImageEditorCanvasStage({
     resizeInteract,
   ]);
 
-  const resizeFrameBox = useMemo(() => {
-    if (!resizePlace || frameLayout.width < 1 || resizePlace.w < 1) return null;
-    const scale = frameLayout.width / resizePlace.w;
-    return {
-      left: -resizePlace.x * scale,
-      top: -resizePlace.y * scale,
-      width: canvasWidth * scale,
-      height: canvasHeight * scale,
-    };
-  }, [canvasHeight, canvasWidth, frameLayout.width, resizePlace]);
+  const dragShift = resizeDrag
+    ? resizeDragAnchorShift(
+        resizeDrag.handle,
+        resizeDrag.startW,
+        resizeDrag.startH,
+        canvasWidth,
+        canvasHeight,
+        resizeDrag.scaleX,
+        resizeDrag.scaleY,
+      )
+    : { x: 0, y: 0 };
 
   const backdrop = baseDisplayUrl ?? displayUrl ?? imageUrl;
   const heldOriginal = comparing && compareUrl ? compareUrl : null;
-  const showCropResult = frameInteract && !cropDragging && Boolean(cropPreviewUrl);
+  /** 比例裁剪编辑中只压暗选区外的原图。白底裁切预览会把原图盖住。 */
+  const showCropResult =
+    frameInteract && !canvasCropInteract && !cropDragging && Boolean(cropPreviewUrl);
 
   const layerRows = useMemo(() => {
     const selected = selectedTextLayerIds?.length
@@ -553,7 +742,15 @@ export function ImageEditorCanvasStage({
       e.preventDefault();
       e.stopPropagation();
       const frame = e.currentTarget.closest("[data-ie-shape-frame]");
-      const { sx, sy } = frameScaleFromElement(frame, canvasWidth, canvasHeight);
+      const rect = frame?.getBoundingClientRect();
+      const measured =
+        rect && rect.width > 0 && canvasWidth > 0 ? rect.width / canvasWidth : resizeScale > 0 ? resizeScale : 1;
+      const scale = measured > 0 ? measured : 1;
+      const sx = 1 / scale;
+      const sy = 1 / scale;
+      resizeDragRef.current = true;
+      setHeldResizeScale(scale);
+      setResizeDrag({ handle, startW: canvasWidth, startH: canvasHeight, scaleX: scale, scaleY: scale });
       onCanvasDragActiveChange?.(true);
       const startX = e.clientX;
       const startY = e.clientY;
@@ -574,6 +771,8 @@ export function ImageEditorCanvasStage({
       };
       const end = (ev: PointerEvent) => {
         if (ev.pointerId !== pointerId) return;
+        resizeDragRef.current = false;
+        setResizeDrag(null);
         onCanvasDragActiveChange?.(false);
         document.removeEventListener("pointermove", onMove);
         document.removeEventListener("pointerup", end);
@@ -582,6 +781,11 @@ export function ImageEditorCanvasStage({
       document.addEventListener("pointermove", onMove);
       document.addEventListener("pointerup", end);
       document.addEventListener("pointercancel", end);
+      try {
+        e.currentTarget.setPointerCapture(pointerId);
+      } catch {
+        /* ignore */
+      }
     };
 
   const onMoveResizeDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -686,10 +890,6 @@ export function ImageEditorCanvasStage({
       ) : null}
 
       <div className={cn("relative min-h-0 min-w-0 flex-1", empty && "flex items-center justify-center p-6")}>
-        {backdrop && pasteReady ? (
-          <p className="pointer-events-none absolute left-0 right-0 top-2 z-[5] text-center text-[10px] text-[var(--ie-subtle)]">⌘V / Ctrl+V 粘贴图片 · 支持拖入文件</p>
-        ) : null}
-
         {backdrop ? (
           <>
           <div
@@ -698,14 +898,20 @@ export function ImageEditorCanvasStage({
           >
             <div
               className={cn(
-                "flex min-h-full w-max min-w-full items-center justify-center px-6 pb-16 pt-6",
-                (frameInteract || resizeInteract || correctionInteract) && "pb-20 pt-14",
+                "flex min-h-full w-max min-w-full items-center justify-center",
+                posterCanvasFrame ? "min-h-full px-0 py-8" : "px-2 py-2",
+                (frameInteract || resizeInteract || correctionInteract) && "px-3 pb-3 pt-16",
               )}
               style={pan.x || pan.y ? { transform: `translate(${pan.x}px, ${pan.y}px)` } : undefined}
             >
             <div
               className="relative shrink-0"
-              style={{ width: frameLayout.width, height: frameLayout.height }}
+              style={{
+                width: frameLayout.width,
+                height: frameLayout.height,
+                transform:
+                  dragShift.x || dragShift.y ? `translate(${dragShift.x}px, ${dragShift.y}px)` : undefined,
+              }}
             >
             {resizeInteract ? (
               <>
@@ -730,25 +936,30 @@ export function ImageEditorCanvasStage({
               className={cn(
                 "overflow-visible",
                 resizeInteract
-                  ? "absolute bg-white ring-2 ring-[var(--ie-border)]/70"
-                  : "relative h-full w-full rounded-xl border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] shadow-sm",
-                cropMode && !shapeMaskInteract && !resizeInteract && "ring-2 ring-[var(--ie-border)]/20",
+                  ? "absolute inset-0 bg-white ring-2 ring-[var(--ie-border)]/70"
+                  : canvasCropInteract
+                    ? "relative h-full w-full overflow-visible bg-transparent"
+                    : posterCanvasFrame
+                      ? "relative h-full w-full overflow-hidden bg-white shadow-none"
+                      : "relative h-full w-full rounded-xl border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] shadow-sm",
+                cropMode && !shapeMaskInteract && !resizeInteract && !canvasCropInteract && "ring-2 ring-[var(--ie-border)]/20",
               )}
-              style={
-                resizeInteract
-                  ? (resizeFrameBox ?? { left: 0, top: 0, width: "100%", height: "100%" })
-                  : undefined
-              }
             >
               {/* 底图固定：拖拽裁切框时不动 */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <div className={cn("absolute inset-0", resizeInteract && "overflow-hidden")}>
               <img
-                src={heldOriginal ?? (resizeInteract ? (imageUrl ?? backdrop) : backdrop)}
+                src={heldOriginal ?? ((resizeInteract || canvasCropInteract) ? (imageUrl ?? backdrop) : backdrop)}
                 alt="编辑底图"
                 className={cn(
                   "absolute",
-                  resizeInteract && resizePlace ? "max-w-none object-contain" : "inset-0 h-full w-full object-contain",
+                  resizeInteract && resizePlace
+                    ? "max-w-none object-contain"
+                    : canvasCropInteract
+                      ? "inset-0 h-full w-full object-cover"
+                      : posterCanvasFrame
+                        ? "inset-0 h-full w-full object-cover"
+                        : "inset-0 h-full w-full object-contain",
                   showCropResult && "opacity-0",
                 )}
                 style={
@@ -764,7 +975,13 @@ export function ImageEditorCanvasStage({
                           comparing ? undefined : filterStyle,
                         ),
                       }
-                    : composeFrameImageStyle("", liveCorrection, comparing ? undefined : filterStyle)
+                    : composeFrameImageStyle(
+                        canvasCropInteract
+                          ? `rotate(${rotateDeg}deg) scale(${flipH ? -1 : 1}, ${flipV ? -1 : 1})`
+                          : "",
+                        liveCorrection,
+                        comparing ? undefined : filterStyle,
+                      )
                 }
                 draggable={false}
               />
@@ -808,32 +1025,7 @@ export function ImageEditorCanvasStage({
                   }}
                 >
                   {canvasCropInteract && onShapeMaskCancel && onShapeMaskConfirm ? (
-                    <div className="pointer-events-none absolute -top-12 left-1/2 z-[40] flex -translate-x-1/2 items-center gap-1 rounded-full border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] px-1.5 py-1 shadow-md">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="pointer-events-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] disabled:opacity-40"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onShapeMaskCancel();
-                        }}
-                      >
-                        <X className="h-3.5 w-3.5" aria-hidden />
-                        取消
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[var(--ie-ink)] px-2.5 py-1 text-[11px] text-[var(--ie-cream)] hover:opacity-90 disabled:opacity-40"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onShapeMaskConfirm();
-                        }}
-                      >
-                        <Check className="h-3.5 w-3.5" aria-hidden />
-                        确定
-                      </button>
-                    </div>
+                    <ImageEditorFrameActionBar busy={busy} onCancel={onShapeMaskCancel} onConfirm={onShapeMaskConfirm} />
                   ) : null}
                   {canvasCropInteract ? <ImageEditorRectCropRuleGrid /> : null}
                   <div
@@ -958,32 +1150,7 @@ export function ImageEditorCanvasStage({
               )}
 
               {(resizeInteract || correctionInteract) && onShapeMaskCancel && onShapeMaskConfirm ? (
-                <div className="pointer-events-none absolute -top-12 left-1/2 z-[40] flex -translate-x-1/2 items-center gap-1 rounded-full border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] px-1.5 py-1 shadow-md">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className="pointer-events-auto inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] disabled:opacity-40"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onShapeMaskCancel();
-                    }}
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden />
-                    取消
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[var(--ie-ink)] px-2.5 py-1 text-[11px] text-[var(--ie-cream)] hover:opacity-90 disabled:opacity-40"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onShapeMaskConfirm();
-                    }}
-                  >
-                    <Check className="h-3.5 w-3.5" aria-hidden />
-                    确定
-                  </button>
-                </div>
+                <ImageEditorFrameActionBar busy={busy} onCancel={onShapeMaskCancel} onConfirm={onShapeMaskConfirm} />
               ) : null}
               {resizeInteract && onShapeMaskRotateDeg ? (
                 <button
@@ -997,7 +1164,7 @@ export function ImageEditorCanvasStage({
                 </button>
               ) : null}
               {resizeInteract && onCanvasResize ? (
-                <div className="pointer-events-none absolute inset-0 z-[40]">
+                <div className="pointer-events-none absolute inset-0 z-[60]">
                   {(
                     ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const
                   ).map((id) => (
@@ -1029,6 +1196,7 @@ export function ImageEditorCanvasStage({
                   extras={textExtras ?? {}}
                   naturalWidth={naturalWidth}
                   naturalHeight={naturalHeight}
+                  coordinatesFillFrame={posterCanvasFrame}
                   selectedLayerId={selectedTextLayerId ?? null}
                   selectedLayerIds={selectedTextLayerIds}
                   editingLayerId={editingTextLayerId ?? null}
@@ -1065,6 +1233,20 @@ export function ImageEditorCanvasStage({
             />
           ) : null}
           </>
+        ) : emptyVariant === "poster" ? (
+          <div className="flex flex-col items-center gap-3 text-center">
+            <div
+              className="max-h-[min(52vh,420px)] w-auto max-w-[min(72vw,280px)] rounded-lg border border-[var(--ie-border-soft)] bg-white shadow-sm"
+              style={{ aspectRatio: `${Math.max(1, canvasWidth)} / ${Math.max(1, canvasHeight)}` }}
+              aria-hidden
+            />
+            <p className="text-[11px] text-[var(--ie-subtle)]">
+              空白页 · {canvasWidth}×{canvasHeight}px
+            </p>
+            <p className="max-w-[240px] text-[11px] leading-relaxed text-[var(--ie-muted)]">
+              在左侧「模板」挑选样式，或使用「添加」投放素材与文字
+            </p>
+          </div>
         ) : (
           <div
             className={cn(
@@ -1243,7 +1425,7 @@ export function ImageEditorCanvasStage({
             className={cn(
               "inline-flex h-8 w-8 items-center justify-center rounded-lg border shadow-sm",
               hand
-                ? "border-[#0071e3] bg-[var(--ie-cream)] text-[#0071e3]"
+                ? "border-[#1d1d1f] bg-[var(--ie-cream)] text-[#1d1d1f]"
                 : "border-[var(--ie-border-soft)] bg-[var(--ie-cream)] text-[var(--ie-ink)]",
             )}
             onClick={() => {
@@ -1312,7 +1494,7 @@ export function ImageEditorCanvasStage({
                 type="button"
                 className={cn(
                   "min-w-10 px-1 text-center tabular-nums",
-                  (zoomMenu || zoomHint) && "text-[#0071e3]",
+                  (zoomMenu || zoomHint) && "text-[#1d1d1f]",
                 )}
                 aria-expanded={zoomMenu}
                 aria-label="缩放比例"

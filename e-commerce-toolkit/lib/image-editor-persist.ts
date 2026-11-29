@@ -1,5 +1,18 @@
+import type { ImageEditorOutpaintRatioId } from "@/lib/image-editor-outpaint-params";
 import type { ImageEditorAdjustTab, ImageEditorToolId } from "@/lib/image-editor-types";
+import type { ImageEditorPosterPage } from "@/lib/image-editor-poster-pages";
 import type { ImageEditorShapeMaskId } from "@/lib/image-editor-shape-catalog";
+import type { ImageLayerEditEntry, ImageLayerStack } from "@/lib/image-layer-types";
+
+/** 图片编辑器内的分层结果。关栏、再打开时直接恢复，不重新拆层。 */
+export type ImageEditorLayerSession = {
+  stack: ImageLayerStack | null;
+  editEntries: ImageLayerEditEntry[];
+  selectedLayerId: string | null;
+  mode: "layers" | "retouch";
+  retouchPrompt: string;
+  projectId: string | null;
+};
 
 export const IMAGE_EDITOR_SESSION_KEY = "ecom-image-editor-session-v1";
 export const IMAGE_EDITOR_SESSION_IMAGE_MAX = 4 * 1024 * 1024;
@@ -36,6 +49,18 @@ export type ImageEditorSessionSnapshot = {
   cutoutOpen?: boolean;
   cutoutSubject?: string;
   cutoutResultUrl?: string | null;
+  outpaintOpen?: boolean;
+  outpaintRatio?: ImageEditorOutpaintRatioId;
+  outpaintScale?: number;
+  /** 长按「对比」时显示的上一张图（扩图、重绘等生成前）。 */
+  compareBaseUrl?: string | null;
+  /** 图片分层是否开着，以及已拆出的图层（关左栏再打开不重新拆）。 */
+  layerOpen?: boolean;
+  layerSession?: ImageEditorLayerSession | null;
+  /** 海报设计 · 与图片编辑会话隔离 */
+  workspace?: "image" | "poster";
+  posterActivePageId?: string | null;
+  posterPages?: ImageEditorPosterPage[];
 };
 
 export function sessionCutoutResultUrl(url: string | null | undefined): string | null {

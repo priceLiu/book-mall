@@ -1,13 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Loader2, RotateCcw, ChevronUp, ChevronDown } from "lucide-react";
 
 import { useDialogs } from "@/components/dialogs/dialog-provider";
 import { EcomAssetPickerDialog } from "@/components/media/ecom-asset-picker-dialog";
+import { ImageEditorAddPanel } from "@/components/image-editor/image-editor-add-panel";
 import { ImageEditorAdjustPanel } from "@/components/image-editor/image-editor-adjust-panel";
 import { ImageEditorCanvasPanel } from "@/components/image-editor/image-editor-canvas-panel";
 import { ImageEditorCanvasStage } from "@/components/image-editor/image-editor-canvas-stage";
+import { ImageEditorTaskProgressBar } from "@/components/image-editor/image-editor-task-progress-bar";
 import { ImageEditorAiFlowerPanel } from "@/components/image-editor/image-editor-ai-flower-panel";
 import { ImageEditorTextInspector } from "@/components/image-editor/image-editor-text-inspector";
 import { ImageEditorTextPanel } from "@/components/image-editor/image-editor-text-panel";
@@ -32,8 +35,41 @@ import { ImageEditorCutoutWorkspace } from "@/components/image-editor/image-edit
 import { ImageEditorAiGenWorkspace } from "@/components/image-editor/image-editor-ai-gen-workspace";
 import { ImageEditorInpaintWorkspace } from "@/components/image-editor/image-editor-inpaint-workspace";
 import { ImageEditorOutpaintWorkspace } from "@/components/image-editor/image-editor-outpaint-workspace";
+import { ImageEditorLayerWorkspace } from "@/components/image-editor/image-editor-layer-workspace";
+import {
+  IMAGE_EDITOR_OUTPAINT_SCALE_DEFAULT,
+  isImageEditorOutpaintRatioId,
+  type ImageEditorOutpaintRatioId,
+} from "@/lib/image-editor-outpaint-params";
 import { ImageEditorBasicToolsPanel } from "@/components/image-editor/image-editor-basic-tools-panel";
+import { ImageEditorPosterCanvasRightPanel } from "@/components/image-editor/image-editor-poster-canvas-right-panel";
+import { ImageEditorPosterIdleRightPanel } from "@/components/image-editor/image-editor-poster-idle-right-panel";
+import { ImageEditorPosterPagesPanel } from "@/components/image-editor/image-editor-poster-pages-panel";
+import { ImageEditorPosterTemplatePanel } from "@/components/image-editor/image-editor-poster-template-panel";
+import { ImageEditorPosterTemplateReplaceDialog } from "@/components/image-editor/image-editor-poster-template-replace-dialog";
 import { ImageEditorToolRail } from "@/components/image-editor/image-editor-tool-rail";
+import type { PosterTemplateReplaceMode } from "@/components/image-editor/image-editor-poster-template-replace-dialog";
+import {
+  createImageEditorPosterPage,
+  insertPosterPageAfter,
+  type ImageEditorPosterPage,
+} from "@/lib/image-editor-poster-pages";
+import {
+  mergeActivePosterPageSnapshot,
+  parsePosterPageTextDocument,
+  posterPagesJsonByteSize,
+  slimPosterPagesForSession,
+  type ImageEditorPosterPageLive,
+} from "@/lib/image-editor-poster-page-snapshot";
+import {
+  clampPosterCanvasDimension,
+  createSolidCanvasDataUrl,
+  fitImageContainToCanvasDataUrl,
+  fitImageCoverToCanvasDataUrl,
+} from "@/lib/image-editor-blank-canvas";
+import { imageEditorPosterTemplateSrc } from "@/lib/image-editor-poster-template-assets";
+import type { ImageEditorPosterTemplatePick } from "@/lib/image-editor-poster-template-pick";
+import { IMAGE_EDITOR_POSTER_TOOL_RAIL } from "@/lib/image-editor-tool-rail-meta";
 import "@/components/image-editor/image-editor-theme.css";
 import { EcomWorkspaceLayout } from "@/components/layout/ecom-workspace-layout";
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
@@ -41,7 +77,6 @@ import { IMAGE_UPLOAD_ACCEPT } from "@/lib/image-upload-utils";
 import { submitImageProcessingEdit } from "@/lib/ecom-image-processing-api";
 import { submitImageEditorLocalGrade } from "@/lib/image-editor-clear-grade-client";
 import { ecomMediaFetchUrl } from "@/lib/ecom-media-download";
-import { eraseImageLayerRegion } from "@/lib/ecom-image-layer-api";
 import {
   readImageEditorCustomPresets,
   writeImageEditorCustomPresets,
@@ -51,6 +86,7 @@ import {
   readImageEditorSession,
   sessionCutoutResultUrl,
   writeImageEditorSession,
+  type ImageEditorLayerSession,
   type ImageEditorSessionSnapshot,
 } from "@/lib/image-editor-persist";
 import { placeImageInCanvas } from "@/lib/image-editor-frame-resize";
@@ -65,6 +101,7 @@ import {
   renderImageEditorCorrection,
   type ImageEditorCorrection,
 } from "@/lib/image-editor-correction";
+import { compositeImageEditorBackground } from "@/lib/image-editor-place-asset";
 import { cn } from "@/lib/utils";
 import { useImageDropPaste } from "@/hooks/use-image-drop-paste";
 import type {
@@ -75,6 +112,7 @@ import type {
 } from "@/lib/image-editor-types";
 import {
   applyTextLayerStyle,
+  createImageEditorStickerLayer,
   createQuickTextLayer,
   duplicateImageEditorTextSelection,
   emptyImageEditorTextDocument,
@@ -98,9 +136,21 @@ import {
   expandLegacySellingGroups,
   imageEditorTextTemplateById,
   placeOriginalSellingPoster,
+  placePosterTemplateFromDecompose,
   replaceSellingGroupWithDecompose,
 } from "@/lib/image-editor-text-templates";
-import { ensureSellingPosterDecompose } from "@/lib/image-editor-selling-decompose-api";
+import {
+  posterDecomposeBackgroundLayer,
+  posterDecomposeBackgroundUrl,
+  posterDecomposePackViable,
+  posterShouldUseBackgroundOnlyBase,
+} from "@/lib/image-editor-poster-pieces";
+import {
+  ensurePosterTemplateDecompose,
+  ensureSellingPosterDecompose,
+} from "@/lib/image-editor-selling-decompose-api";
+import { posterTemplateDecomposePosterId } from "@/lib/image-editor-poster-template-decompose-id";
+import { useImageEditorSimulatedProgress } from "@/lib/use-image-editor-simulated-progress";
 
 async function urlToDataUrl(url: string): Promise<string> {
   if (url.startsWith("data:")) return url;
@@ -223,19 +273,41 @@ function historyEntriesEqual(a: HistoryEntry, b: HistoryEntry): boolean {
 const DEFAULT_CANVAS = 2048;
 const CUTOUT_SUBJECT_IDS = new Set(["off", "portrait", "product", "icon", "apparel"]);
 
-export function ImageEditorStudio() {
+export type ImageEditorWorkspace = "image" | "poster";
+
+export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEditorWorkspace }) {
+  const posterWorkspace = workspace === "poster";
+  const searchParams = useSearchParams();
   const { alert, confirm, toast } = useDialogs();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [tool, setTool] = useState<ImageEditorToolId>("adjust");
+  const [tool, setTool] = useState<ImageEditorToolId>(posterWorkspace ? "pages" : "add");
+  const [posterPages, setPosterPages] = useState<ImageEditorPosterPage[]>([]);
+  const [posterActivePageId, setPosterActivePageId] = useState<string | null>(null);
+  const [posterReplacePreset, setPosterReplacePreset] = useState<ImageEditorPosterTemplatePick | null>(null);
+  const posterInitRef = useRef(false);
+  const posterLiveRef = useRef<ImageEditorPosterPageLive>({
+    canvasW: 1242,
+    canvasH: 1656,
+    imageUrl: null,
+    displayUrl: null,
+    bgPreviewUrl: null,
+    textDoc: emptyImageEditorTextDocument(1242),
+    selectedTextLayerId: null,
+  });
   const [leftPanelOpen, setLeftPanelOpen] = useState(true);
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const [adjustTab, setAdjustTab] = useState<ImageEditorAdjustTab>("resize");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [displayUrl, setDisplayUrl] = useState<string | null>(null);
+  const [posterBgPreviewUrl, setPosterBgPreviewUrl] = useState<string | null>(null);
   const [naturalW, setNaturalW] = useState(0);
   const [naturalH, setNaturalH] = useState(0);
   const [canvasW, setCanvasW] = useState(2048);
   const [canvasH, setCanvasH] = useState(2048);
+  const [canvasFitNonce, setCanvasFitNonce] = useState(0);
+  const refitCanvasPreview = useCallback(() => {
+    setCanvasFitNonce((n) => n + 1);
+  }, []);
   const [lockAspect, setLockAspect] = useState(true);
   const [rotateDeg, setRotateDeg] = useState(0);
   const [flipH, setFlipH] = useState(false);
@@ -267,6 +339,9 @@ export function ImageEditorStudio() {
   const [eraseTargets, setEraseTargets] = useState<Record<string, boolean>>({});
   const [eraseRunning, setEraseRunning] = useState(false);
   const [eraseProgress, setEraseProgress] = useState(0);
+  const [posterDecomposeRunning, setPosterDecomposeRunning] = useState(false);
+  const { progress: posterDecomposeProgress, markComplete: markPosterDecomposeComplete } =
+    useImageEditorSimulatedProgress(posterDecomposeRunning);
   const [colorRunning, setColorRunning] = useState(false);
   const [colorProgress, setColorProgress] = useState(0);
   const [eraseNotice, setEraseNotice] = useState<string | null>(null);
@@ -274,6 +349,10 @@ export function ImageEditorStudio() {
   const [cutoutOpen, setCutoutOpen] = useState(false);
   const [inpaintOpen, setInpaintOpen] = useState(false);
   const [outpaintOpen, setOutpaintOpen] = useState(false);
+  const [layerOpen, setLayerOpen] = useState(false);
+  const [layerSession, setLayerSession] = useState<ImageEditorLayerSession | null>(null);
+  const [outpaintRatio, setOutpaintRatio] = useState<ImageEditorOutpaintRatioId>("original");
+  const [outpaintScale, setOutpaintScale] = useState(IMAGE_EDITOR_OUTPAINT_SCALE_DEFAULT);
   const [aiGenOpen, setAiGenOpen] = useState(false);
   const toolBeforeCutoutRef = useRef<ImageEditorToolId>("adjust");
   const [cutoutSubject, setCutoutSubject] = useState("portrait");
@@ -285,6 +364,9 @@ export function ImageEditorStudio() {
   const [colorGradeId, setColorGradeId] = useState<string | null>(null);
   /** 本轮调色的原图。后续预设都从这张重做，不在上一次结果上叠加。 */
   const [colorSourceUrl, setColorSourceUrl] = useState<string | null>(null);
+  const [compareBaseUrl, setCompareBaseUrl] = useState<string | null>(null);
+  const imageUrlRef = useRef<string | null>(null);
+  imageUrlRef.current = imageUrl;
   const colorSourceRef = useRef<string | null>(null);
   const colorSourceHistoryIdxRef = useRef<number | null>(null);
   const [colorGroup, setColorGroup] = useState<ImageEditorColorGroup | null>(null);
@@ -413,7 +495,17 @@ export function ImageEditorStudio() {
   }, [rememberStep]);
 
   const applyUrl = useCallback(
-    (url: string, w?: number, h?: number, opts?: { keepColorSource?: boolean }) => {
+    (url: string, w?: number, h?: number, opts?: { keepColorSource?: boolean; replaceSource?: boolean; keepLayer?: boolean }) => {
+      const prev = imageUrlRef.current;
+      if (opts?.replaceSource) {
+        setCompareBaseUrl(null);
+        if (!opts.keepLayer) {
+          setLayerOpen(false);
+          setLayerSession(null);
+        }
+      } else if (!opts?.keepColorSource && prev && prev !== url) {
+        setCompareBaseUrl(prev);
+      }
       if (!opts?.keepColorSource) {
         colorSourceRef.current = null;
         colorSourceHistoryIdxRef.current = null;
@@ -443,6 +535,7 @@ export function ImageEditorStudio() {
         const ch = h ?? nh;
         setCanvasW(cw);
         setCanvasH(ch);
+        refitCanvasPreview();
         baselineRef.current = {
           canvasW: cw,
           canvasH: ch,
@@ -488,7 +581,7 @@ export function ImageEditorStudio() {
         setSessionPersistUrl(next);
       });
     },
-    [rememberStep],
+    [rememberStep, refitCanvasPreview],
   );
 
   useEffect(() => {
@@ -496,11 +589,72 @@ export function ImageEditorStudio() {
   }, []);
 
   useEffect(() => {
+    posterLiveRef.current = {
+      canvasW,
+      canvasH,
+      imageUrl,
+      displayUrl,
+      bgPreviewUrl: posterBgPreviewUrl,
+      textDoc,
+      selectedTextLayerId,
+    };
+  }, [canvasH, canvasW, displayUrl, imageUrl, posterBgPreviewUrl, selectedTextLayerId, textDoc]);
+
+  const restorePosterPageToStudio = useCallback(
+    (page: ImageEditorPosterPage) => {
+      setCanvasW(page.width);
+      setCanvasH(page.height);
+      const url = page.imageOmitted ? null : page.imageUrl;
+      setImageUrl(url);
+      setDisplayUrl(url);
+      setPosterBgPreviewUrl(page.bgPreviewUrl ?? url);
+      setTextDoc(parsePosterPageTextDocument(page));
+      const sel = page.selectedTextLayerId ?? null;
+      setSelectedTextLayerId(sel);
+      setSelectionIds(sel ? [sel] : []);
+      setEditingTextLayerId(null);
+      setRotateDeg(0);
+      setFlipH(false);
+      setFlipV(false);
+      setFrameOffset({ x: 0, y: 0 });
+      setCropRect(null);
+      setHistory([]);
+      setHistoryIdx(-1);
+      historyRef.current = [];
+      historyIdxRef.current = -1;
+      if (url) {
+        void loadImage(url)
+          .then((img) => {
+            setNaturalW(img.naturalWidth);
+            setNaturalH(img.naturalHeight);
+          })
+          .catch(() => {
+            setNaturalW(page.width);
+            setNaturalH(page.height);
+          });
+      } else {
+        setNaturalW(page.width);
+        setNaturalH(page.height);
+      }
+      refitCanvasPreview();
+    },
+    [refitCanvasPreview],
+  );
+
+  useEffect(() => {
     if (hydratedRef.current) return;
     hydratedRef.current = true;
     const snap = readImageEditorSession();
     if (snap) {
-      setTool(snap.tool);
+      const posterToolIds = new Set(IMAGE_EDITOR_POSTER_TOOL_RAIL.map((t) => t.id));
+      const panelAdd = !posterWorkspace && searchParams.get("panel") === "add";
+      setTool(
+        panelAdd
+          ? "add"
+          : posterWorkspace && !posterToolIds.has(snap.tool)
+            ? "pages"
+            : snap.tool,
+      );
       setAdjustTab(snap.adjustTab);
       const snapCanvasOk = snap.canvasW >= 200 && snap.canvasH >= 200;
       if (snapCanvasOk) {
@@ -528,7 +682,35 @@ export function ImageEditorStudio() {
       setCutoutSubject(cutoutSubjectOk ? snap.cutoutSubject! : "portrait");
       setCutoutResultUrl(cutoutSubjectOk ? sessionCutoutResultUrl(snap.cutoutResultUrl) : null);
       if (snap.cutoutOpen && snap.imageUrl) setCutoutOpen(true);
-      if (snap.textOverlayJson) {
+      if (snap.outpaintRatio && isImageEditorOutpaintRatioId(snap.outpaintRatio)) {
+        setOutpaintRatio(snap.outpaintRatio);
+      }
+      if (typeof snap.outpaintScale === "number") setOutpaintScale(snap.outpaintScale);
+      if (snap.outpaintOpen && snap.imageUrl) setOutpaintOpen(true);
+      const restoredCompare = sessionCutoutResultUrl(snap.compareBaseUrl);
+      if (restoredCompare) setCompareBaseUrl(restoredCompare);
+      if (
+        posterWorkspace &&
+        snap.workspace === "poster" &&
+        Array.isArray(snap.posterPages) &&
+        snap.posterPages.length > 0
+      ) {
+        posterInitRef.current = true;
+        setPosterPages(snap.posterPages);
+        const activeId = snap.posterActivePageId ?? snap.posterPages[0]!.id;
+        setPosterActivePageId(activeId);
+        const active = snap.posterPages.find((p) => p.id === activeId) ?? snap.posterPages[0]!;
+        restorePosterPageToStudio(active);
+        if (snap.posterPages.some((p) => p.imageOmitted)) {
+          toast({
+            title: "部分页面大图未写入会话",
+            message: "排版与分层已恢复，请对缺图页面重新套用模板或上传。",
+          });
+        }
+        return;
+      }
+
+      if (!posterWorkspace && snap.textOverlayJson) {
         try {
           const overlay = JSON.parse(snap.textOverlayJson) as ImageEditorTextDocument["overlay"];
           const extras = snap.textExtrasJson
@@ -546,7 +728,7 @@ export function ImageEditorStudio() {
           title: "会话图片未保存",
           message: "图片过大未写入会话，请重新上传或粘贴。",
         });
-      } else if (snap.imageUrl) {
+      } else if (snap.imageUrl && !posterWorkspace) {
         persistImageUrlRef.current = snap.imageUrl;
         setSessionPersistUrl(snap.imageUrl);
         keepCutoutRef.current = true;
@@ -554,7 +736,13 @@ export function ImageEditorStudio() {
           snap.imageUrl,
           snapCanvasOk ? snap.canvasW : undefined,
           snapCanvasOk ? snap.canvasH : undefined,
+          { replaceSource: !restoredCompare, keepLayer: true },
         );
+        if (snap.layerSession?.stack?.background?.url) setLayerSession(snap.layerSession);
+        if (snap.layerOpen && snap.layerSession?.stack?.background?.url) {
+          setLayerOpen(true);
+          setTool("more");
+        }
         setFrameOffset({
           x: Number.isFinite(snap.frameOffsetX) ? snap.frameOffsetX! : 0,
           y: Number.isFinite(snap.frameOffsetY) ? snap.frameOffsetY! : 0,
@@ -564,8 +752,30 @@ export function ImageEditorStudio() {
       return;
     }
     const imported = takeImageEditorImportUrl();
-    if (imported) applyUrl(imported);
-  }, [applyUrl, toast]);
+    if (imported && !posterWorkspace) applyUrl(imported, undefined, undefined, { replaceSource: true });
+  }, [applyUrl, posterWorkspace, restorePosterPageToStudio, searchParams, toast]);
+
+  useEffect(() => {
+    if (posterWorkspace) return;
+    if (searchParams.get("panel") !== "add") return;
+    setLeftPanelOpen(true);
+    setTool("add");
+  }, [posterWorkspace, searchParams]);
+
+  useEffect(() => {
+    if (!posterWorkspace || posterInitRef.current) return;
+    posterInitRef.current = true;
+    const page = createImageEditorPosterPage();
+    setPosterPages([page]);
+    setPosterActivePageId(page.id);
+    setCanvasW(page.width);
+    setCanvasH(page.height);
+    setImageUrl(null);
+    setDisplayUrl(null);
+    setNaturalW(0);
+    setNaturalH(0);
+    setTool("pages");
+  }, [posterWorkspace]);
 
   useEffect(() => {
     if (tool !== "adjust") {
@@ -658,7 +868,14 @@ export function ImageEditorStudio() {
     adjustTab,
   ]);
 
-  const textInteract = tool === "text" && Boolean(imageUrl);
+  const textInteract =
+    Boolean(imageUrl) &&
+    !canvasFrameInteract &&
+    !resizeInteract &&
+    (tool === "text" ||
+      tool === "add" ||
+      tool === "templates" ||
+      textDoc.overlay.layers.length > 0);
   const textExportW = naturalW > 0 ? naturalW : canvasW;
   const textExportH = naturalH > 0 ? naturalH : canvasH;
   const selectedTextLayer = textDoc.overlay.layers.find((l) => l.id === selectedTextLayerId);
@@ -933,7 +1150,7 @@ export function ImageEditorStudio() {
     activeFilterStyle,
   ]);
 
-  /** 松手后的裁切预览由 onCanvasDragActiveChange 写入 cropPreviewUrl */
+  /** 拖拽中清掉裁切预览，避免白底结果盖住原图。 */
   useEffect(() => {
     if (!canvasFrameInteract) setCropPreviewUrl(null);
   }, [canvasFrameInteract]);
@@ -972,24 +1189,8 @@ export function ImageEditorStudio() {
 
   const onCanvasDragActiveChange = useCallback((active: boolean) => {
     setCanvasFrameDragging(active);
-    if (active) {
-      setCropPreviewUrl(null);
-      return;
-    }
-    if (adjustTab === "resize" || adjustTab === "shape") return;
-    const rect = cropRectRef.current;
-    if (!imageUrl || !rect) return;
-    setCanvasW(Math.max(1, Math.round(rect.w)));
-    setCanvasH(Math.max(1, Math.round(rect.h)));
-    void renderImageEditorCropRegion(
-      imageUrl,
-      rect,
-      1600,
-      shapeMask,
-    )
-      .then((url) => setCropPreviewUrl(url))
-      .catch(() => setCropPreviewUrl(null));
-  }, [adjustTab, imageUrl, shapeMask]);
+    if (active) setCropPreviewUrl(null);
+  }, []);
 
   useEffect(() => {
     if (!imageUrl || naturalSrcRef.current !== imageUrl || naturalW < 1 || naturalH < 1) return;
@@ -1013,6 +1214,7 @@ export function ImageEditorStudio() {
     colorSourceHistoryIdxRef.current = null;
     setColorSourceUrl(null);
     setColorGradeId(null);
+    setCompareBaseUrl(null);
     setImageUrl(null);
     setDisplayUrl(null);
     setBaseDisplayUrl(null);
@@ -1043,6 +1245,11 @@ export function ImageEditorStudio() {
     setCutoutOpen(false);
     setCutoutSubject("portrait");
     setCutoutResultUrl(null);
+    setOutpaintOpen(false);
+    setOutpaintRatio("original");
+    setOutpaintScale(IMAGE_EDITOR_OUTPAINT_SCALE_DEFAULT);
+    setLayerOpen(false);
+    setLayerSession(null);
     writeImageEditorSession({
       v: 1,
       tool,
@@ -1070,6 +1277,12 @@ export function ImageEditorStudio() {
       cutoutOpen: false,
       cutoutSubject: "portrait",
       cutoutResultUrl: null,
+      outpaintOpen: false,
+      outpaintRatio: "original",
+      outpaintScale: IMAGE_EDITOR_OUTPAINT_SCALE_DEFAULT,
+      compareBaseUrl: null,
+      layerOpen: false,
+      layerSession: null,
     });
     toast({ title: "已移除图片", variant: "success" });
   }, [
@@ -1089,8 +1302,23 @@ export function ImageEditorStudio() {
   ]);
 
   useEffect(() => {
+    let posterPagesForSession: ImageEditorPosterPage[] | undefined;
+    if (posterWorkspace && posterPages.length > 0) {
+      posterPagesForSession = mergeActivePosterPageSnapshot(
+        posterPages,
+        posterActivePageId,
+        posterLiveRef.current,
+      );
+      if (posterPagesJsonByteSize(posterPagesForSession) > 3.2 * 1024 * 1024) {
+        posterPagesForSession = slimPosterPagesForSession(posterPagesForSession);
+      }
+    }
+
     const snapshot: ImageEditorSessionSnapshot = {
       v: 1,
+      workspace: posterWorkspace ? "poster" : "image",
+      posterActivePageId: posterWorkspace ? posterActivePageId : undefined,
+      posterPages: posterPagesForSession,
       tool,
       adjustTab,
       canvasW,
@@ -1120,6 +1348,12 @@ export function ImageEditorStudio() {
       cutoutOpen,
       cutoutSubject,
       cutoutResultUrl: sessionCutoutResultUrl(cutoutResultUrl),
+      outpaintOpen,
+      outpaintRatio,
+      outpaintScale,
+      compareBaseUrl: sessionCutoutResultUrl(compareBaseUrl),
+      layerOpen,
+      layerSession,
     };
     const t = window.setTimeout(() => {
       writeImageEditorSession(snapshot);
@@ -1151,6 +1385,15 @@ export function ImageEditorStudio() {
     cutoutOpen,
     cutoutSubject,
     cutoutResultUrl,
+    outpaintOpen,
+    outpaintRatio,
+    outpaintScale,
+    compareBaseUrl,
+    layerOpen,
+    layerSession,
+    posterWorkspace,
+    posterPages,
+    posterActivePageId,
   ]);
 
   const onCutoutSession = useCallback((subject: string, resultUrl: string | null) => {
@@ -1160,13 +1403,13 @@ export function ImageEditorStudio() {
 
   const onFile = async (file: File) => {
     const url = URL.createObjectURL(file);
-    applyUrl(url);
+    applyUrl(url, undefined, undefined, { replaceSource: true });
   };
 
   const ingestCanvasFile = useCallback(
     async (file: File, via?: "paste" | "drop") => {
       const url = URL.createObjectURL(file);
-      applyUrl(url);
+      applyUrl(url, undefined, undefined, { replaceSource: true });
       if (via === "paste") {
         toast({ title: "已粘贴图片", variant: "success" });
       }
@@ -1185,18 +1428,6 @@ export function ImageEditorStudio() {
     },
   });
 
-  const bakeCropPreview = useCallback(
-    (rect: ImageEditorCropRect) => {
-      if (!imageUrl) return;
-      setCanvasW(Math.max(1, Math.round(rect.w)));
-      setCanvasH(Math.max(1, Math.round(rect.h)));
-      void renderImageEditorCropRegion(imageUrl, rect, 1600, "none")
-        .then((url) => setCropPreviewUrl(url))
-        .catch(() => setCropPreviewUrl(null));
-    },
-    [imageUrl],
-  );
-
   const pickRatioPreset = useCallback(
     (rw: number, rh: number) => {
       if (naturalW < 1 || naturalH < 1) return;
@@ -1204,14 +1435,18 @@ export function ImageEditorStudio() {
       cropRectRef.current = next;
       setCropRect(next);
       setLockAspect(true);
-      bakeCropPreview(next);
+      setCropPreviewUrl(null);
+      const nextW = Math.max(1, Math.round(next.w));
+      const nextH = Math.max(1, Math.round(next.h));
+      setCanvasW(nextW);
+      setCanvasH(nextH);
       rememberStep({
         crop: next,
-        canvasW: Math.max(1, Math.round(next.w)),
-        canvasH: Math.max(1, Math.round(next.h)),
+        canvasW: nextW,
+        canvasH: nextH,
       });
     },
-    [bakeCropPreview, naturalH, naturalW, rememberStep],
+    [naturalH, naturalW, rememberStep],
   );
 
   const captureShapeDraft = useCallback(() => {
@@ -1253,6 +1488,7 @@ export function ImageEditorStudio() {
     } else {
       setCanvasW(next);
     }
+    refitCanvasPreview();
     scheduleStep();
   };
 
@@ -1265,6 +1501,7 @@ export function ImageEditorStudio() {
     } else {
       setCanvasH(next);
     }
+    refitCanvasPreview();
     scheduleStep();
   };
 
@@ -1343,6 +1580,7 @@ export function ImageEditorStudio() {
         setCanvasW(outW);
         setCanvasH(outH);
         setFrameOffset({ x: 0, y: 0 });
+        refitCanvasPreview();
         persistImageUrlRef.current = out;
         setSessionPersistUrl(out);
         setRotateDeg(0);
@@ -1409,6 +1647,7 @@ export function ImageEditorStudio() {
       setNaturalH(outH);
       setCanvasW(outW);
       setCanvasH(outH);
+      refitCanvasPreview();
       persistImageUrlRef.current = out;
       setSessionPersistUrl(out);
       setRotateDeg(0);
@@ -1664,9 +1903,18 @@ export function ImageEditorStudio() {
     setEraseRunning(true);
     try {
       const sourceImageUrl = await imageEditSource(imageUrl);
-      const erased = await eraseImageLayerRegion({ sourceImageUrl, maskDataUrl: mask });
+      const res = await submitImageProcessingEdit({
+        mode: "editor",
+        prompt:
+          "第一张是原图，第二张白色区域是要消除的部分。只去掉白色标出的内容，用周围画面自然补上，其余主体、构图和颜色保持不变。",
+        model: imageEditorModel,
+        generativeModel: imageEditorModel,
+        sourceImageDataUrls: [sourceImageUrl, mask],
+      });
+      const next = res.imageUrls[0];
+      if (!next) throw new Error("未返回结果");
       setEraseProgress(100);
-      applyUrl(erased.imageUrl, canvasW, canvasH);
+      applyUrl(next, canvasW, canvasH);
     } catch (e) {
       await alert({
         title: "消除失败",
@@ -1739,6 +1987,7 @@ export function ImageEditorStudio() {
     setNaturalH(0);
     setCanvasW(entry.canvasW);
     setCanvasH(entry.canvasH);
+    refitCanvasPreview();
     setRotateDeg(entry.rotateDeg);
     setFlipH(entry.flipH);
     setFlipV(entry.flipV);
@@ -1810,6 +2059,7 @@ export function ImageEditorStudio() {
     if (naturalW > 0 && naturalH > 0) {
       setCanvasW(naturalW);
       setCanvasH(naturalH);
+      refitCanvasPreview();
       const next = fullImageCropRect(naturalW, naturalH);
       cropRectRef.current = next;
       setCropRect(next);
@@ -1899,12 +2149,17 @@ export function ImageEditorStudio() {
     setOutpaintOpen(false);
   }, []);
 
+  const closeLayerWorkspace = useCallback(() => {
+    setLayerOpen(false);
+  }, []);
+
   const openAiGen = useCallback(() => {
     if (cutoutOpen) closeCutoutWorkspace();
     if (inpaintOpen) closeInpaintWorkspace();
     if (outpaintOpen) closeOutpaintWorkspace();
+    if (layerOpen) closeLayerWorkspace();
     setAiGenOpen(true);
-  }, [closeCutoutWorkspace, closeInpaintWorkspace, closeOutpaintWorkspace, cutoutOpen, inpaintOpen, outpaintOpen]);
+  }, [closeCutoutWorkspace, closeInpaintWorkspace, closeLayerWorkspace, closeOutpaintWorkspace, cutoutOpen, inpaintOpen, layerOpen, outpaintOpen]);
 
   const openOutpaint = useCallback(async () => {
     if (!imageUrl) {
@@ -1918,6 +2173,7 @@ export function ImageEditorStudio() {
     if (cutoutOpen) closeCutoutWorkspace();
     if (inpaintOpen) closeInpaintWorkspace();
     if (aiGenOpen) closeAiGenWorkspace();
+    if (layerOpen) closeLayerWorkspace();
     setOutpaintOpen(true);
   }, [
     aiGenOpen,
@@ -1925,9 +2181,11 @@ export function ImageEditorStudio() {
     closeAiGenWorkspace,
     closeCutoutWorkspace,
     closeInpaintWorkspace,
+    closeLayerWorkspace,
     cutoutOpen,
     imageUrl,
     inpaintOpen,
+    layerOpen,
     textDoc.overlay.layers.length,
   ]);
 
@@ -1943,15 +2201,18 @@ export function ImageEditorStudio() {
     if (cutoutOpen) closeCutoutWorkspace();
     if (aiGenOpen) closeAiGenWorkspace();
     if (outpaintOpen) closeOutpaintWorkspace();
+    if (layerOpen) closeLayerWorkspace();
     setInpaintOpen(true);
   }, [
     aiGenOpen,
     alert,
     closeAiGenWorkspace,
     closeCutoutWorkspace,
+    closeLayerWorkspace,
     closeOutpaintWorkspace,
     cutoutOpen,
     imageUrl,
+    layerOpen,
     outpaintOpen,
     textDoc.overlay.layers.length,
   ]);
@@ -1968,6 +2229,7 @@ export function ImageEditorStudio() {
     if (inpaintOpen) closeInpaintWorkspace();
     if (aiGenOpen) closeAiGenWorkspace();
     if (outpaintOpen) closeOutpaintWorkspace();
+    if (layerOpen) closeLayerWorkspace();
     if (tool !== "cutout") {
       toolBeforeCutoutRef.current = tool;
     }
@@ -1980,9 +2242,11 @@ export function ImageEditorStudio() {
     alert,
     closeAiGenWorkspace,
     closeInpaintWorkspace,
+    closeLayerWorkspace,
     closeOutpaintWorkspace,
     imageUrl,
     inpaintOpen,
+    layerOpen,
     outpaintOpen,
     textDoc.overlay.layers.length,
     tool,
@@ -1993,26 +2257,391 @@ export function ImageEditorStudio() {
     void openCutout();
   }, [tool, cutoutOpen, imageUrl, busy, openCutout]);
 
+  const openLayer = useCallback(async () => {
+    if (!imageUrl) {
+      await alert({ title: "无法分层", message: "请先打开一张图片。" });
+      return;
+    }
+    if (textDoc.overlay.layers.length > 0) {
+      await alert({ title: "先合并图层", message: "先合并图层，才能图片分层。" });
+      return;
+    }
+    if (cutoutOpen) closeCutoutWorkspace();
+    if (inpaintOpen) closeInpaintWorkspace();
+    if (aiGenOpen) closeAiGenWorkspace();
+    if (outpaintOpen) closeOutpaintWorkspace();
+    setTool("more");
+    setLeftPanelOpen(true);
+    setLayerOpen(true);
+  }, [
+    aiGenOpen,
+    alert,
+    closeAiGenWorkspace,
+    closeCutoutWorkspace,
+    closeInpaintWorkspace,
+    closeOutpaintWorkspace,
+    cutoutOpen,
+    imageUrl,
+    inpaintOpen,
+    outpaintOpen,
+    textDoc.overlay.layers.length,
+  ]);
+
   const goToInEditorTool = useCallback((id: ImageEditorToolId) => {
     setLeftPanelOpen(true);
     setTool(id);
   }, []);
 
+  /** 添加页「文字 · 更多」或左轨「文字」：展开左栏并打开文字模板面板 */
+  const openTextToolPanel = useCallback(() => {
+    setLeftPanelOpen(true);
+    setAiFlowerOpen(false);
+    setTool("text");
+  }, []);
+
+  const commitPosterCanvas = useCallback(
+    async (w: number, h: number, label: string, thumbSrc?: string) => {
+      const cw = clampPosterCanvasDimension(w);
+      const ch = clampPosterCanvasDimension(h);
+      if (cw !== w || ch !== h) {
+        toast({
+          title: "画布尺寸已适配",
+          message: `「${label}」标称 ${w}×${h}px，当前浏览器画布已调整为 ${cw}×${ch}px。`,
+        });
+      }
+      let url: string;
+      if (thumbSrc?.trim()) {
+        const resolved = imageEditorPosterTemplateSrc(thumbSrc);
+        const data = await urlToDataUrl(resolved);
+        const img = await loadImage(data);
+        url = fitImageContainToCanvasDataUrl(img, cw, ch);
+        if (!url) throw new Error("套用模板图失败");
+      } else {
+        url = createSolidCanvasDataUrl(cw, ch);
+      }
+      if (!url) throw new Error("生成画布失败");
+      setImageUrl(url);
+      setDisplayUrl(url);
+      setNaturalW(cw);
+      setNaturalH(ch);
+      setCanvasW(cw);
+      setCanvasH(ch);
+      setFrameOffset({ x: 0, y: 0 });
+      setRotateDeg(0);
+      setFlipH(false);
+      setFlipV(false);
+      setCropRect(null);
+      setTextDoc(emptyImageEditorTextDocument(cw));
+      setSelectedTextLayerId(null);
+      setEditingTextLayerId(null);
+      refitCanvasPreview();
+      setHistory([]);
+      setHistoryIdx(-1);
+      return { url, w: cw, h: ch };
+    },
+    [refitCanvasPreview, toast],
+  );
+
+  const applyPosterTemplate = useCallback(
+    async (preset: ImageEditorPosterTemplatePick, mode: PosterTemplateReplaceMode) => {
+      const layered = Boolean(preset.trackId?.trim() && preset.thumbSrc?.trim());
+      try {
+        if (layered) {
+          setBusy(true);
+          setPosterDecomposeRunning(true);
+        }
+        const { url, w, h } = await commitPosterCanvas(
+          preset.width,
+          preset.height,
+          preset.label,
+          layered ? undefined : preset.thumbSrc,
+        );
+
+        let placedDoc: ImageEditorTextDocument | null = null;
+        let primary = "";
+        let ids: string[] = [];
+        let canvasUrl = url;
+        let bgPreview: string | null = layered ? null : preset.thumbSrc ? imageEditorPosterTemplateSrc(preset.thumbSrc) : url;
+
+        if (layered && preset.trackId && preset.thumbSrc) {
+          const posterId = posterTemplateDecomposePosterId(preset.trackId);
+          const src = imageEditorPosterTemplateSrc(preset.thumbSrc);
+          const pack = await ensurePosterTemplateDecompose(posterId, src);
+          markPosterDecomposeComplete();
+          const synced = syncTextDocumentExportSize(emptyImageEditorTextDocument(w), w);
+
+          if (posterDecomposePackViable(pack)) {
+            bgPreview = posterDecomposeBackgroundUrl(pack, src);
+            const bgOnlyBase = posterShouldUseBackgroundOnlyBase(pack);
+            const baseSrc = bgOnlyBase ? bgPreview : src;
+            if (!bgOnlyBase && posterDecomposeBackgroundLayer(pack)) {
+              toast({
+                title: "主体未单独分层",
+                message: "人物可能未拆出，已用整张模板作底；可重试拆层或换模板。",
+              });
+            }
+            const baseData = await urlToDataUrl(baseSrc);
+            const baseImg = await loadImage(baseData);
+            const fittedBg = fitImageCoverToCanvasDataUrl(baseImg, w, h);
+            if (fittedBg) {
+              canvasUrl = fittedBg;
+              setImageUrl(fittedBg);
+              setDisplayUrl(fittedBg);
+            }
+            setNaturalW(w);
+            setNaturalH(h);
+
+            const placed = placePosterTemplateFromDecompose(synced, {
+              sample: preset.label,
+              posterId,
+              imgW: pack.imgW,
+              imgH: pack.imgH,
+              layers: pack.layers,
+              exportW: w,
+              exportH: h,
+              fullTemplateBase: !bgOnlyBase,
+            });
+            if (placed.layerIds.length) {
+              placedDoc = placed.doc;
+              primary = placed.layerId;
+              ids = placed.layerIds;
+              setTextDoc(placed.doc);
+              setSelectedTextLayerId(primary || null);
+              setSelectionIds(primary ? [primary] : []);
+              setEditingTextLayerId(null);
+            }
+          } else {
+            toast({
+              title: "分层不完整",
+              message: "已按整张模板显示，可稍后再试或换一张。",
+            });
+            const thumbData = await urlToDataUrl(src);
+            const thumbImg = await loadImage(thumbData);
+            const fittedThumb = fitImageCoverToCanvasDataUrl(thumbImg, w, h);
+            if (fittedThumb) {
+              canvasUrl = fittedThumb;
+              setImageUrl(fittedThumb);
+              setDisplayUrl(fittedThumb);
+            }
+            setNaturalW(w);
+            setNaturalH(h);
+            setTextDoc(emptyImageEditorTextDocument(w));
+            setSelectedTextLayerId(null);
+            setSelectionIds([]);
+            setEditingTextLayerId(null);
+            bgPreview = src;
+          }
+        }
+
+        setPosterBgPreviewUrl(bgPreview);
+        refitCanvasPreview();
+
+        const overlayJson = placedDoc ? JSON.stringify(placedDoc.overlay) : null;
+        const extrasJson =
+          placedDoc && Object.keys(placedDoc.extras).length ? JSON.stringify(placedDoc.extras) : null;
+
+        setPosterPages((pages) => {
+          const activeId = posterActivePageId ?? pages[0]?.id ?? null;
+          const merged = mergeActivePosterPageSnapshot(pages, activeId, {
+            ...posterLiveRef.current,
+            canvasW: w,
+            canvasH: h,
+            imageUrl: canvasUrl,
+            displayUrl: canvasUrl,
+            bgPreviewUrl: bgPreview,
+            textDoc: placedDoc ?? posterLiveRef.current.textDoc,
+          });
+          const pagePatch = {
+            width: w,
+            height: h,
+            imageUrl: canvasUrl,
+            bgPreviewUrl: bgPreview,
+            imageOmitted: false,
+            textOverlayJson: overlayJson,
+            textExtrasJson: extrasJson,
+            selectedTextLayerId: primary || null,
+          };
+          if (mode === "all") {
+            return merged.map((p) => ({ ...p, ...pagePatch }));
+          }
+          if (!activeId) return merged;
+          return merged.map((p) => (p.id === activeId ? { ...p, ...pagePatch } : p));
+        });
+        setTool("templates");
+        toast({
+          title: layered ? "模板已分层" : "已应用模板",
+          message: layered
+            ? `${preset.label} · ${w}×${h}px，左栏仍在模板；点画布图层可编辑`
+            : `${preset.label} · ${w}×${h}px`,
+          variant: "success",
+        });
+      } catch (e) {
+        void alert({
+          title: layered ? "无法完成分层" : "无法应用模板",
+          message: e instanceof Error ? e.message : "请换较小尺寸或稍后重试",
+          variant: "error",
+        });
+      } finally {
+        if (layered) {
+          setPosterDecomposeRunning(false);
+          setBusy(false);
+        }
+      }
+    },
+    [alert, commitPosterCanvas, markPosterDecomposeComplete, posterActivePageId, toast],
+  );
+
+  const selectPosterPage = useCallback(
+    (id: string) => {
+      if (id === posterActivePageId) return;
+      let target: ImageEditorPosterPage | undefined;
+      setPosterPages((pages) => {
+        const next = mergeActivePosterPageSnapshot(pages, posterActivePageId, posterLiveRef.current);
+        target = next.find((p) => p.id === id);
+        return next;
+      });
+      if (!target) return;
+      setPosterActivePageId(id);
+      restorePosterPageToStudio(target);
+    },
+    [posterActivePageId, restorePosterPageToStudio],
+  );
+
+  const addPosterPageBelow = useCallback(
+    (page: ImageEditorPosterPage) => {
+      setPosterPages((pages) => {
+        const withSnapshot = mergeActivePosterPageSnapshot(pages, posterActivePageId, posterLiveRef.current);
+        return insertPosterPageAfter(withSnapshot, posterActivePageId, page);
+      });
+      setPosterActivePageId(page.id);
+      restorePosterPageToStudio(page);
+    },
+    [posterActivePageId, restorePosterPageToStudio],
+  );
+
+  const placeSticker = useCallback(
+    async (src: string) => {
+      if (!imageUrl) {
+        await alert({ title: "请先打开图片", message: "打开或上传一张图片后，素材会叠到画面上。" });
+        return false;
+      }
+      try {
+        const synced = syncTextDocumentExportSize(textDoc, textExportW);
+        const { doc, layerId } = await createImageEditorStickerLayer(synced, src, textExportW, textExportH);
+        setTextDoc(doc);
+        setSelectedTextLayerId(layerId);
+        setSelectionIds([layerId]);
+        setEditingTextLayerId(null);
+        toast({ title: "已添加素材", message: "可在画布上拖动、拉伸，右栏调整属性。", variant: "success" });
+        return true;
+      } catch (e) {
+        await alert({
+          title: "无法添加素材",
+          message: e instanceof Error ? e.message : "加载失败",
+          variant: "error",
+        });
+        return false;
+      }
+    },
+    [alert, imageUrl, textDoc, textExportH, textExportW, toast],
+  );
+
+  const placeBackground = useCallback(
+    async (src: string) => {
+      try {
+        const url = await compositeImageEditorBackground(imageUrl, src);
+        applyUrl(url);
+        toast({ title: imageUrl ? "已添加背景" : "已使用背景", variant: "success" });
+        return true;
+      } catch (e) {
+        await alert({
+          title: "无法添加背景",
+          message: e instanceof Error ? e.message : "合成失败",
+          variant: "error",
+        });
+        return false;
+      }
+    },
+    [alert, applyUrl, imageUrl, toast],
+  );
+
+  const addWarpedTitle = useCallback(() => {
+    if (!imageUrl) {
+      void alert({ title: "请先打开图片", message: "打开图片后可以添加变形文字。" });
+      return;
+    }
+    openTextToolPanel();
+    setTextDoc((prev) => {
+      const synced = syncTextDocumentExportSize(prev, textExportW);
+      const { doc, layerId } = createQuickTextLayer(synced, "title", textExportW, textExportH);
+      setSelectedTextLayerId(layerId);
+      setEditingTextLayerId(null);
+      return patchImageEditorTextExtras(doc, layerId, { warpId: "arc" });
+    });
+  }, [alert, imageUrl, openTextToolPanel, textExportH, textExportW]);
+
+  const addEffectText = useCallback(() => {
+    if (!imageUrl) {
+      void alert({ title: "请先打开图片", message: "打开图片后可以添加特效文字。" });
+      return;
+    }
+    setLeftPanelOpen(true);
+    setTool("text");
+    setTextDoc((prev) => {
+      const synced = syncTextDocumentExportSize(prev, textExportW);
+      const { doc, layerId } = createQuickTextLayer(synced, "title", textExportW, textExportH);
+      setSelectedTextLayerId(layerId);
+      setEditingTextLayerId(null);
+      return doc;
+    });
+    setAiFlowerOpen(true);
+  }, [alert, imageUrl, textExportH, textExportW]);
+
   const toolPanel = (() => {
     switch (tool) {
+      case "pages":
+        return (
+          <ImageEditorPosterPagesPanel
+            pages={posterPages}
+            activeId={posterActivePageId}
+            disabled={busy}
+            onSelect={selectPosterPage}
+            onAddBelow={addPosterPageBelow}
+          />
+        );
+      case "templates":
+        return (
+          <ImageEditorPosterTemplatePanel
+            disabled={busy}
+            onRequestTemplate={(p) => {
+              if (!imageUrl) {
+                void applyPosterTemplate(p, "current");
+                return;
+              }
+              setPosterReplacePreset(p);
+            }}
+          />
+        );
       case "add":
         return (
-          <ToolPanelCard title="添加素材">
-          <div className="space-y-3 text-[11px] text-[var(--ecom-muted)]">
-            <p>上传本地图片，或从「我的资产」选取已有成片。</p>
-            <EcomButtonPrimary type="button" className="w-full" onClick={() => fileInputRef.current?.click()}>
-              本地上传
-            </EcomButtonPrimary>
-            <EcomButtonSecondary type="button" className="w-full" onClick={() => setAssetOpen(true)}>
-              我的资产
-            </EcomButtonSecondary>
-          </div>
-          </ToolPanelCard>
+          <ImageEditorAddPanel
+            disabled={busy}
+            onUpload={() => fileInputRef.current?.click()}
+            onMyImages={() => setAssetOpen(true)}
+            onLibrary={() => setAssetOpen(true)}
+            onAddText={(kind) => {
+              if (!imageUrl) {
+                void alert({ title: "请先打开图片", message: "打开图片后可以添加文字。" });
+                return;
+              }
+              onAddQuickText(kind);
+            }}
+            onWarpText={addWarpedTitle}
+            onEffectText={addEffectText}
+            onMoreText={openTextToolPanel}
+            onPlace={placeSticker}
+            onBackground={placeBackground}
+          />
         );
       case "adjust":
         return (
@@ -2047,6 +2676,7 @@ export function ImageEditorStudio() {
               setCanvasW(w);
               setCanvasH(h);
               setFrameOffset({ x: 0, y: 0 });
+              refitCanvasPreview();
               rememberStep({ canvasW: w, canvasH: h, offsetX: 0, offsetY: 0 });
             }}
             onFreeCrop={() => {
@@ -2055,6 +2685,7 @@ export function ImageEditorStudio() {
                 setCanvasW(naturalW);
                 setCanvasH(naturalH);
                 setFrameOffset({ x: 0, y: 0 });
+                refitCanvasPreview();
                 rememberStep({ canvasW: naturalW, canvasH: naturalH, offsetX: 0, offsetY: 0 });
                 return;
               }
@@ -2262,6 +2893,9 @@ export function ImageEditorStudio() {
             onOutpaint={() => {
               void openOutpaint();
             }}
+            onLayer={() => {
+              void openLayer();
+            }}
             onAiFlower={() => {
               if (!imageUrl) return;
               setTool("text");
@@ -2309,6 +2943,7 @@ export function ImageEditorStudio() {
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row lg:gap-2 lg:p-2">
           <div className="flex max-h-[50vh] min-h-0 w-full shrink-0 flex-row overflow-hidden lg:max-h-none lg:w-auto">
             <ImageEditorToolRail
+              items={posterWorkspace ? IMAGE_EDITOR_POSTER_TOOL_RAIL : undefined}
               active={
                 cutoutOpen ? "cutout" : inpaintOpen || outpaintOpen || aiGenOpen ? "more" : tool
               }
@@ -2323,12 +2958,31 @@ export function ImageEditorStudio() {
                 if (inpaintOpen) closeInpaintWorkspace();
                 if (outpaintOpen) closeOutpaintWorkspace();
                 if (aiGenOpen) closeAiGenWorkspace();
+                if (layerOpen) closeLayerWorkspace();
+                setLeftPanelOpen(true);
+                if (id === "text") setAiFlowerOpen(false);
                 setTool(id);
               }}
             />
-            {leftPanelOpen && !cutoutOpen && !inpaintOpen && !outpaintOpen && !aiGenOpen ? (
-              <aside className="ecom-scrollbar-thin flex min-h-0 w-[min(100%,320px)] flex-1 flex-col overflow-y-auto bg-transparent p-2 pt-0 lg:w-[332px] lg:shrink-0">
-                {toolPanel}
+            {(leftPanelOpen || layerOpen) && !cutoutOpen && !inpaintOpen && !outpaintOpen && !aiGenOpen ? (
+              <aside
+                className={cn(
+                  "ecom-scrollbar-thin flex min-h-0 w-[min(100%,320px)] flex-1 flex-col overflow-hidden bg-transparent p-2 pt-0 lg:shrink-0",
+                  layerOpen ? "lg:w-[380px]" : "lg:w-[332px]",
+                  !leftPanelOpen && "hidden",
+                )}
+              >
+                {layerOpen && imageUrl ? (
+                  <ImageEditorLayerWorkspace
+                    imageUrl={imageUrl}
+                    initialSession={layerSession}
+                    onSessionChange={setLayerSession}
+                    onExit={closeLayerWorkspace}
+                    onApply={(url) => applyUrl(url)}
+                  />
+                ) : (
+                  <div className="ecom-scrollbar-thin min-h-0 flex-1 overflow-y-auto">{toolPanel}</div>
+                )}
               </aside>
             ) : null}
           </div>
@@ -2360,6 +3014,12 @@ export function ImageEditorStudio() {
           {outpaintOpen && imageUrl ? (
             <ImageEditorOutpaintWorkspace
               imageUrl={imageUrl}
+              initialRatio={outpaintRatio}
+              initialScale={outpaintScale}
+              onSessionChange={(ratio, scale) => {
+                setOutpaintRatio(ratio);
+                setOutpaintScale(scale);
+              }}
               onCancel={closeOutpaintWorkspace}
               onApply={(url) => {
                 applyUrl(url);
@@ -2385,21 +3045,17 @@ export function ImageEditorStudio() {
               "relative",
             )}
           >
-            {eraseRunning || colorRunning ? (
+            {eraseRunning || colorRunning || posterDecomposeRunning ? (
               <div className="absolute left-4 right-4 top-3 z-[80]">
-                <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--ie-muted)]">
-                  <span>{eraseRunning ? "正在消除" : "正在调色"}</span>
-                  <span>{eraseRunning ? eraseProgress : colorProgress}%</span>
-                </div>
-                <div
-                  className="ecom-upload-progress"
-                  role="progressbar"
-                  aria-valuenow={eraseRunning ? eraseProgress : colorProgress}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <span style={{ width: `${eraseRunning ? eraseProgress : colorProgress}%` }} />
-                </div>
+                <ImageEditorTaskProgressBar
+                  className="px-0 pt-0"
+                  label={
+                    eraseRunning ? "正在消除" : colorRunning ? "正在调色" : "正在分层"
+                  }
+                  progress={
+                    eraseRunning ? eraseProgress : colorRunning ? colorProgress : posterDecomposeProgress
+                  }
+                />
               </div>
             ) : eraseNotice ? (
               <button
@@ -2416,14 +3072,16 @@ export function ImageEditorStudio() {
             <ImageEditorCanvasStage
               imageUrl={imageUrl}
               displayUrl={displayUrl}
-              busy={busy}
+              emptyVariant={posterWorkspace ? "poster" : "default"}
+              posterCanvasFrame={posterWorkspace && Boolean(imageUrl)}
+              busy={busy || posterDecomposeRunning}
               cropMode={canvasCropInteract}
               canvasCropInteract={canvasCropInteract}
               resizeInteract={resizeInteract}
               correctionInteract={correctionInteract}
               lockAspect={lockAspect}
               shapeMask={previewShapeMask}
-              fitInside={losslessResize}
+              fitInside={posterWorkspace ? false : losslessResize}
               frameOffsetX={frameOffset.x}
               frameOffsetY={frameOffset.y}
               onFrameOffset={(x, y) => {
@@ -2444,11 +3102,18 @@ export function ImageEditorStudio() {
               flipV={flipV}
               filterStyle={stageFilterStyle}
               correctionCss={correctionOpen ? imageEditorCorrectionCss(correction) : ""}
-              compareUrl={colorSourceUrl && colorSourceUrl !== imageUrl ? colorSourceUrl : null}
-              naturalWidth={naturalW}
-              naturalHeight={naturalH}
+              compareUrl={
+                colorSourceUrl && colorSourceUrl !== imageUrl
+                  ? colorSourceUrl
+                  : compareBaseUrl && compareBaseUrl !== imageUrl
+                    ? compareBaseUrl
+                    : null
+              }
+              naturalWidth={posterWorkspace && imageUrl ? canvasW : naturalW}
+              naturalHeight={posterWorkspace && imageUrl ? canvasH : naturalH}
               canvasWidth={canvasW}
               canvasHeight={canvasH}
+              canvasFitNonce={canvasFitNonce}
               cropRect={cropRect}
               onCropRect={setCropRect}
               pasteReady={canvasPaste.pasteReady}
@@ -2524,7 +3189,21 @@ export function ImageEditorStudio() {
               (!rightPanelOpen || cutoutOpen || inpaintOpen || outpaintOpen || aiGenOpen) && "hidden",
             )}
           >
-            {tool === "text" ? (
+            {posterWorkspace && !imageUrl ? (
+              <ImageEditorPosterIdleRightPanel />
+            ) : posterWorkspace && imageUrl ? (
+              <ImageEditorPosterCanvasRightPanel
+                width={canvasW}
+                height={canvasH}
+                lockAspect={lockAspect}
+                disabled={busy}
+                previewUrl={posterBgPreviewUrl ?? displayUrl ?? imageUrl}
+                onWidth={setTargetWidth}
+                onHeight={setTargetHeight}
+                onToggleLock={() => setLockAspect((v) => !v)}
+                onRequestResizeTool={() => setTool("adjust")}
+              />
+            ) : tool === "text" || (tool === "add" && selectedTextLayer) ? (
               <ImageEditorTextInspector
                 doc={textDoc}
                 selectedLayer={selectedTextLayer}
@@ -2584,10 +3263,20 @@ export function ImageEditorStudio() {
       maxSelect={1}
       onConfirm={(assets) => {
         const url = assets[0]?.ossUrl;
-        if (url) applyUrl(url);
+        if (url) applyUrl(url, undefined, undefined, { replaceSource: true });
       }}
     />
-  </>
+
+    <ImageEditorPosterTemplateReplaceDialog
+      open={Boolean(posterReplacePreset)}
+      onClose={() => setPosterReplacePreset(null)}
+      onChoose={(mode) => {
+        const preset = posterReplacePreset;
+        setPosterReplacePreset(null);
+        if (preset) void applyPosterTemplate(preset, mode);
+      }}
+    />
+    </>
   );
 }
 

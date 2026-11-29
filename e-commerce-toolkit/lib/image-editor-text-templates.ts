@@ -1,6 +1,16 @@
 import { newOverlayLayerId, type EcomCopyOverlayLayer } from "@private/ecom-copy-overlay";
 
-import { IMAGE_EDITOR_POSTER_EM, type SellingPosterModel } from "@/lib/image-editor-poster-pieces";
+import {
+  IMAGE_EDITOR_POSTER_EM,
+  imageEditorDecomposePieceHeightEm,
+  imageEditorPosterDecomposeFill,
+  posterDecomposeForegroundLayers,
+  posterDecomposeForegroundLayersForBase,
+  posterDecomposePackViable,
+  sellingDecomposeLayerUsesRaster,
+  sellingDecomposePieceLayerFontSize,
+  type SellingPosterModel,
+} from "@/lib/image-editor-poster-pieces";
 import { IMAGE_EDITOR_SELLING_POSTER_SRCS } from "@/lib/image-editor-selling-posters";
 import { applyImageEditorFlower } from "@/lib/image-editor-text-flower";
 import {
@@ -399,6 +409,7 @@ export type SellingPosterDecomposeLayer = {
   url: string;
   text: string;
   color?: string;
+  z?: number;
   x: number;
   y: number;
   w: number;
@@ -444,19 +455,23 @@ export function replaceSellingGroupWithDecompose(
     return az - bz;
   });
   for (const piece of ordered) {
+    if (piece.role === "text" && !sellingDecomposeLayerUsesRaster(piece) && piece.w * piece.h > 0.08) continue;
     const id = newOverlayLayerId(next.overlay);
     layerIds.push(id);
-    const isGlyph = piece.role === "text" || piece.role === "mark";
+    const useRaster = sellingDecomposeLayerUsesRaster(piece);
+    const isGlyph = !useRaster && (piece.role === "text" || piece.role === "mark");
     const boxW = piece.w * fullW;
     const boxH = piece.h * spanH;
-    const font = piece.role === "mark" ? Math.max(8, boxH * 0.72) : piece.role === "text" ? Math.max(8, boxH * 0.92) : fontSize;
+    const font = sellingDecomposePieceLayerFontSize(piece, useRaster, boxH, fontSize);
     let nx = originNx + (piece.x * fullW) / Math.max(1, input.exportW);
     let ny = originNy + (piece.y * spanH) / Math.max(1, input.exportH);
-    if (piece.role === "text" || piece.role === "mark") {
-      ny += (boxH - font) / 2 / Math.max(1, input.exportH);
-    }
-    if (piece.role === "mark") {
-      nx += (boxW - font) / 2 / Math.max(1, input.exportW);
+    if (isGlyph) {
+      if (piece.role === "text" || piece.role === "mark") {
+        ny += (boxH - font) / 2 / Math.max(1, input.exportH);
+      }
+      if (piece.role === "mark") {
+        nx += (boxW - font) / 2 / Math.max(1, input.exportW);
+      }
     }
     const text = isGlyph ? piece.text || input.sample : "\u00a0";
     if (piece.role === "text" && !textId) textId = id;
@@ -485,17 +500,140 @@ export function replaceSellingGroupWithDecompose(
         sellingDecomposed: true,
         posterPlaceNx: originNx,
         posterPlaceNy: originNy,
-        ...(isGlyph
-          ? {}
-          : {
+        ...(useRaster
+          ? {
               posterSrc: piece.url,
               posterWidthEm: piece.w * IMAGE_EDITOR_POSTER_EM,
-              posterHeightEm: piece.h * IMAGE_EDITOR_POSTER_EM * (input.imgH / input.imgW),
-            }),
+              posterHeightEm: imageEditorDecomposePieceHeightEm(piece.h, fullW, spanH),
+            }
+          : {}),
       },
     ).doc;
   }
   return { doc: next, layerId: textId || layerIds[0] || "", layerIds };
+}
+
+/** 海报模板套用：白画布上直接摆已拆层（与卖点 `replaceSellingGroupWithDecompose` 同几何）。 */
+export function placePosterTemplateFromDecompose(
+  doc: ImageEditorTextDocument,
+  input: {
+    sample: string;
+    posterId: string;
+    imgW: number;
+    imgH: number;
+    layers: SellingPosterDecomposeLayer[];
+    exportW: number;
+    exportH: number;
+    /** 底图为整张模板 cover 时，跳过大面积 block，避免与底图双重复合 */
+    fullTemplateBase?: boolean;
+  },
+): { doc: ImageEditorTextDocument; layerId: string; layerIds: string[]; groupId: string } {
+  if (!input.layers.length || input.imgW < 2) {
+    return { doc, layerId: "", layerIds: [], groupId: "" };
+  }
+  const groupId = `grp-${Math.random().toString(36).slice(2, 10)}`;
+  const { fontSize, fullW, spanH, originNx, originNy } = imageEditorPosterDecomposeFill(input.exportW, input.exportH);
+  let next = doc;
+  const layerIds: string[] = [];
+  let textId = "";
+  const foreground = posterDecomposeForegroundLayersForBase(input.layers, Boolean(input.fullTemplateBase));
+  const ordered = [...foreground].sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
+  for (const piece of ordered) {
+    if (piece.role === "text" && !sellingDecomposeLayerUsesRaster(piece) && piece.w * piece.h > 0.08) continue;
+    const id = newOverlayLayerId(next.overlay);
+    layerIds.push(id);
+    const useRaster = sellingDecomposeLayerUsesRaster(piece);
+    const isGlyph = !useRaster && (piece.role === "text" || piece.role === "mark");
+    const boxW = piece.w * fullW;
+    const boxH = piece.h * spanH;
+    const font = sellingDecomposePieceLayerFontSize(piece, useRaster, boxH, fontSize);
+    let nx = originNx + (piece.x * fullW) / Math.max(1, input.exportW);
+    let ny = originNy + (piece.y * spanH) / Math.max(1, input.exportH);
+    if (isGlyph) {
+      if (piece.role === "text" || piece.role === "mark") {
+        ny += (boxH - font) / 2 / Math.max(1, input.exportH);
+      }
+      if (piece.role === "mark") {
+        nx += (boxW - font) / 2 / Math.max(1, input.exportW);
+      }
+    }
+    const text = isGlyph ? piece.text || input.sample : "\u00a0";
+    if (piece.role === "text" && !textId) textId = id;
+    next = push(
+      next,
+      {
+        id,
+        text,
+        nx,
+        ny,
+        fontSize: font,
+        color: piece.color || (piece.role === "mark" ? "#ffffff" : "#1d1d1f"),
+        fontWeight: "bold",
+        fontFamily: "yahei",
+        textAlign: "left",
+        maxWidthNorm: 0.9,
+        maxHeightNorm: 0.9,
+        writingMode: "horizontal",
+      },
+      {
+        groupId,
+        grouped: false,
+        layout: "h-left",
+        lineHeight: 100,
+        sellingPosterId: input.posterId,
+        sellingDecomposed: true,
+        posterPlaceNx: originNx,
+        posterPlaceNy: originNy,
+        ...(useRaster
+          ? {
+              posterSrc: piece.url,
+              posterWidthEm: piece.w * IMAGE_EDITOR_POSTER_EM,
+              posterHeightEm: imageEditorDecomposePieceHeightEm(piece.h, fullW, spanH),
+            }
+          : {}),
+      },
+    ).doc;
+  }
+  return { doc: next, layerId: textId || layerIds[0] || "", layerIds, groupId };
+}
+
+/** 分层失败或缓存异常时：整张模板按画布 1:1 铺满一层。 */
+export function placePosterTemplateFlat(
+  doc: ImageEditorTextDocument,
+  input: { sample: string; posterId: string; src: string; exportW: number; exportH: number },
+): { doc: ImageEditorTextDocument; layerId: string; layerIds: string[]; groupId: string } {
+  const groupId = `grp-${Math.random().toString(36).slice(2, 10)}`;
+  const { fontSize, originNx, originNy } = imageEditorPosterDecomposeFill(input.exportW, input.exportH);
+  const id = newOverlayLayerId(doc.overlay);
+  const placed = push(
+    doc,
+    {
+      id,
+      text: "\u00a0",
+      nx: originNx,
+      ny: originNy,
+      fontSize,
+      color: "#1d1d1f",
+      fontWeight: "bold",
+      fontFamily: "yahei",
+      textAlign: "left",
+      maxWidthNorm: 0.9,
+      maxHeightNorm: 0.9,
+      writingMode: "horizontal",
+    },
+    {
+      groupId,
+      grouped: true,
+      layout: "h-left",
+      posterSrc: input.src,
+      posterWidthEm: IMAGE_EDITOR_POSTER_EM,
+      posterHeightEm: IMAGE_EDITOR_POSTER_EM * (input.exportH / Math.max(1, input.exportW)),
+      sellingPosterId: input.posterId,
+      posterPlaceNx: originNx,
+      posterPlaceNy: originNy,
+    },
+  );
+  return { doc: placed.doc, layerId: id, layerIds: [id], groupId };
 }
 
 function push(

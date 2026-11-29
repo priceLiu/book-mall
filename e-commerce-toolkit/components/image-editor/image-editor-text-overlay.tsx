@@ -70,6 +70,8 @@ type Props = {
   onDelete: (id: string) => void;
   onCopyStyle: (id: string) => void;
   onAiFlower: (id: string) => void;
+  /** 海报画布：叠层 1:1 铺满预览框，不做 contain 留白 */
+  coordinatesFillFrame?: boolean;
 };
 
 function clamp(n: number, min: number, max: number): number {
@@ -94,6 +96,7 @@ export function ImageEditorTextOverlay({
   onDelete,
   onCopyStyle,
   onAiFlower,
+  coordinatesFillFrame = false,
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const contentElRef = useRef<HTMLDivElement>(null);
@@ -129,10 +132,13 @@ export function ImageEditorTextOverlay({
   const contentRef = useRef({ x: 0, y: 0, w: 1, h: 1 });
 
   const content = useMemo(() => {
+    if (coordinatesFillFrame && frameSize.w > 0 && frameSize.h > 0) {
+      return { x: 0, y: 0, w: frameSize.w, h: frameSize.h };
+    }
     const iw = naturalWidth > 0 ? naturalWidth : overlay.exportWidthPx;
     const ih = naturalHeight > 0 ? naturalHeight : Math.round(overlay.exportWidthPx * 0.75);
     return computeImageContainRect(frameSize.w, frameSize.h, iw, ih);
-  }, [frameSize.h, frameSize.w, naturalHeight, naturalWidth, overlay.exportWidthPx]);
+  }, [coordinatesFillFrame, frameSize.h, frameSize.w, naturalHeight, naturalWidth, overlay.exportWidthPx]);
 
   contentRef.current = content;
 
@@ -250,7 +256,7 @@ export function ImageEditorTextOverlay({
     layer: EcomCopyOverlayLayer,
     handle: TextResizeHandleId,
   ) => {
-    if (disabled) return;
+    if (disabled || extras[layer.id]?.locked) return;
     e.stopPropagation();
     e.preventDefault();
     dragArmRef.current = null;
@@ -525,7 +531,7 @@ export function ImageEditorTextOverlay({
   };
 
   const beginLayerRotate = (e: React.PointerEvent<HTMLButtonElement>, layerIds: string[]) => {
-    if (disabled || !layerIds.length) return;
+    if (disabled || !layerIds.length || layerIds.some((id) => extras[id]?.locked)) return;
     e.stopPropagation();
     e.preventDefault();
     dragArmRef.current = null;
@@ -673,12 +679,22 @@ export function ImageEditorTextOverlay({
             markLayerId == null &&
             !editingLayerId;
           const markActive = markLayerId === layer.id && !editing;
-          const showHoverChrome = hovered && !selected && !editing && !inSelectedGroup;
-          const showHoverTip = showHoverChrome;
-          const showSelectedChrome = (selected || editing) && !inSelectedGroup && !markActive;
+          const showHoverChrome = hovered && !editing && !inSelectedGroup;
+          const showHoverTip = showHoverChrome && !layerExtras?.posterSrc;
+          const showSelectedChrome =
+            !coordinatesFillFrame && (selected || editing) && !inSelectedGroup && !markActive;
+          const showLayerRing = coordinatesFillFrame ? showHoverChrome : showHoverChrome || showSelectedChrome;
           const primary = selectedLayerId === layer.id;
-          const showToolbar = primary && !inSelectedGroup && !markActive;
-          const showHandles = primary && !editing && !inSelectedGroup && !markActive;
+          const showToolbar =
+            primary && !inSelectedGroup && !markActive && (!coordinatesFillFrame || hovered);
+          const layerLocked = Boolean(layerExtras?.locked);
+          const showHandles =
+            primary &&
+            !editing &&
+            !inSelectedGroup &&
+            !markActive &&
+            !layerLocked &&
+            (!coordinatesFillFrame || hovered);
           const flower = imageEditorFlowerStyle(layerExtras?.flowerId, fontPx);
           const effect = flower ? null : imageEditorTextEffectStyle(layerExtras?.effectId, fontPx);
           const adjust = imageEditorTextAdjustStyle(layer, layerExtras, scaleToExport);
@@ -734,7 +750,7 @@ export function ImageEditorTextOverlay({
               data-group-id={layerExtras?.groupId}
               className={cn(
                 "absolute",
-                (showHoverChrome || showSelectedChrome) && "ring-2 ring-[#3d7eff]/85",
+                showLayerRing && "ring-2 ring-[#3d7eff]/85",
               )}
               style={{
                 left: 0,
@@ -757,6 +773,7 @@ export function ImageEditorTextOverlay({
             >
               {showToolbar ? (
                 <TextFloatingToolbar
+                  sticker={layerExtras?.assetKind === "sticker"}
                   onAi={() => onAiFlower(layer.id)}
                   onDuplicate={() => onDuplicate(layer.id)}
                   onCopyStyle={() => onCopyStyle(layer.id)}
@@ -779,12 +796,18 @@ export function ImageEditorTextOverlay({
                   const markHit = (e.target as HTMLElement).closest("[data-text-mark]");
                   setMarkLayerId(markHit && !isTextGrouped(layerExtras) ? layer.id : null);
                   setDrag(null);
-                  const members = groupMembersOf(layer.id);
-                  dragArmRef.current = {
-                    startX: e.clientX,
-                    startY: e.clientY,
-                    members: (members.length ? members : [layer]).map((item) => ({ id: item.id, nx: item.nx, ny: item.ny })),
-                  };
+                  if (!layerLocked) {
+                    const members = groupMembersOf(layer.id);
+                    dragArmRef.current = {
+                      startX: e.clientX,
+                      startY: e.clientY,
+                      members: (members.length ? members : [layer]).map((item) => ({
+                        id: item.id,
+                        nx: item.nx,
+                        ny: item.ny,
+                      })),
+                    };
+                  }
                 }}
                 onDoubleClick={(e) => {
                   if (disabled || layerExtras?.posterSrc) return;
@@ -838,20 +861,37 @@ export function ImageEditorTextOverlay({
                       : null}
                   </div>
                 ) : layerExtras?.posterSrc ? (
-                  <img
-                    data-text-glyphs="1"
-                    src={layerExtras.posterSrc}
-                    alt=""
-                    draggable={false}
-                    onLoad={() => setPosterLayoutTick((tick) => tick + 1)}
-                    style={{
-                      width: frameW ?? fontPx * (layerExtras.posterWidthEm ?? IMAGE_EDITOR_POSTER_EM),
-                      height: layerExtras.posterHeightEm ? fontPx * layerExtras.posterHeightEm : "auto",
-                      display: "block",
-                      opacity,
-                      transform: glyphFlip,
-                    }}
-                  />
+                  (() => {
+                    const rasterW = frameW ?? fontPx * (layerExtras.posterWidthEm ?? IMAGE_EDITOR_POSTER_EM);
+                    const rasterH = layerExtras.posterHeightEm ? fontPx * layerExtras.posterHeightEm : undefined;
+                    return (
+                      <div
+                        data-text-glyphs="1"
+                        style={{
+                          width: rasterW,
+                          height: rasterH ?? rasterW,
+                          lineHeight: 0,
+                          opacity,
+                          transform: glyphFlip,
+                        }}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={layerExtras.posterSrc}
+                          alt=""
+                          draggable={false}
+                          onLoad={() => setPosterLayoutTick((tick) => tick + 1)}
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            display: "block",
+                            objectFit: "contain",
+                            objectPosition: "left top",
+                          }}
+                        />
+                      </div>
+                    );
+                  })()
                 ) : layerExtras?.role === "decor" ? (
                   <div data-text-glyphs="1" style={{ opacity, transform: glyphFlip }}>
                     <DecorShape
@@ -1083,7 +1123,7 @@ export function ImageEditorTextOverlay({
             </div>
           );
         })}
-        {selectedGroupId && groupRect && selectedLayerId ? (
+        {selectedGroupId && groupRect && selectedLayerId && !coordinatesFillFrame ? (
           <div
             data-text-group="1"
             className="pointer-events-none absolute z-[40] ring-2 ring-[#3d7eff]/85"
@@ -1142,11 +1182,13 @@ function HoverTip({ label }: { label: string }) {
 }
 
 function TextFloatingToolbar({
+  sticker,
   onAi,
   onDuplicate,
   onCopyStyle,
   onDelete,
 }: {
+  sticker?: boolean;
   onAi: () => void;
   onDuplicate: () => void;
   onCopyStyle: () => void;
@@ -1154,14 +1196,18 @@ function TextFloatingToolbar({
 }) {
   return (
     <div data-text-chrome="1" className="pointer-events-auto absolute bottom-full left-1/2 z-[50] mb-2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-[var(--ie-border-soft)] bg-white px-1.5 py-1 shadow-md">
-      <ToolbarTextBtn label="AI 花字" onClick={onAi}>
-        AI
-      </ToolbarTextBtn>
+      {!sticker ? (
+        <>
+          <ToolbarTextBtn label="AI 花字" onClick={onAi}>
+            AI
+          </ToolbarTextBtn>
+          <ToolbarIconBtn label="复制样式" onClick={onCopyStyle} showHoverTooltip>
+            <Paintbrush className="h-4 w-4" strokeWidth={1.75} />
+          </ToolbarIconBtn>
+        </>
+      ) : null}
       <ToolbarIconBtn label="创建副本" onClick={onDuplicate}>
         <CopyPlus className="h-4 w-4" strokeWidth={1.75} />
-      </ToolbarIconBtn>
-      <ToolbarIconBtn label="复制样式" onClick={onCopyStyle} showHoverTooltip>
-        <Paintbrush className="h-4 w-4" strokeWidth={1.75} />
       </ToolbarIconBtn>
       <ToolbarIconBtn label="删除" onClick={onDelete}>
         <Trash2 className="h-4 w-4" strokeWidth={1.75} />

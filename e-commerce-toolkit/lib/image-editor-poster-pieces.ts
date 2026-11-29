@@ -2,6 +2,97 @@
 
 export const IMAGE_EDITOR_POSTER_EM = 7.2;
 
+/** 分层海报在画布上按画布尺寸铺满（图层 bbox 0~1 映射到整张贴纸 export 矩形） */
+export function imageEditorPosterDecomposeFill(
+  exportW: number,
+  exportH: number,
+): { fontSize: number; fullW: number; spanH: number; originNx: number; originNy: number } {
+  const ew = Math.max(1, exportW);
+  const eh = Math.max(1, exportH);
+  const fontSize = Math.max(12, ew / IMAGE_EDITOR_POSTER_EM);
+  return { fontSize, fullW: ew, spanH: eh, originNx: 0, originNy: 0 };
+}
+
+/** 拆层入库的文字/贴纸块带 url 时应按位图展示，勿用 `text` 字段当大字重绘。 */
+export function sellingDecomposeLayerUsesRaster(piece: { url?: string }): boolean {
+  return Boolean(piece.url?.trim());
+}
+
+export function posterDecomposeBackgroundUrl(
+  pack: { layers: Array<{ role: string; url?: string; w: number; h: number }> },
+  fallbackSrc: string,
+): string {
+  const named = pack.layers.find((l) => l.role === "background" && l.url?.trim());
+  if (named?.url?.trim()) return named.url.trim();
+  const byArea = [...pack.layers]
+    .filter((l) => l.url?.trim() && (l.role === "background" || l.role === "block"))
+    .sort((a, b) => b.w * b.h - a.w * a.h);
+  const top = byArea[0]?.url?.trim();
+  return top || fallbackSrc;
+}
+
+export function posterDecomposeForegroundLayers<T extends { role: string }>(layers: T[]): T[] {
+  return layers.filter((l) => l.role !== "background");
+}
+
+export function posterDecomposeBackgroundLayer(
+  pack: { layers: Array<{ role: string; url?: string; w: number; h: number }> },
+) {
+  return pack.layers.find((l) => l.role === "background" && l.url?.trim());
+}
+
+/** 背景层面积足够大时，中栏底图只铺背景；否则整图 cover 并跳过大块叠层避免双重复合。 */
+export function posterShouldUseBackgroundOnlyBase(
+  pack: { layers: Array<{ role: string; url?: string; w: number; h: number }> },
+): boolean {
+  const bg = posterDecomposeBackgroundLayer(pack);
+  if (!bg || bg.w * bg.h < 0.45) return false;
+  const fg = posterDecomposeForegroundLayers(pack.layers);
+  const hasSubjectBlock = fg.some(
+    (l) => l.role === "block" && l.url?.trim() && l.w * l.h >= 0.06,
+  );
+  if (!hasSubjectBlock) return false;
+  return true;
+}
+
+export function posterDecomposeForegroundLayersForBase<
+  T extends { role: string; url?: string; w: number; h: number },
+>(layers: T[], fullTemplateBase: boolean): T[] {
+  const fg = posterDecomposeForegroundLayers(layers);
+  if (!fullTemplateBase) return fg;
+  /** 仅去掉几乎整图的 block（与整图底重复）；人像/大面积贴纸 (>0.32) 须保留 */
+  return fg.filter((l) => !(l.role === "block" && l.w * l.h > 0.88));
+}
+
+/** 拆层块/位图字用统一 fontSize；仅无 url 的矢量字/标记按 bbox 估字号 */
+export function sellingDecomposePieceLayerFontSize(
+  piece: { role: string },
+  useRaster: boolean,
+  boxH: number,
+  baseFontSize: number,
+): number {
+  if (useRaster || piece.role === "block" || piece.role === "background") return baseFontSize;
+  if (piece.role === "mark") return Math.max(8, boxH * 0.72);
+  if (piece.role === "text") return Math.max(8, boxH * 0.92);
+  return baseFontSize;
+}
+
+export function posterDecomposePackViable(pack: {
+  layers: Array<{ role: string; url?: string; w: number; h: number; text?: string }>;
+}): boolean {
+  const foreground = posterDecomposeForegroundLayers(pack.layers);
+  if (!foreground.length) return false;
+  const placeable = foreground.filter((l) => {
+    if (l.role === "text" && !l.url?.trim() && l.w * l.h > 0.08) return false;
+    return Boolean(l.url?.trim()) || l.role === "mark" || (l.role === "text" && l.text?.trim());
+  });
+  return placeable.length >= 1;
+}
+
+export function imageEditorDecomposePieceHeightEm(h: number, fullW: number, spanH: number): number {
+  return h * IMAGE_EDITOR_POSTER_EM * (spanH / Math.max(1, fullW));
+}
+
 export type PosterPieceRect = { x: number; y: number; w: number; h: number };
 
 export type ImageEditorPosterPiece = PosterPieceRect & {

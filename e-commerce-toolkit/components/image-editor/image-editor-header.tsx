@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Check, ChevronDown, Cloud, Download, PanelLeft, PanelRight, Redo2, Undo2, Upload } from "lucide-react";
 import { useState } from "react";
 
@@ -42,6 +43,8 @@ export function ImageEditorHeader({
   savedLabel,
 }: Props) {
   const [fileOpen, setFileOpen] = useState(false);
+  const pathname = usePathname();
+  const posterWorkspace = pathname?.startsWith("/ecom/poster-design") ?? false;
 
   return (
     <header className="relative flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--ie-border-soft)] bg-[var(--ie-cream)] px-3 py-2 lg:px-4">
@@ -55,12 +58,25 @@ export function ImageEditorHeader({
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="text-[13px] font-semibold text-[var(--ie-ink)]">电商设计室</span>
         <div className="hidden items-center gap-1 md:flex">
-          <span className="rounded-lg bg-[var(--ie-cream-muted)] px-2.5 py-1 text-[12px] font-semibold text-[var(--ie-ink)]">
-            图片编辑
-          </span>
           <Link
-            href="/brand/poster"
-            className="rounded-lg px-2.5 py-1 text-[12px] text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)]"
+            href="/ecom/image-editor?panel=add"
+            className={cn(
+              "rounded-lg px-2.5 py-1 text-[12px] transition-colors",
+              !posterWorkspace
+                ? "bg-[var(--ie-cream-muted)] font-semibold text-[var(--ie-ink)]"
+                : "text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)]",
+            )}
+          >
+            图片编辑
+          </Link>
+          <Link
+            href="/ecom/poster-design"
+            className={cn(
+              "rounded-lg px-2.5 py-1 text-[12px] transition-colors",
+              posterWorkspace
+                ? "bg-[var(--ie-cream-muted)] font-semibold text-[var(--ie-ink)]"
+                : "text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)]",
+            )}
           >
             海报设计
           </Link>

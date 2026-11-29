@@ -1,4 +1,5 @@
 import { ecomBookFetch } from "@/lib/ecom-book-fetch";
+import { ecomMediaFetchUrl } from "@/lib/ecom-media-download";
 
 export type SellingPosterDecomposePack = {
   imgW: number;
@@ -144,11 +145,51 @@ function packNeedsFreshSplit(pack: SellingPosterDecomposePack): boolean {
   const combined = pack.layers.some((layer) => layer.role === "block" && /勾/.test(layer.name) && /图标|色块|圆角|方/.test(layer.name));
   const needsColor = pack.layers.some((layer) => (layer.role === "text" || layer.role === "mark") && layer.url && !layer.color);
   const stroke = pack.layers.some((layer) => /描边|边框/.test(layer.name) && !layer.punched);
-  return needsColor || stroke || (combined && !pack.layers.some((layer) => layer.role === "mark"));
+  const ghostText = pack.layers.some(
+    (layer) => layer.role === "text" && !layer.url?.trim() && layer.w * layer.h > 0.08,
+  );
+  return needsColor || stroke || ghostText || (combined && !pack.layers.some((layer) => layer.role === "mark"));
 }
 
-/** 库里有就直接拿。没有才上传这张贴纸并拆一次。 */
-export async function ensureSellingPosterDecompose(posterId: string): Promise<SellingPosterDecomposePack> {
+async function ensurePngBlob(blob: Blob): Promise<Blob> {
+  if (blob.type === "image/png") return blob;
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("无法处理模板图");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((next) => (next ? resolve(next) : reject(new Error("无法转换 PNG"))), "image/png");
+  });
+}
+
+async function uploadPosterForDecompose(posterId: string, blob: Blob): Promise<SellingPosterDecomposePack> {
+  const png = await ensurePngBlob(blob);
+  const form = new FormData();
+  form.set("posterId", posterId);
+  form.set("file", png, `${posterId}.png`);
+  const started = await ecomBookFetch(`${BASE}/${posterId}`, { method: "POST", body: form });
+  if (started.status === "ready") {
+    const pack = asPack(started.pack);
+    if (!pack) throw new Error("拆层结果不完整");
+    packs.set(posterId, pack);
+    indexIds?.add(posterId);
+    return pack;
+  }
+  return pollPack(posterId);
+}
+
+/** 库里有就直接拿。没有才上传源图并拆一次（卖点贴纸 / 海报模板共用）。 */
+async function ensureImageEditorPosterDecompose(
+  posterId: string,
+  loadSourceBlob: () => Promise<Blob>,
+  missingSourceMessage: string,
+): Promise<SellingPosterDecomposePack> {
   const cached = packs.get(posterId);
   if (cached && !packNeedsFreshSplit(cached)) return normalizePack(cached);
   await warmIndex();
@@ -170,19 +211,47 @@ export async function ensureSellingPosterDecompose(posterId: string): Promise<Se
   }
   if (probe.status === "pending") return pollPack(posterId);
 
-  const image = await fetch(`/image-editor/selling/${posterId}.png`);
-  if (!image.ok) throw new Error("这张卖点图没有加载成功");
-  const blob = await image.blob();
-  const form = new FormData();
-  form.set("posterId", posterId);
-  form.set("file", blob, `${posterId}.png`);
-  const started = await ecomBookFetch(`${BASE}/${posterId}`, { method: "POST", body: form });
-  if (started.status === "ready") {
-    const pack = asPack(started.pack);
-    if (!pack) throw new Error("拆层结果不完整");
-    packs.set(posterId, pack);
-    indexIds?.add(posterId);
-    return pack;
+  let blob: Blob;
+  try {
+    blob = await loadSourceBlob();
+  } catch {
+    throw new Error(missingSourceMessage);
   }
-  return pollPack(posterId);
+  if (!blob.size) throw new Error(missingSourceMessage);
+  return uploadPosterForDecompose(posterId, blob);
+}
+
+/** 库里有就直接拿。没有才上传这张贴纸并拆一次。 */
+export async function ensureSellingPosterDecompose(posterId: string): Promise<SellingPosterDecomposePack> {
+  return ensureImageEditorPosterDecompose(
+    posterId,
+    async () => {
+      const image = await fetch(`/image-editor/selling/${posterId}.png`);
+      if (!image.ok) throw new Error("not found");
+      return image.blob();
+    },
+    "这张卖点图没有加载成功",
+  );
+}
+
+/** 海报设计模板 · 与卖点同一拆层库与缓存；首次上传 OSS 模板图。 */
+export async function ensurePosterTemplateDecompose(
+  posterId: string,
+  templateSrc: string,
+): Promise<SellingPosterDecomposePack> {
+  const url = templateSrc.startsWith("http") ? ecomMediaFetchUrl(templateSrc) : templateSrc;
+  return ensureImageEditorPosterDecompose(
+    posterId,
+    async () => {
+      let res: Response;
+      try {
+        res = await fetch(url);
+      } catch {
+        res = await fetch(ecomMediaFetchUrl(url), { credentials: "include" });
+      }
+      if (!res.ok) throw new Error("not found");
+      return res.blob();
+    },
+    "这张模板没有加载成功",
+  );
 }
