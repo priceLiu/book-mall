@@ -696,6 +696,7 @@ export function ImageEditorTextOverlay({
               : undefined;
           const anchorX = layer.nx * content.w;
           const anchorY = layer.ny * content.h;
+          const toolbarPreferAbove = anchorY >= 44;
           const glyphFlip =
             layerExtras?.flipH || layerExtras?.flipV
               ? `scale(${layerExtras?.flipH ? -1 : 1}, ${layerExtras?.flipV ? -1 : 1})`
@@ -800,9 +801,11 @@ export function ImageEditorTextOverlay({
                 maxWidth: "none",
                 textAlign: align,
                 zIndex:
-                  typeof layerExtras?.decomposePaintIndex === "number"
-                    ? layerExtras.decomposePaintIndex
-                    : undefined,
+                  showSelectedChrome || editing
+                    ? 10_000
+                    : typeof layerExtras?.decomposePaintIndex === "number"
+                      ? layerExtras.decomposePaintIndex
+                      : undefined,
                 cursor: disabled ? "default" : editing ? "text" : selected ? "move" : "default",
                 backgroundColor: boxBackgroundColor,
                 padding: boxPadding,
@@ -825,17 +828,39 @@ export function ImageEditorTextOverlay({
               }}
             >
               {showToolbar ? (
-                <div className="pointer-events-none absolute bottom-full left-1/2 z-50 flex -translate-x-1/2 flex-col items-center">
-                  <div className="pointer-events-auto">
-                    <TextFloatingToolbar
-                      sticker={layerExtras?.assetKind === "sticker"}
-                      onAi={() => onAiFlower(layer.id)}
-                      onDuplicate={() => onDuplicate(layer.id)}
-                      onCopyStyle={() => onCopyStyle(layer.id)}
-                      onDelete={() => onDelete(layer.id)}
-                    />
-                  </div>
-                  <div className="pointer-events-auto h-2 w-full min-w-[120px]" aria-hidden />
+                <div
+                  className={cn(
+                    "pointer-events-none absolute left-1/2 z-[10001] flex -translate-x-1/2 flex-col items-center",
+                    toolbarPreferAbove ? "bottom-full" : "top-full mt-1",
+                  )}
+                >
+                  {toolbarPreferAbove ? (
+                    <>
+                      <div className="pointer-events-auto">
+                        <TextFloatingToolbar
+                          sticker={layerExtras?.assetKind === "sticker"}
+                          onAi={() => onAiFlower(layer.id)}
+                          onDuplicate={() => onDuplicate(layer.id)}
+                          onCopyStyle={() => onCopyStyle(layer.id)}
+                          onDelete={() => onDelete(layer.id)}
+                        />
+                      </div>
+                      <div className="pointer-events-none h-2 w-full min-w-[120px]" aria-hidden />
+                    </>
+                  ) : (
+                    <>
+                      <div className="pointer-events-none h-2 w-full min-w-[120px]" aria-hidden />
+                      <div className="pointer-events-auto">
+                        <TextFloatingToolbar
+                          sticker={layerExtras?.assetKind === "sticker"}
+                          onAi={() => onAiFlower(layer.id)}
+                          onDuplicate={() => onDuplicate(layer.id)}
+                          onCopyStyle={() => onCopyStyle(layer.id)}
+                          onDelete={() => onDelete(layer.id)}
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : null}
 
@@ -1213,15 +1238,24 @@ export function ImageEditorTextOverlay({
         {selectedGroupId && groupRect && selectedLayerId && !coordinatesFillFrame ? (
           <div
             data-text-group="1"
-            className="pointer-events-none absolute z-[40] ring-2 ring-[#3d7eff]/85"
+            className="pointer-events-none absolute z-[10000] ring-2 ring-[#3d7eff]/85"
             style={{ left: groupRect.x, top: groupRect.y, width: groupRect.w, height: groupRect.h }}
           >
-            <TextFloatingToolbar
-              onAi={() => onAiFlower(selectedLayerId)}
-              onDuplicate={() => onDuplicate(selectedLayerId)}
-              onCopyStyle={() => onCopyStyle(selectedLayerId)}
-              onDelete={() => onDelete(selectedLayerId)}
-            />
+            <div
+              className={cn(
+                "pointer-events-none absolute left-1/2 z-[10001] flex -translate-x-1/2 flex-col items-center",
+                groupRect.y >= 44 ? "bottom-full" : "top-full mt-1",
+              )}
+            >
+              <div className="pointer-events-auto">
+                <TextFloatingToolbar
+                  onAi={() => onAiFlower(selectedLayerId)}
+                  onDuplicate={() => onDuplicate(selectedLayerId)}
+                  onCopyStyle={() => onCopyStyle(selectedLayerId)}
+                  onDelete={() => onDelete(selectedLayerId)}
+                />
+              </div>
+            </div>
             {(Object.keys(TEXT_HANDLE_POS) as TextResizeHandleId[]).map((id) => (
               <button
                 key={id}

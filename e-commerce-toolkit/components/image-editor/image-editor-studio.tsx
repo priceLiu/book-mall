@@ -61,6 +61,7 @@ import {
   mergeActivePosterPageSnapshot,
   parsePosterPageTextDocument,
   posterPageSessionImageMissing,
+  slimPosterPagesForSession,
   type ImageEditorPosterPageLive,
 } from "@/lib/image-editor-poster-page-snapshot";
 import {
@@ -85,8 +86,10 @@ import {
 } from "@/lib/image-editor-presets";
 import {
   persistableImageUrl,
+  pickImageEditorPosterHydrationSnap,
   readImageEditorSession,
   sessionCutoutResultUrl,
+  writeImageEditorPosterLocal,
   writeImageEditorSession,
   type ImageEditorLayerSession,
   type ImageEditorSessionSnapshot,
@@ -399,6 +402,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   const [generationRecords, setGenerationRecords] = useState<ImageEditorGenerationRecord[]>([]);
   const [posterProjectName, setPosterProjectName] = useState("");
   const generationRecordsSyncRef = useRef(0);
+  const posterPersistFlushRef = useRef<(() => void) | null>(null);
   const { progress: posterDecomposeProgress, markComplete: markPosterDecomposeComplete } =
     useImageEditorSimulatedProgress(posterDecomposeRunning);
   const [posterLayerPrompts, setPosterLayerPrompts] = useState<Record<string, string>>({});
@@ -764,7 +768,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   useEffect(() => {
     if (hydratedRef.current) return;
     hydratedRef.current = true;
-    const snap = readImageEditorSession();
+    const snap = posterWorkspace ? pickImageEditorPosterHydrationSnap() : readImageEditorSession();
     if (snap) {
       const posterToolIds = new Set(IMAGE_EDITOR_POSTER_TOOL_RAIL.map((t) => t.id));
       const panelAdd = !posterWorkspace && searchParams.get("panel") === "add";
@@ -896,6 +900,11 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     setLeftPanelOpen(true);
     setTool("add");
   }, [posterWorkspace, searchParams]);
+
+  useEffect(() => {
+    if (!posterWorkspace) return;
+    setGenerationRecords(readImageEditorGenerationRecords());
+  }, [posterWorkspace]);
 
   useEffect(() => {
     if (!posterWorkspace || posterInitRef.current) return;
@@ -1833,8 +1842,12 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         ? mergeActivePosterPageSnapshot(posterPages, posterActivePageId, posterLiveRef.current)
         : undefined;
 
-    const buildSnapshot = (pages: ImageEditorPosterPage[] | undefined): ImageEditorSessionSnapshot => ({
+    const buildSnapshot = (
+      pages: ImageEditorPosterPage[] | undefined,
+      savedAtMs: number,
+    ): ImageEditorSessionSnapshot => ({
       v: 1,
+      savedAtMs,
       workspace: posterWorkspace ? "poster" : "image",
       posterActivePageId: posterWorkspace ? posterActivePageId : undefined,
       posterPages: pages,
@@ -1875,14 +1888,32 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       layerSession,
       posterProjectName: posterWorkspace ? posterProjectName || null : undefined,
     });
+    posterPersistFlushRef.current = () => {
+      const pages = posterPagesLive
+        ? slimPosterPagesForSession(posterPagesLive)
+        : undefined;
+      const savedAtMs = Date.now();
+      const snap = buildSnapshot(pages, savedAtMs);
+      writeImageEditorSession(snap);
+      if (posterWorkspace) writeImageEditorPosterLocal(snap);
+    };
+
     const t = window.setTimeout(() => {
       void (async () => {
         const pages = posterPagesLive ? await fitPosterPagesForSession(posterPagesLive) : undefined;
         if (cancelled) return;
-        writeImageEditorSession(buildSnapshot(pages));
+        const savedAtMs = Date.now();
+        let snap = buildSnapshot(pages, savedAtMs);
+        writeImageEditorSession(snap);
+        if (posterWorkspace) {
+          if (!writeImageEditorPosterLocal(snap) && pages?.length) {
+            snap = buildSnapshot(slimPosterPagesForSession(pages), savedAtMs);
+            writeImageEditorPosterLocal(snap);
+          }
+        }
         setSavedAt(new Date());
       })();
-    }, 500);
+    }, 300);
     return () => {
       cancelled = true;
       window.clearTimeout(t);
@@ -1923,6 +1954,20 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     posterActivePageId,
     posterProjectName,
   ]);
+
+  useEffect(() => {
+    if (!posterWorkspace) return;
+    const flush = () => posterPersistFlushRef.current?.();
+    window.addEventListener("pagehide", flush);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [posterWorkspace]);
 
   const onCutoutSession = useCallback((subject: string, resultUrl: string | null) => {
     setCutoutSubject(subject);

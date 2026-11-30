@@ -6,7 +6,7 @@ export const IMAGE_EDITOR_POSTER_TEMPLATE_OSS_PREFIX =
 
 /**
  * 将 catalog 中的 `/image-editor/poster-templates/...` 解析为可加载 URL。
- * 生产默认走 OSS + 同域代理；dev 可用 `public/` 静态路径。
+ * 默认走 OSS + 同域代理；仅当 `NEXT_PUBLIC_IMAGE_EDITOR_POSTER_TEMPLATE_BASE` 指向本地 public 时用静态路径。
  */
 export function imageEditorPosterTemplateSrc(catalogPath: string): string {
   const trimmed = catalogPath.trim();
@@ -19,9 +19,6 @@ export function imageEditorPosterTemplateSrc(catalogPath: string): string {
     const rel = trimmed.slice(prefix.length);
     if (envBase?.startsWith("/")) {
       return `${envBase}/${rel}`;
-    }
-    if (process.env.NODE_ENV === "development") {
-      return trimmed;
     }
     const ossBase = (envBase || IMAGE_EDITOR_POSTER_TEMPLATE_OSS_PREFIX).replace(/\/$/, "");
     return ecomMediaFetchUrl(`${ossBase}/${rel}`);

@@ -16,7 +16,10 @@ export type ImageEditorLayerSession = {
 };
 
 export const IMAGE_EDITOR_SESSION_KEY = "ecom-image-editor-session-v1";
+/** 关浏览器后再开：海报多页文档走 localStorage（会话仅保留同标签刷新） */
+export const IMAGE_EDITOR_POSTER_LOCAL_KEY = "ecom-image-editor-poster-local-v1";
 export const IMAGE_EDITOR_SESSION_IMAGE_MAX = 4 * 1024 * 1024;
+export const IMAGE_EDITOR_POSTER_LOCAL_MAX_BYTES = 4 * 1024 * 1024;
 
 export type ImageEditorSessionSnapshot = {
   v: 1;
@@ -63,6 +66,8 @@ export type ImageEditorSessionSnapshot = {
   posterActivePageId?: string | null;
   posterPages?: ImageEditorPosterPage[];
   posterProjectName?: string | null;
+  /** 写入时间戳，用于 session / local 取较新一份 */
+  savedAtMs?: number;
 };
 
 export function sessionCutoutResultUrl(url: string | null | undefined): string | null {
@@ -89,27 +94,105 @@ export function writeImageEditorSession(snapshot: ImageEditorSessionSnapshot): v
   try {
     const json = JSON.stringify(snapshot);
     if (json.length > IMAGE_EDITOR_SESSION_IMAGE_MAX * 1.35) {
-      const slim: ImageEditorSessionSnapshot = {
-        ...snapshot,
-        imageUrl: null,
-        imageOmitted: true,
-      };
+      const slim: ImageEditorSessionSnapshot =
+        snapshot.workspace === "poster" && snapshot.posterPages?.length
+          ? { ...snapshot, imageUrl: null, imageOmitted: undefined, compareBaseUrl: null }
+          : {
+              ...snapshot,
+              imageUrl: null,
+              imageOmitted: true,
+            };
       sessionStorage.setItem(IMAGE_EDITOR_SESSION_KEY, JSON.stringify(slim));
       return;
     }
     sessionStorage.setItem(IMAGE_EDITOR_SESSION_KEY, json);
   } catch {
     try {
-      const slim: ImageEditorSessionSnapshot = {
-        ...snapshot,
-        imageUrl: null,
-        imageOmitted: true,
-      };
+      const slim: ImageEditorSessionSnapshot =
+        snapshot.workspace === "poster" && snapshot.posterPages?.length
+          ? { ...snapshot, imageUrl: null, imageOmitted: undefined, compareBaseUrl: null }
+          : {
+              ...snapshot,
+              imageUrl: null,
+              imageOmitted: true,
+            };
       sessionStorage.setItem(IMAGE_EDITOR_SESSION_KEY, JSON.stringify(slim));
     } catch {
       /* ignore */
     }
   }
+}
+
+export function readImageEditorPosterLocal(): ImageEditorSessionSnapshot | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(IMAGE_EDITOR_POSTER_LOCAL_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ImageEditorSessionSnapshot;
+    if (parsed?.v !== 1 || parsed.workspace !== "poster") return null;
+    if (!Array.isArray(parsed.posterPages) || parsed.posterPages.length === 0) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/** 海报文档：跨会话恢复（图层 JSON + 页内 http 图；过大扁平图由 fitPosterPagesForSession 先压） */
+export function writeImageEditorPosterLocal(snapshot: ImageEditorSessionSnapshot): boolean {
+  if (typeof localStorage === "undefined") return false;
+  if (snapshot.workspace !== "poster" || !snapshot.posterPages?.length) return false;
+  const doc: ImageEditorSessionSnapshot = {
+    v: 1,
+    workspace: "poster",
+    savedAtMs: snapshot.savedAtMs ?? Date.now(),
+    tool: snapshot.tool,
+    adjustTab: snapshot.adjustTab,
+    posterActivePageId: snapshot.posterActivePageId,
+    posterPages: snapshot.posterPages,
+    posterProjectName: snapshot.posterProjectName ?? null,
+    canvasW: snapshot.canvasW,
+    canvasH: snapshot.canvasH,
+    rotateDeg: snapshot.rotateDeg,
+    flipH: snapshot.flipH,
+    flipV: snapshot.flipV,
+    shapeMask: snapshot.shapeMask,
+    losslessResize: snapshot.losslessResize,
+    lockAspect: snapshot.lockAspect,
+    correctionOpen: snapshot.correctionOpen,
+    brightness: snapshot.brightness,
+    contrast: snapshot.contrast,
+    saturate: snapshot.saturate,
+    erasePrompt: snapshot.erasePrompt,
+    imageUrl: null,
+    textOverlayJson: snapshot.textOverlayJson,
+    textExtrasJson: snapshot.textExtrasJson,
+    selectedTextLayerId: snapshot.selectedTextLayerId,
+  };
+  try {
+    const json = JSON.stringify(doc);
+    if (json.length > IMAGE_EDITOR_POSTER_LOCAL_MAX_BYTES) return false;
+    localStorage.setItem(IMAGE_EDITOR_POSTER_LOCAL_KEY, json);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function pickImageEditorPosterHydrationSnap(): ImageEditorSessionSnapshot | null {
+  const session =
+    typeof sessionStorage !== "undefined" ? readImageEditorSession() : null;
+  const local = readImageEditorPosterLocal();
+  const sessionOk =
+    session?.workspace === "poster" && Array.isArray(session.posterPages) && session.posterPages.length > 0;
+  const localOk = Boolean(local);
+  if (sessionOk && localOk) {
+    const st = session!.savedAtMs ?? 0;
+    const lt = local!.savedAtMs ?? 0;
+    return lt > st ? local : session;
+  }
+  if (sessionOk) return session;
+  if (localOk) return local;
+  return session;
 }
 
 export async function persistableImageUrl(src: string): Promise<{

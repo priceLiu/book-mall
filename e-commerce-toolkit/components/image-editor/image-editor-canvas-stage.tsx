@@ -1012,7 +1012,7 @@ export function ImageEditorCanvasStage({
                   : canvasCropInteract
                     ? "relative h-full w-full overflow-visible bg-transparent"
                     : posterCanvasFrame
-                      ? "relative h-full w-full overflow-hidden bg-white shadow-none"
+                      ? "relative h-full w-full overflow-visible bg-white shadow-none"
                       : "relative h-full w-full rounded-xl border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] shadow-sm",
                 cropMode && !shapeMaskInteract && !resizeInteract && !canvasCropInteract && "ring-2 ring-[var(--ie-border)]/20",
               )}

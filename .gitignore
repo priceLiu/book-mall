@@ -37,3 +37,12 @@ story-web/public/video/*.mp4
 
 # 本地导入/调试临时文件（HTML 抓取、进度快照等），勿提交
 book-mall/tmp/
+
+# 图片编辑器 · 贴纸/海报模板已入 OSS，勿提交 public 二进制与抓取产物
+e-commerce-toolkit/public/image-editor/stickers/
+e-commerce-toolkit/public/image-editor/poster-templates/
+e-commerce-toolkit/scripts/image-editor-*-files.json
+e-commerce-toolkit/scripts/image-editor-*-sources.json
+e-commerce-toolkit/scripts/fixtures/
+docs/素材*.html
+docs/素材*.hmtl

@@ -6,7 +6,7 @@ export const IMAGE_EDITOR_STICKER_OSS_PREFIX =
 
 /**
  * 将目录中的 `/image-editor/stickers/...` 解析为可加载 URL（默认走本站 OSS + 同域代理）。
- * 本地 dev 仍可用 `public/` 静态路径；设 `NEXT_PUBLIC_IMAGE_EDITOR_STICKER_BASE=/image-editor/stickers` 可强制本地。
+ * 默认走 OSS；仅当 `NEXT_PUBLIC_IMAGE_EDITOR_STICKER_BASE` 设为 `/image-editor/stickers` 等本地路径时用 public。
  */
 export function imageEditorStickerSrc(catalogPath: string): string {
   const trimmed = catalogPath.trim();
@@ -19,9 +19,6 @@ export function imageEditorStickerSrc(catalogPath: string): string {
     const rel = trimmed.slice(stickerPrefix.length);
     if (envBase?.startsWith("/")) {
       return `${envBase}/${rel}`;
-    }
-    if (process.env.NODE_ENV === "development") {
-      return trimmed;
     }
     const ossBase = (envBase || IMAGE_EDITOR_STICKER_OSS_PREFIX).replace(/\/$/, "");
     return ecomMediaFetchUrl(`${ossBase}/${rel}`);
