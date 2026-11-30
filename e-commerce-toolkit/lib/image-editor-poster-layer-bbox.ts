@@ -44,6 +44,10 @@ export function posterOverlayLayerIsBackground(
   exportW: number,
   exportH: number,
 ): boolean {
+  if (extras?.decomposeRole === "background") return true;
+  if (extras?.decomposeRole === "text" || extras?.decomposeRole === "block" || extras?.decomposeRole === "mark") {
+    return false;
+  }
   if (!extras?.sellingDecomposed && !extras?.sellingPosterId) return false;
   return posterOverlayLayerAreaNorm(layer, extras, exportW, exportH) > 0.42;
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Eye, EyeOff, GripVertical, Loader2, Sparkles } from "lucide-react";
 
 import { StoryboardTaskStatus } from "@/components/storyboard/storyboard-task-status";
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
@@ -44,8 +44,9 @@ type Props = {
   onOpenBackgroundPicker: (layerId: string) => void;
   onClearReplacePending: (layerId: string) => void;
   onApplyReplace: (layerId: string) => void;
-  onPaintIndexChange: (layerId: string, z: number) => void;
-  onPaintIndexNudge: (layerId: string, direction: 1 | -1) => void;
+  /** 视觉顺序：数组第一项在最前 */
+  onReorderLayers: (visualFrontToBackIds: string[]) => void;
+  onToggleLayerHidden: (layerId: string) => void;
 };
 
 export function ImageEditorPosterLayersSection({
@@ -67,9 +68,10 @@ export function ImageEditorPosterLayersSection({
   onOpenBackgroundPicker,
   onClearReplacePending,
   onApplyReplace,
-  onPaintIndexChange,
-  onPaintIndexNudge,
+  onReorderLayers,
+  onToggleLayerHidden,
 }: Props) {
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
   useEffect(() => {
     const activeEntry = entries.find((entry) =>
       imageEditorLayerPanelRowSelected(
@@ -95,7 +97,7 @@ export function ImageEditorPosterLayersSection({
     <section className="space-y-3 border-t border-[var(--ie-divider)] pt-3">
       <div>
         <p className="text-[12px] font-semibold text-[var(--ie-ink)]">图层</p>
-        <p className="mt-0.5 text-[10px] text-[var(--ie-subtle)]">点击选中画布对应图层，可填写描述后重新生成</p>
+        <p className="mt-0.5 text-[10px] text-[var(--ie-subtle)]">按住左侧手柄上下拖动排序；小眼睛可隐藏图层（背景除外）</p>
       </div>
 
       <div>
@@ -127,6 +129,7 @@ export function ImageEditorPosterLayersSection({
               );
               const rowBusy = busy && editingLayerId === id;
               const pendingSrc = replacePending[id]?.trim();
+              const hidden = Boolean(extras[id]?.layerHidden);
               return (
                 <div
                   key={row.key}
@@ -146,10 +149,62 @@ export function ImageEditorPosterLayersSection({
                     selected
                       ? "border-2 border-[var(--ie-ink)]"
                       : "border border-[var(--ie-border-soft)] transition-colors hover:border-[var(--ie-border)]",
+                    dragOverId === id && "ring-2 ring-[#3d7eff]",
+                    hidden && "opacity-55",
                     disabled && "pointer-events-none opacity-50",
                   )}
                 >
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="拖动调整图层顺序"
+                      title="按住上下拖动"
+                      disabled={busy || disabled}
+                      className="grid h-8 w-5 shrink-0 cursor-grab place-items-center text-[var(--ie-subtle)] active:cursor-grabbing disabled:cursor-not-allowed"
+                      onClick={(event) => event.stopPropagation()}
+                      onPointerDown={(event) => {
+                        if (busy || disabled) return;
+                        event.stopPropagation();
+                        event.preventDefault();
+                        const pointerId = event.pointerId;
+                        const startId = id;
+                        const onMove = (ev: PointerEvent) => {
+                          if (ev.pointerId !== pointerId) return;
+                          const hit = document
+                            .elementFromPoint(ev.clientX, ev.clientY)
+                            ?.closest("[data-poster-layer-card]");
+                          const over = hit?.getAttribute("data-poster-layer-card") ?? null;
+                          setDragOverId(over && over !== startId ? over : null);
+                        };
+                        const onUp = (ev: PointerEvent) => {
+                          if (ev.pointerId !== pointerId) return;
+                          const hit = document
+                            .elementFromPoint(ev.clientX, ev.clientY)
+                            ?.closest("[data-poster-layer-card]");
+                          const over = hit?.getAttribute("data-poster-layer-card") ?? null;
+                          if (over && over !== startId) {
+                            const ids = list.map((entry) => entry.row.selectId).filter((layerId): layerId is string => Boolean(layerId));
+                            const from = ids.indexOf(startId);
+                            const to = ids.indexOf(over);
+                            if (from >= 0 && to >= 0) {
+                              const next = [...ids];
+                              const [moved] = next.splice(from, 1);
+                              if (moved) next.splice(to, 0, moved);
+                              onReorderLayers(next);
+                            }
+                          }
+                          setDragOverId(null);
+                          document.removeEventListener("pointermove", onMove);
+                          document.removeEventListener("pointerup", onUp);
+                          document.removeEventListener("pointercancel", onUp);
+                        };
+                        document.addEventListener("pointermove", onMove);
+                        document.addEventListener("pointerup", onUp);
+                        document.addEventListener("pointercancel", onUp);
+                      }}
+                    >
+                      <GripVertical className="h-4 w-4" aria-hidden />
+                    </button>
                     {row.imageSrc ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -169,24 +224,29 @@ export function ImageEditorPosterLayersSection({
                         {row.label.slice(0, 4)}
                       </span>
                     )}
-                    <LayerPaintIndexControl
-                      value={
-                        typeof extras[id]?.decomposePaintIndex === "number"
-                          ? extras[id].decomposePaintIndex
-                          : Math.max(0, layers.findIndex((layer) => layer.id === id))
-                      }
-                      disabled={busy || disabled}
-                      onChange={(z) => onPaintIndexChange(id, z)}
-                      onNudge={(direction) => onPaintIndexNudge(id, direction)}
-                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[12px] font-medium text-[var(--ie-ink)]">{row.label}</p>
                       {selected ? (
                         <p className="text-[10px] font-medium text-[var(--ie-ink)]">已选中</p>
                       ) : (
-                        <p className="text-[10px] text-[var(--ie-subtle)]">图片</p>
+                        <p className="text-[10px] text-[var(--ie-subtle)]">{hidden ? "已隐藏" : "图片"}</p>
                       )}
                     </div>
+                    {isBackground ? null : (
+                      <button
+                        type="button"
+                        aria-label={hidden ? "显示图层" : "隐藏图层"}
+                        title={hidden ? "显示图层" : "隐藏图层"}
+                        disabled={busy || disabled}
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] disabled:opacity-40"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleLayerHidden(id);
+                        }}
+                      >
+                        {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    )}
                   </div>
 
                   {canPickFromBackgrounds ? (
@@ -284,62 +344,6 @@ export function ImageEditorPosterLayersSection({
         </div>
       ) : null}
     </section>
-  );
-}
-
-function LayerPaintIndexControl({
-  value,
-  disabled,
-  onChange,
-  onNudge,
-}: {
-  value: number;
-  disabled?: boolean;
-  onChange: (z: number) => void;
-  onNudge: (direction: 1 | -1) => void;
-}) {
-  return (
-    <div
-      className="flex shrink-0 flex-col items-center gap-0.5"
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => event.stopPropagation()}
-    >
-      <span className="text-[9px] font-medium leading-none text-[var(--ie-subtle)]">z</span>
-      <div className="flex items-center gap-0.5">
-        <button
-          type="button"
-          aria-label="降低图层"
-          title="向后一层"
-          disabled={disabled}
-          className="grid h-5 w-5 place-items-center rounded border border-[var(--ie-border-soft)] bg-white text-[12px] leading-none text-[var(--ie-ink)] disabled:opacity-40"
-          onClick={() => onNudge(-1)}
-        >
-          −
-        </button>
-        <input
-          type="number"
-          aria-label="图层 z-index"
-          value={value}
-          disabled={disabled}
-          className="h-5 w-9 rounded border border-[var(--ie-border-soft)] bg-white text-center text-[11px] text-[var(--ie-ink)] outline-none focus:border-[var(--ie-ink)]"
-          onChange={(event) => {
-            const next = Number(event.target.value);
-            if (!Number.isFinite(next)) return;
-            onChange(next);
-          }}
-        />
-        <button
-          type="button"
-          aria-label="提高图层"
-          title="向前一层"
-          disabled={disabled}
-          className="grid h-5 w-5 place-items-center rounded border border-[var(--ie-border-soft)] bg-white text-[12px] leading-none text-[var(--ie-ink)] disabled:opacity-40"
-          onClick={() => onNudge(1)}
-        >
-          +
-        </button>
-      </div>
-    </div>
   );
 }
 

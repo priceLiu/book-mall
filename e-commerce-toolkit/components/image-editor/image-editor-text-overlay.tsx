@@ -16,6 +16,9 @@ import { CopyPlus, MoreHorizontal, Paintbrush, RotateCw, Trash2 } from "lucide-r
 
 import {
   IMAGE_EDITOR_TEXT_PLACEHOLDER,
+  imageEditorLayerInspectorKind,
+  posterLayerEditableCopy,
+  posterStoredCopyLooksLikeDescription,
   isTextGrouped,
   layersSharingGroup,
   resolveTextLayout,
@@ -112,21 +115,49 @@ export function ImageEditorTextOverlay({
   editDraftRef.current = editDraft;
   const onUpdateTextRef = useRef(onUpdateText);
   onUpdateTextRef.current = onUpdateText;
+  const extrasRef = useRef(extras);
+  extrasRef.current = extras;
+  const commitEditDraft = (draft: { id: string; text: string }) => {
+    const layerExtras = extrasRef.current[draft.id];
+    const rasterText = Boolean(
+      layerExtras?.posterSrc && imageEditorLayerInspectorKind(layerExtras) === "text",
+    );
+    const typed = draft.text.trim();
+    if (rasterText) return;
+    onUpdateTextRef.current(draft.id, typed || IMAGE_EDITOR_TEXT_PLACEHOLDER);
+  };
   if ((editingLayerId ?? null) !== (editDraft?.id ?? null)) {
     if (editDraft) {
-      const next = editDraft.text.trim() ? editDraft.text : IMAGE_EDITOR_TEXT_PLACEHOLDER;
-      onUpdateTextRef.current(editDraft.id, next);
+      commitEditDraft(editDraft);
       editDraftRef.current = null;
     }
-    const text = editingLayerId ? overlay.layers.find((l) => l.id === editingLayerId)?.text ?? "" : "";
+    const layer = editingLayerId ? overlay.layers.find((item) => item.id === editingLayerId) : undefined;
+    const layerExtras = editingLayerId ? extras[editingLayerId] : undefined;
+    const raw = (layer?.text ?? "").replace(/\u00a0/g, "").trim();
+    const rasterText = Boolean(
+      layerExtras?.posterSrc && imageEditorLayerInspectorKind(layerExtras) === "text",
+    );
+    const copy = posterLayerEditableCopy(layerExtras);
+    const text = rasterText
+      ? copy ||
+        (!raw || raw === IMAGE_EDITOR_TEXT_PLACEHOLDER || posterStoredCopyLooksLikeDescription(raw) ? "" : raw)
+      : (layer?.text ?? "");
     setEditDraft(editingLayerId ? { id: editingLayerId, text } : null);
   }
   useEffect(() => {
     const draft = editDraftRef.current;
     if (!draft || editingLayerId === draft.id) return;
     editDraftRef.current = null;
-    const next = draft.text.trim() ? draft.text : IMAGE_EDITOR_TEXT_PLACEHOLDER;
-    onUpdateTextRef.current(draft.id, next);
+    const layerExtras = extrasRef.current[draft.id];
+    const rasterText = Boolean(
+      layerExtras?.posterSrc && imageEditorLayerInspectorKind(layerExtras) === "text",
+    );
+    const typed = draft.text.trim();
+    if (rasterText) {
+      // 切图文字由输入框 blur 提交当前内容，避免把旧草稿再写回去。
+    } else {
+      onUpdateTextRef.current(draft.id, typed || IMAGE_EDITOR_TEXT_PLACEHOLDER);
+    }
     setEditDraft(null);
   }, [editingLayerId]);
   const contentRef = useRef({ x: 0, y: 0, w: 1, h: 1 });
@@ -160,7 +191,8 @@ export function ImageEditorTextOverlay({
     const ta = editHolder.current.el;
     if (!ta) return;
     ta.focus();
-    ta.select();
+    const end = ta.value.length;
+    ta.setSelectionRange(end, end);
   }, [editingLayerId]);
 
   const resizingRef = useRef(false);
@@ -671,6 +703,7 @@ export function ImageEditorTextOverlay({
           const fx = layerPreviewCanvasFx(layer, scaleToExport);
           const lineHeightUnitless = overlayLineHeightPx(layer) / Math.max(1, layer.fontSize);
           const opacity = (layerExtras?.opacity ?? 100) / 100;
+          if (layerExtras?.layerHidden) return null;
           const lineMark = layerExtras?.mark;
           const inSelectedGroup =
             Boolean(selectedLayerId) &&
@@ -682,7 +715,10 @@ export function ImageEditorTextOverlay({
           const showSelectedChrome =
             (selected || editing) && !inSelectedGroup && !markActive;
           const showHoverChrome = hovered && !editing && !inSelectedGroup && !selected;
-          const showHoverTip = showHoverChrome && !layerExtras?.posterSrc;
+          const posterTextRaster = Boolean(
+            layerExtras?.posterSrc && imageEditorLayerInspectorKind(layerExtras) === "text",
+          );
+          const showHoverTip = showHoverChrome && (!layerExtras?.posterSrc || posterTextRaster);
           const primary = selectedLayerId === layer.id;
           const showToolbar =
             !inSelectedGroup &&
@@ -803,7 +839,7 @@ export function ImageEditorTextOverlay({
                 </div>
               ) : null}
 
-              {showHoverTip && !layerExtras?.posterSrc ? <HoverTip label="双击修改文字" /> : null}
+              {showHoverTip ? <HoverTip label={posterTextRaster ? "在右侧修改" : "双击修改文字"} /> : null}
 
               <div
                 className="relative"
@@ -830,7 +866,19 @@ export function ImageEditorTextOverlay({
                   }
                 }}
                 onDoubleClick={(e) => {
-                  if (disabled || layerExtras?.posterSrc) return;
+                  const posterTextRaster = Boolean(
+                    layerExtras?.posterSrc && imageEditorLayerInspectorKind(layerExtras) === "text",
+                  );
+                  if (disabled || layerExtras?.posterSrc) {
+                    if (posterTextRaster) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      dragArmRef.current = null;
+                      setDrag(null);
+                      onSelectLayer(layer.id);
+                    }
+                    return;
+                  }
                   e.preventDefault();
                   e.stopPropagation();
                   dragArmRef.current = null;
@@ -887,7 +935,7 @@ export function ImageEditorTextOverlay({
                     return (
                       <div
                         data-text-glyphs="1"
-                        className="pointer-events-none"
+                        className="pointer-events-none relative"
                         style={{
                           width: rasterW,
                           height: rasterH ?? rasterW,

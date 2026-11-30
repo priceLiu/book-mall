@@ -7,7 +7,7 @@ import {
   posterOverlayLayerIsBackground,
   posterOverlayLayerNormalizedBbox,
 } from "@/lib/image-editor-poster-layer-bbox";
-import type { ImageEditorTextDocument } from "@/lib/image-editor-text";
+import { beginPosterTextEdit, type ImageEditorTextDocument } from "@/lib/image-editor-text";
 import { createImageLayerProject, editImageLayer, uploadImageLayerSource } from "@/lib/ecom-image-layer-api";
 
 export const IMAGE_EDITOR_POSTER_LAYER_MODEL = "doubao-seedream-5-5";
@@ -31,6 +31,7 @@ async function retouchPosterPieceSrc(
   posterSrc: string,
   prompt: string,
   projectId: string,
+  keepShape = true,
 ): Promise<string> {
   const remote = await ensureRemoteImageUrl(posterSrc, projectId);
   const res = await submitImageProcessingEdit({
@@ -38,7 +39,7 @@ async function retouchPosterPieceSrc(
     model: IMAGE_EDITOR_POSTER_LAYER_MODEL,
     prompt,
     sourceImageDataUrl: remote,
-    parameters: { background: "transparent", posterLayerPiece: true },
+    parameters: { background: "transparent", posterLayerPiece: true, posterLayerKeepShape: keepShape },
   });
   const url = res.imageUrls[0]?.trim();
   if (!url) throw new Error("改层未返回图片");
@@ -63,6 +64,63 @@ function patchPosterLayerSrc(
       },
     },
   };
+}
+
+/** 在原切图上改样式或形状。keepShape 时禁止改弯度和轮廓。 */
+export async function retouchPosterLayerOnOriginal(opts: {
+  posterSrc: string;
+  instruction: string;
+  keepShape: boolean;
+  projectId?: string | null;
+}): Promise<{ posterSrc: string; projectId: string }> {
+  let projectId = opts.projectId?.trim() ?? "";
+  if (!projectId) {
+    const project = await createImageLayerProject({ title: "海报设计 · 图层" });
+    projectId = project.id;
+  }
+  const shapeLine = opts.keepShape
+    ? "形状、弧度、透视、字的轮廓弯曲和排列必须与原图完全一致，禁止拉直，禁止改字。"
+    : "只按描述调整形状或排列，不要改掉文字内容。";
+  const prompt = `${opts.instruction.trim()} ${shapeLine} 在原来的样式上改，不要换成另一套字体或另一块底。`;
+  const edited = await retouchPosterPieceSrc(opts.posterSrc, prompt, projectId);
+  return { posterSrc: edited, projectId };
+}
+
+/** 按右栏参数重绘这一层透明字图。位置和缩放不在提示词里。 */
+export async function retouchPosterLayerApply(opts: {
+  posterSrc: string;
+  prompt: string;
+  keepShape: boolean;
+  projectId?: string | null;
+}): Promise<{ posterSrc: string; projectId: string }> {
+  let projectId = opts.projectId?.trim() ?? "";
+  if (!projectId) {
+    const project = await createImageLayerProject({ title: "海报设计 · 图层" });
+    projectId = project.id;
+  }
+  const edited = await retouchPosterPieceSrc(opts.posterSrc, opts.prompt, projectId, opts.keepShape);
+  return { posterSrc: edited, projectId };
+}
+
+/** 只换这一层的字，颜色、字体、弧度和形状仍走原切图重绘。 */
+export async function retouchPosterLayerText(opts: {
+  doc: ImageEditorTextDocument;
+  layerId: string;
+  text: string;
+  projectId?: string | null;
+}): Promise<{ doc: ImageEditorTextDocument; projectId: string }> {
+  const src = opts.doc.extras[opts.layerId]?.posterSrc?.trim();
+  if (!src) throw new Error("这一层没有原图");
+  let projectId = opts.projectId?.trim() ?? "";
+  if (!projectId) {
+    const project = await createImageLayerProject({ title: "海报设计 · 图层" });
+    projectId = project.id;
+  }
+  const copy = opts.text.replace(/[「」\r\n]+/g, "").trim();
+  const prompt = `把画面上的文字改成「${copy}」，字符必须变成这句，不能保留原来的字。颜色、字体、字重、描边、阴影、字距、弧度、透视和形状保持原图。禁止拉直，禁止换成其他字体或颜色。`;
+  const edited = await retouchPosterPieceSrc(src, prompt, projectId);
+  const remembered = beginPosterTextEdit(opts.doc, opts.layerId, copy) ?? opts.doc;
+  return { doc: patchPosterLayerSrc(remembered, opts.layerId, edited), projectId };
 }
 
 export type PosterLayerEditJob = {

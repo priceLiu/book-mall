@@ -14,7 +14,7 @@ import {
 import { prisma } from "@/lib/prisma";
 
 export const SELLING_DECOMPOSE_PROMPT =
-  "将图片进行精确图层分离。按图里实际有的元素拆开，没有的不要造：背景单独一层。每个色块单独一层，保持原形状（圆角方、胶囊、圆、圆环、描边框、箭头、花边、下划条），描边和投影跟色块留在一起。每个标记单独一层（勾、圆点、圆环、星、编号），不要画进色块。每一行文字单独一层，图层名称写成这一行的文字内容。";
+  "将图片进行精确图层分离。按图里实际有的元素拆开，没有的不要造。每个图层的名称必须以类型开头，类型只能是「文字」「图片」「背景」：画面上的一行字写成「文字:」加上这一行的原字，不要改字，不要写成说明；人物、产品、装饰、色块、标记写成「图片:」加上这层是什么；底图写成「背景」。背景单独一层。每个色块单独一层，保持原形状（圆角方、胶囊、圆、圆环、描边框、箭头、花边、下划条），描边和投影跟色块留在一起。每个标记单独一层（勾、圆点、圆环、星、编号），不要画进色块。每一行文字单独一层。";
 
 const PENDING_MS = 8 * 60 * 1000;
 
@@ -178,6 +178,23 @@ export async function probeSellingDecompose(posterId: string): Promise<SellingDe
   return { status: "missing" };
 }
 
+const SELLING_PICTURE_NAME =
+  /标记|图标|色块|环形|圆环|描边|胶囊|圆角|形状|底板|边框|图层|元素|装饰|贴纸|方块|底色|人物|人像|肖像|照片|图片|模特|主体|产品|商品|女生|男生|女孩|男孩|女性|男性|美女|女子|男子|宠物|动物|手势|半身|全身|主视觉|封面|衣服|服装|上衣|卫衣|外套|裙子|裤子|鞋子|头发|脸部|面部|室内|室外|场景|房间|墙面|手表|手臂|手部/;
+
+function sellingLayerPictureLeftover(name: string): string {
+  return name
+    .replace(new RegExp(SELLING_PICTURE_NAME.source, "g"), "")
+    .replace(/[的和与及、，。\s图]/g, "");
+}
+
+/** 「人物」「白色卫衣」是图；「爆款封面」「商品卖点」是画面上的字。 */
+function sellingLayerNameIsPicture(name: string): boolean {
+  if (!SELLING_PICTURE_NAME.test(name)) return false;
+  const rest = sellingLayerPictureLeftover(name);
+  if (!/[\u4e00-\u9fffA-Za-z0-9]{2,}/.test(rest)) return true;
+  return /^[白红粉黑蓝黄绿紫橙灰金银亮暗深浅大小新旧色]+$/.test(rest);
+}
+
 function markText(name: string): string {
   if (/圆点|圆圈/.test(name)) return "●";
   if (/星/.test(name)) return "★";
@@ -186,37 +203,60 @@ function markText(name: string): string {
   return "✓";
 }
 
+/** 模型按约定在名称前标明类型。有标记就直接用，不再用关键词改判。 */
+function readModelLayerKind(name: string): { role: SellingDecomposeRole; text: string; name: string } | null {
+  const text = name.match(/^(?:文字|文本)\s*[:：]\s*(.*)$/);
+  if (text) {
+    const body = text[1]?.trim() ?? "";
+    return { role: "text", text: body, name: body || name };
+  }
+  const image = name.match(/^(?:图片|图像|照片)\s*[:：]\s*(.*)$/);
+  if (image) {
+    const body = image[1]?.trim() ?? "";
+    return { role: "block", text: "", name: body || "图片" };
+  }
+  if (/^背景(?:\s*[:：].*)?$/.test(name)) return { role: "background", text: "", name: "背景" };
+  return null;
+}
+
+function unlabeledLayerIsPicture(name: string): boolean {
+  if (/(主体|手持|人像|照片|半身|全身)/.test(name)) return true;
+  if (/的/.test(name) && SELLING_PICTURE_NAME.test(name)) return true;
+  return sellingLayerNameIsPicture(name);
+}
+
 /**
  * 图层名里的中文经常是说明（「红色圆角对勾图标」「白色背景」），不是画面上的字。
- * 说明对应图片；只有短的正文（「商品卖点」）才变成可编辑文字。
+ * 说明对应图片；只有短的正文（「商品卖点」「爆款封面」）才变成可编辑文字。
+ * 名称已带「文字:」「图片:」时，以模型标记为准。
  */
 function classifySellingLayer(
   name: string,
   fallback: SellingDecomposeRole,
-): { role: SellingDecomposeRole; text: string } {
+): { role: SellingDecomposeRole; text: string; name: string } {
   const trimmed = name.trim();
+  const marked = readModelLayerKind(trimmed);
+  if (marked) return marked;
   if (!trimmed) {
-    if (fallback === "text" || fallback === "mark") return { role: "block", text: "" };
-    return { role: fallback, text: "" };
+    if (fallback === "text" || fallback === "mark") return { role: "block", text: "", name: trimmed };
+    return { role: fallback, text: "", name: trimmed };
   }
-  if (/背景/.test(trimmed)) return { role: "background", text: "" };
-  if (/标记|图标|色块|环形|圆环|描边|胶囊|圆角|形状|底板|边框|图层|元素|装饰|贴纸|方块|底色/.test(trimmed)) {
-    return { role: "block", text: "" };
-  }
-  if (/圆环|空心圆/.test(trimmed) && !/勾|对号|对勾/.test(trimmed)) return { role: "mark", text: "○" };
+  if (/背景/.test(trimmed)) return { role: "background", text: "", name: trimmed };
+  if (unlabeledLayerIsPicture(trimmed)) return { role: "block", text: "", name: trimmed };
+  if (/圆环|空心圆/.test(trimmed) && !/勾|对号|对勾/.test(trimmed)) return { role: "mark", text: "○", name: trimmed };
   if (/勾|对号|对勾|标记|圆点|星|编号/.test(trimmed) && trimmed.length <= 8) {
-    return { role: "mark", text: markText(trimmed) };
+    return { role: "mark", text: markText(trimmed), name: trimmed };
   }
   if (trimmed.length <= 16 && /[\u4e00-\u9fffA-Za-z0-9]/.test(trimmed) && !/图层|元素|分离|拆分/.test(trimmed)) {
-    return { role: "text", text: trimmed };
+    return { role: "text", text: trimmed, name: trimmed };
   }
-  return { role: "block", text: "" };
+  return { role: "block", text: "", name: trimmed };
 }
 
 function normalizePack(pack: SellingDecomposePack): SellingDecomposePack {
   const classified = pack.layers.map((layer) => {
     const next = classifySellingLayer(layer.name, layer.role);
-    return { ...layer, role: next.role, text: next.text };
+    return { ...layer, role: next.role, text: next.text, name: next.name || layer.name };
   });
   const hasNamedBackground = classified.some((layer) => layer.name.trim() && layer.role === "background");
   const layers = classified.filter((layer) => {
@@ -622,7 +662,7 @@ function toPack(
       {
         role: role.role,
         url: layer.url,
-        name,
+        name: role.name || name,
         text: role.text,
         z: layer.zIndex,
         ...box,

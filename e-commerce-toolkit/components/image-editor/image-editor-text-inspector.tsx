@@ -45,6 +45,9 @@ import {
   applyImageEditorTextLayout,
   applyStickerCanvasAlign,
   groupTextLayers,
+  imageEditorLayerInspectorKind,
+  posterLayerEditableCopy,
+  posterRasterApplyPrompt,
   isImageEditorStickerAsset,
   moveImageEditorLayer,
   isTextGrouped,
@@ -62,6 +65,7 @@ import {
 import { IMAGE_EDITOR_STICKER_INSPECTOR_SHORTCUTS } from "@/lib/image-editor-tool-rail-meta";
 import { IMAGE_EDITOR_POSTER_EM } from "@/lib/image-editor-poster-pieces";
 import { applyImageEditorTextEffect } from "@/lib/image-editor-text-effects";
+import { IMAGE_EDITOR_FLOWER_STYLES, imageEditorFlowerStyle } from "@/lib/image-editor-text-flower";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -73,9 +77,19 @@ type Props = {
   onChange: (doc: ImageEditorTextDocument) => void;
   onDeleteLayer: (id: string) => void;
   onDuplicate?: () => void;
+  onReplaceImage?: () => void;
   onAiFlower?: () => void;
   onMergeLayers?: () => void | Promise<void>;
   onUngroupSelling?: (posterId: string, groupId: string) => Promise<void>;
+  onApplyPosterText?: (
+    id: string,
+    text: string,
+    baseline: { layer: EcomCopyOverlayLayer; extras: ImageEditorTextLayerExtras },
+  ) => void;
+  applying?: boolean;
+  posterTextBaseline?: { layer: EcomCopyOverlayLayer; extras: ImageEditorTextLayerExtras } | null;
+  posterCopyDraft?: string;
+  onPosterCopyDraft?: (value: string) => void;
   selectionIds?: string[];
 };
 
@@ -92,9 +106,15 @@ export function ImageEditorTextInspector({
   onChange,
   onDeleteLayer,
   onDuplicate,
+  onReplaceImage,
   onAiFlower,
   onMergeLayers,
   onUngroupSelling,
+  onApplyPosterText,
+  applying,
+  posterTextBaseline,
+  posterCopyDraft,
+  onPosterCopyDraft,
   selectionIds,
 }: Props) {
   const { doubleConfirm } = useDialogs();
@@ -119,24 +139,27 @@ export function ImageEditorTextInspector({
       <div className="ecom-scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-3">
         <Header
           title={
-            selectedLayer && isImageEditorStickerAsset(doc.extras[selectedLayer.id])
+            selectedLayer && imageEditorLayerInspectorKind(doc.extras[selectedLayer.id]) === "image"
               ? "图片"
               : selectedLayer && doc.extras[selectedLayer.id]?.groupId
                 ? "组合 - 文字"
                 : "文字"
           }
           icon={
-            selectedLayer && isImageEditorStickerAsset(doc.extras[selectedLayer.id]) ? "image" : "text"
+            selectedLayer && imageEditorLayerInspectorKind(doc.extras[selectedLayer.id]) === "image"
+              ? "image"
+              : "text"
           }
           previewSrc={
-            selectedLayer && isImageEditorStickerAsset(doc.extras[selectedLayer.id])
+            selectedLayer && imageEditorLayerInspectorKind(doc.extras[selectedLayer.id]) === "image"
               ? doc.extras[selectedLayer.id]?.posterSrc
               : undefined
           }
           disabled={disabled || !selectedLayer}
           sticker={
-            selectedLayer ? isImageEditorStickerAsset(doc.extras[selectedLayer.id]) : false
+            selectedLayer ? imageEditorLayerInspectorKind(doc.extras[selectedLayer.id]) === "image" : false
           }
+          onReplace={onReplaceImage}
           locked={selectedLayer ? Boolean(doc.extras[selectedLayer.id]?.locked) : false}
           onToggleLock={
             selectedLayer
@@ -175,6 +198,11 @@ export function ImageEditorTextInspector({
             onAiFlower={onAiFlower}
             onMergeLayers={onMergeLayers}
             onUngroupSelling={onUngroupSelling}
+            onApplyPosterText={onApplyPosterText}
+            applying={applying}
+            posterTextBaseline={posterTextBaseline}
+            posterCopyDraft={posterCopyDraft}
+            onPosterCopyDraft={onPosterCopyDraft}
             selectionIds={selectionIds}
           />
         )}
@@ -193,6 +221,11 @@ function InspectorBody({
   onAiFlower,
   onMergeLayers,
   onUngroupSelling,
+  onApplyPosterText,
+  applying,
+  posterTextBaseline,
+  posterCopyDraft,
+  onPosterCopyDraft,
   selectionIds,
 }: {
   doc: ImageEditorTextDocument;
@@ -204,13 +237,30 @@ function InspectorBody({
   onAiFlower?: () => void;
   onMergeLayers?: () => void | Promise<void>;
   onUngroupSelling?: (posterId: string, groupId: string) => Promise<void>;
+  onApplyPosterText?: (
+    id: string,
+    text: string,
+    baseline: { layer: EcomCopyOverlayLayer; extras: ImageEditorTextLayerExtras },
+  ) => void;
+  applying?: boolean;
+  posterTextBaseline?: { layer: EcomCopyOverlayLayer; extras: ImageEditorTextLayerExtras } | null;
+  posterCopyDraft?: string;
+  onPosterCopyDraft?: (value: string) => void;
   selectionIds?: string[];
 }) {
   const { confirm, alert } = useDialogs();
   const [splitting, setSplitting] = useState(false);
   const [aspectLock, setAspectLock] = useState(true);
   const extras = doc.extras[layer.id] ?? {};
-  const stickerAsset = isImageEditorStickerAsset(extras);
+  const imageLayer = imageEditorLayerInspectorKind(extras) === "image";
+  const raster = Boolean(extras.posterSrc);
+  const posterParam = raster && !imageLayer;
+  const baseline = posterTextBaseline ?? null;
+  const copyDraft = posterCopyDraft ?? posterLayerEditableCopy(extras);
+  const applyPlan =
+    posterParam && baseline
+      ? posterRasterApplyPrompt(baseline.layer, layer, baseline.extras, extras, copyDraft)
+      : null;
   const grouped = isTextGrouped(extras);
   const family = extras.groupId ? layersSharingGroup(doc.overlay.layers, doc.extras, extras.groupId) : [layer];
   const picked = (selectionIds?.length ? selectionIds : [layer.id]).filter((id) =>
@@ -227,10 +277,10 @@ function InspectorBody({
   const posterHEm = extras.posterHeightEm ?? IMAGE_EDITOR_POSTER_EM;
   const stickerW = Math.round(layer.fontSize * posterWEm);
   const stickerH = Math.round(layer.fontSize * posterHEm);
-  const widthPx = stickerAsset
+  const widthPx = raster
     ? stickerW
     : Math.round(layer.layoutBoxWidthPx && layer.layoutBoxWidthPx > 0 ? layer.layoutBoxWidthPx : pos.w);
-  const heightPx = stickerAsset ? stickerH : pos.h;
+  const heightPx = raster ? stickerH : pos.h;
 
   const patchLayer = (patch: Partial<EcomCopyOverlayLayer>) => {
     let next = doc;
@@ -287,7 +337,7 @@ function InspectorBody({
 
   return (
     <div className="mt-3 space-y-3">
-      {!stickerAsset ? (
+      {!imageLayer ? (
       <div className="flex gap-2">
         <button
           type="button"
@@ -360,8 +410,22 @@ function InspectorBody({
         </button>
       </div>
       ) : null}
-      {!stickerAsset ? (
+      {!imageLayer ? (
       <>
+      {posterParam ? (
+        <p className="text-[11px] font-medium text-[var(--ie-ink)]">应用后重绘</p>
+      ) : null}
+      {posterParam ? (
+        <Field label="文字内容">
+          <input
+            value={copyDraft}
+            disabled={disabled}
+            placeholder="这一层画面上的字"
+            className={inputClass}
+            onChange={(event) => onPosterCopyDraft?.(event.target.value)}
+          />
+        </Field>
+      ) : null}
       <Field label="字体">
         <FontMenu
           disabled={disabled}
@@ -370,6 +434,7 @@ function InspectorBody({
         />
       </Field>
 
+      {posterParam ? null : (
       <Field label="字号">
         <div className="flex items-center gap-2">
           <input
@@ -392,6 +457,7 @@ function InspectorBody({
           />
         </div>
       </Field>
+      )}
 
       <Field label="样式">
         <div className="flex gap-1">
@@ -477,7 +543,7 @@ function InspectorBody({
           disabled={disabled}
           onChange={(warpId) => patchExtras({ warpId })}
         />
-        <FeatureCard title="AI花字" disabled={disabled} onClick={() => onAiFlower?.()} />
+        <FeatureCard title="AI花字" flowerId={extras.flowerId} disabled={disabled} onClick={() => onAiFlower?.()} />
       </div>
 
       <div className="border-t border-[var(--ie-divider)] pt-3">
@@ -498,10 +564,29 @@ function InspectorBody({
           }}
         />
       </div>
+      {posterParam ? (
+        <div className="space-y-2">
+          <p className="text-[11px] leading-relaxed text-[var(--ie-subtle)]">
+            改完上面的文字和样式后点应用，才会重绘这张字图。
+          </p>
+          <button
+            type="button"
+            disabled={disabled || !applyPlan || !onApplyPosterText || !baseline}
+            className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ie-ink)] bg-[var(--ie-ink)] text-[12px] font-medium text-[var(--ie-cream)] disabled:opacity-40"
+            onClick={() => {
+              if (!baseline || !applyPlan) return;
+              onApplyPosterText?.(layer.id, copyDraft, baseline);
+            }}
+          >
+            {applying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {applying ? "应用中" : "应用"}
+          </button>
+        </div>
+      ) : null}
       </>
       ) : null}
 
-      {stickerAsset ? (
+      {imageLayer ? (
         <>
           <div className="grid grid-cols-4 gap-2">
             {IMAGE_EDITOR_STICKER_INSPECTOR_SHORTCUTS.map(({ label, icon: Icon }) => (
@@ -537,6 +622,34 @@ function InspectorBody({
         </>
       ) : null}
 
+      {posterParam ? (
+        <div className="space-y-3 border-t border-[var(--ie-divider)] pt-3">
+          <p className="text-[11px] font-medium text-[var(--ie-ink)]">直接显示</p>
+          <Field label="字号">
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={10}
+                max={480}
+                disabled={disabled}
+                className={cn(inputClass, "w-16 shrink-0 text-center")}
+                value={layer.fontSize}
+                onChange={(e) => patchLayer({ fontSize: clamp(Number(e.target.value) || 32, 10, 480) })}
+              />
+              <input
+                type="range"
+                min={10}
+                max={480}
+                disabled={disabled}
+                value={layer.fontSize}
+                className="h-1 min-w-0 flex-1 accent-[var(--ie-border)]"
+                onChange={(e) => patchLayer({ fontSize: Number(e.target.value) })}
+              />
+            </div>
+          </Field>
+        </div>
+      ) : null}
+
       <Field label="透明度">
         <div className="flex items-center gap-2">
           <input
@@ -568,7 +681,7 @@ function InspectorBody({
             max={8192}
             disabled={disabled}
             onChange={(w) =>
-              stickerAsset
+              raster
                 ? patchStickerSize(w)
                 : patchLayer({
                     layoutBoxWidthPx: w,
@@ -578,16 +691,16 @@ function InspectorBody({
           />
           <button
             type="button"
-            disabled={disabled || !stickerAsset}
+            disabled={disabled || !raster}
             title={aspectLock ? "解锁宽高比" : "锁定宽高比"}
             className={cn(
               "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--ie-border-soft)]",
-              aspectLock && stickerAsset
+              aspectLock && raster
                 ? "bg-[var(--ie-cream-muted)] text-[var(--ie-ink)]"
                 : "text-[var(--ie-subtle)]",
-              !stickerAsset && "opacity-30",
+              !raster && "opacity-30",
             )}
-            onClick={() => stickerAsset && setAspectLock((v) => !v)}
+            onClick={() => raster && setAspectLock((v) => !v)}
           >
             <Link2 className="h-3.5 w-3.5" />
           </button>
@@ -598,7 +711,7 @@ function InspectorBody({
             max={8192}
             disabled={disabled}
             onChange={(h) =>
-              stickerAsset
+              raster
                 ? patchStickerHeight(h)
                 : onChange(patchLayerPositionFromPx(doc, layer.id, exportW, exportH, { h }))
             }
@@ -610,24 +723,24 @@ function InspectorBody({
         <div className="grid grid-cols-2 gap-2">
           <NumberChip
             label="X"
-            value={stickerAsset ? Math.round(layer.nx * exportW) : pos.x}
+            value={raster ? Math.round(layer.nx * exportW) : pos.x}
             min={0}
             max={exportW}
             disabled={disabled}
             onChange={(x) =>
-              stickerAsset
+              raster
                 ? onChange(patchLayerPositionFromPx(doc, layer.id, exportW, exportH, { x }))
                 : patchPos({ x })
             }
           />
           <NumberChip
             label="Y"
-            value={stickerAsset ? Math.round(layer.ny * exportH) : pos.y}
+            value={raster ? Math.round(layer.ny * exportH) : pos.y}
             min={0}
             max={exportH}
             disabled={disabled}
             onChange={(y) =>
-              stickerAsset
+              raster
                 ? onChange(patchLayerPositionFromPx(doc, layer.id, exportW, exportH, { y }))
                 : patchPos({ y })
             }
@@ -637,7 +750,7 @@ function InspectorBody({
 
       <Field label="排版">
         <div className="flex gap-0.5 rounded-lg bg-[var(--ie-cream-muted)] p-0.5">
-          {stickerAsset
+          {raster
             ? (
                 [
                   ["left", "h-left", "左对齐"],
@@ -767,6 +880,7 @@ function Header({
   onLayerDown,
   onDuplicate,
   onDelete,
+  onReplace,
 }: {
   title: string;
   icon?: "text" | "image";
@@ -779,34 +893,36 @@ function Header({
   onLayerDown?: () => void;
   onDuplicate?: () => void;
   onDelete: () => void;
+  onReplace?: () => void;
 }) {
   return (
     <div className="space-y-2 border-b border-[var(--ie-divider)] pb-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {previewSrc ? (
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--ie-border-soft)] bg-[var(--ie-cream-muted)]">
+            <button
+              type="button"
+              disabled={disabled || !onReplace}
+              title="替换图片"
+              className="group relative inline-flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--ie-border-soft)] bg-[var(--ie-cream-muted)] disabled:cursor-default"
+              onClick={onReplace}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={previewSrc} alt="" className="h-full w-full object-contain" />
-            </span>
+              <span className="pointer-events-none absolute inset-0 hidden items-center justify-center bg-black/45 text-[11px] font-medium text-white group-hover:flex group-focus-visible:flex">
+                替换
+              </span>
+            </button>
           ) : (
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--ie-border-soft)] bg-[var(--ie-cream-muted)] text-[var(--ie-ink)]">
               {icon === "image" ? <ImageIcon className="h-4 w-4" /> : <Type className="h-4 w-4" />}
             </span>
           )}
-          <span className="text-[13px] font-semibold text-[var(--ie-ink)]">{title}</span>
+          {sticker ? null : (
+            <span className="text-[13px] font-semibold text-[var(--ie-ink)]">{title}</span>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          {sticker ? (
-            <button
-              type="button"
-              disabled
-              title="替换素材（即将上线）"
-              className="rounded-lg bg-[#3d7eff] px-2.5 py-1 text-[11px] font-medium text-white opacity-60"
-            >
-              替换
-            </button>
-          ) : null}
           <button
             type="button"
             disabled={disabled || !onToggleLock}
@@ -1022,7 +1138,19 @@ function NumberChip({
   );
 }
 
-function FeatureCard({ title, disabled, onClick }: { title: string; disabled?: boolean; onClick: () => void }) {
+function FeatureCard({
+  title,
+  flowerId,
+  disabled,
+  onClick,
+}: {
+  title: string;
+  flowerId?: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  const flower = IMAGE_EDITOR_FLOWER_STYLES.find((item) => item.id === flowerId);
+  const preview = flower ? imageEditorFlowerStyle(flower.id, 18) : null;
   return (
     <button
       type="button"
@@ -1030,8 +1158,27 @@ function FeatureCard({ title, disabled, onClick }: { title: string; disabled?: b
       className="flex flex-col items-center gap-1 rounded-xl border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] px-1 py-2 text-[10px] text-[var(--ie-ink)] hover:bg-[var(--ie-cream-muted)] disabled:opacity-40"
       onClick={onClick}
     >
-      <span className="flex h-8 items-center text-[13px] font-semibold tracking-wide">{title.slice(0, 2)}</span>
-      {title}
+      <span className="relative flex h-8 items-center justify-center text-[13px] font-semibold tracking-wide">
+        {preview ? (
+          <>
+            {preview.underlayShadow ? (
+              <span
+                aria-hidden
+                className="absolute text-[18px] font-black leading-none"
+                style={{ color: "transparent", textShadow: preview.underlayShadow }}
+              >
+                美
+              </span>
+            ) : null}
+            <span className="relative text-[18px] font-black leading-none" style={preview.fill}>
+              美
+            </span>
+          </>
+        ) : (
+          title.slice(0, 2)
+        )}
+      </span>
+      {flower?.label ?? title}
     </button>
   );
 }

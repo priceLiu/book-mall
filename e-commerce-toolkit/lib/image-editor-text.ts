@@ -1,7 +1,9 @@
 import {
   addOverlayTextLayer,
+  ECOM_COPY_FONT_PRESETS,
   ECOM_COPY_OVERLAY_VERSION,
   newOverlayLayerId,
+  normalizeCopyFontPresetId,
   patchOverlayLayerText,
   type EcomCopyOverlay,
   type EcomCopyOverlayLayer,
@@ -73,6 +75,14 @@ export type ImageEditorTextLayerExtras = {
   assetKind?: "sticker";
   /** 拆层铺回时的绘制顺序（大值在上） */
   decomposePaintIndex?: number;
+  /** 拆层模型经归类后的类型。文字进文字属性，其余进图片属性 */
+  decomposeRole?: "background" | "block" | "mark" | "text";
+  /** 拆层时模型给出的图层名 */
+  decomposeName?: string;
+  /** 拆层记下的正文。未双击前仍显示原图切图 */
+  decomposeText?: string;
+  /** 右栏小眼睛：隐藏后不参与绘制与合并。背景层不使用。 */
+  layerHidden?: boolean;
   /** 这一块在成片上的宽度，单位 em。整张贴纸按 7.2em 还原，各块按原图比例 */
   posterWidthEm?: number;
   /** 勾选图的高度，单位 em。和宽度一起写死，避免图片没载入时框是错的 */
@@ -166,17 +176,19 @@ export function applyStickerCanvasAlign(
   const layer = doc.overlay.layers.find((l) => l.id === id);
   if (!layer) return doc;
   const extras = doc.extras[id];
-  if (!isImageEditorStickerAsset(extras)) return doc;
+  if (!extras?.posterSrc && !isImageEditorStickerAsset(extras)) return doc;
   const layout = textLayoutSpec(resolveTextLayout(layer, extras));
   const box = estimateStickerBoxPx(layer, extras);
+  const w = Math.max(1, exportW);
+  const h = Math.max(1, exportH);
   let nx = layer.nx;
   let ny = layer.ny;
-  if (align === "left") nx = (layout.ax * box.w) / Math.max(1, exportW);
-  if (align === "center") nx = 0.5;
-  if (align === "right") nx = 1 - ((1 - layout.ax) * box.w) / Math.max(1, exportW);
-  if (align === "top") ny = (layout.ay * box.h) / Math.max(1, exportH);
-  if (align === "middle") ny = 0.5;
-  if (align === "bottom") ny = 1 - ((1 - layout.ay) * box.h) / Math.max(1, exportH);
+  if (align === "left") nx = (layout.ax * box.w) / w;
+  if (align === "center") nx = 0.5 + ((layout.ax - 0.5) * box.w) / w;
+  if (align === "right") nx = 1 - ((1 - layout.ax) * box.w) / w;
+  if (align === "top") ny = (layout.ay * box.h) / h;
+  if (align === "middle") ny = 0.5 + ((layout.ay - 0.5) * box.h) / h;
+  if (align === "bottom") ny = 1 - ((1 - layout.ay) * box.h) / h;
   nx = Math.max(0, Math.min(1, nx));
   ny = Math.max(0, Math.min(1, ny));
   return patchImageEditorTextLayer(doc, id, { nx, ny });
@@ -382,6 +394,35 @@ export function setImageEditorLayerPaintIndex(
     ...seeded,
     extras: { ...seeded.extras, [id]: { ...prev, decomposePaintIndex: paint } },
   });
+}
+
+/** 按右栏从上到下的顺序重排。数组第一项在最前。 */
+export function reorderImageEditorLayersByVisualOrder(
+  doc: ImageEditorTextDocument,
+  visualFrontToBackIds: string[],
+): ImageEditorTextDocument {
+  const seeded = withSeededPaintIndices(doc);
+  const extras = { ...seeded.extras };
+  const known = new Set(visualFrontToBackIds);
+  const rest = seeded.overlay.layers.map((layer) => layer.id).filter((id) => !known.has(id));
+  const ordered = [...visualFrontToBackIds.filter((id) => seeded.overlay.layers.some((layer) => layer.id === id)), ...rest];
+  const n = ordered.length;
+  ordered.forEach((id, index) => {
+    extras[id] = { ...(extras[id] ?? {}), decomposePaintIndex: n - index };
+  });
+  return sortLayersByPaintIndex({ ...seeded, extras });
+}
+
+export function toggleImageEditorLayerHidden(
+  doc: ImageEditorTextDocument,
+  id: string,
+): ImageEditorTextDocument {
+  if (!doc.overlay.layers.some((layer) => layer.id === id)) return doc;
+  const prev = doc.extras[id] ?? {};
+  return {
+    ...doc,
+    extras: { ...doc.extras, [id]: { ...prev, layerHidden: !prev.layerHidden } },
+  };
 }
 
 /** 与相邻层交换 z，direction 1 为上移一层（更靠前）。 */
@@ -670,6 +711,253 @@ export async function createImageEditorStickerLayer(
 
 export function isImageEditorStickerAsset(extras: ImageEditorTextLayerExtras | undefined): boolean {
   return Boolean(extras?.posterSrc && extras.assetKind === "sticker");
+}
+
+/** 图层名是在描述一张图，不是画面上的字。 */
+const POSTER_IMAGE_LAYER_NAME =
+  /人物|人像|肖像|照片|图片|模特|主体|产品|商品|女生|男生|女孩|男孩|女性|男性|美女|女子|男子|宠物|动物|背景|装饰|贴纸|图标|色块|手势|半身|全身|主视觉|封面|衣服|服装|上衣|卫衣|外套|裙子|裤子|鞋子|头发|脸部|面部|室内|室外|场景|房间|墙面|手表|手臂|手部/;
+
+/** 模型给图层起的说明，不是画面上的那句字。 */
+export function posterStoredCopyLooksLikeDescription(text: string | undefined): boolean {
+  const value = text?.trim() ?? "";
+  if (!value) return true;
+  return /标题|文案|文字|大字|小字|字体|标语|副标|主标|字样|图层|元素|描述|说明|色块|装饰|贴纸|图标|人物|人像|照片|图片|模特|女孩|女生|男孩|手势|主体|手持/.test(
+    value,
+  );
+}
+
+/** 拆层记下的、可以拿来改的正文。说明词不算。 */
+export function posterLayerEditableCopy(extras: ImageEditorTextLayerExtras | undefined): string {
+  const candidates = [extras?.decomposeText, extras?.decomposeName];
+  for (const item of candidates) {
+    const value = item?.trim() ?? "";
+    if (!value || value === IMAGE_EDITOR_TEXT_PLACEHOLDER) continue;
+    if (posterStoredCopyLooksLikeDescription(value)) continue;
+    return value;
+  }
+  return "";
+}
+
+/** 名字本身是在说一张图。模型写了「图片:」「文字:」时以标记为准；「爆款封面」这种正文不算图。 */
+export function posterLayerNameIsPicture(name: string | undefined): boolean {
+  const value = name?.trim() ?? "";
+  if (!value) return false;
+  if (/^(?:文字|文本)\s*[:：]/.test(value)) return false;
+  if (/^(?:图片|图像|照片)\s*[:：]/.test(value)) return true;
+  if (/(主体|手持|人像|照片|半身|全身)/.test(value)) return true;
+  if (/的/.test(value) && POSTER_IMAGE_LAYER_NAME.test(value)) return true;
+  if (!POSTER_IMAGE_LAYER_NAME.test(value)) return false;
+  const rest = value
+    .replace(new RegExp(POSTER_IMAGE_LAYER_NAME.source, "g"), "")
+    .replace(/[的和与及、，。\s图]/g, "");
+  if (!/[\u4e00-\u9fffA-Za-z0-9]{2,}/.test(rest)) return true;
+  return /^[白红粉黑蓝黄绿紫橙灰金银亮暗深浅大小新旧色]+$/.test(rest);
+}
+
+/** 右栏：人物、照片、衣服、背景走图片栏；「艺考生」这类正文走文字栏。 */
+export function imageEditorLayerInspectorKind(
+  extras: ImageEditorTextLayerExtras | undefined,
+): "text" | "image" {
+  if (!extras) return "text";
+  const pictureName =
+    posterLayerNameIsPicture(extras.decomposeName) || posterLayerNameIsPicture(extras.decomposeText);
+  if (extras.decomposeRole === "background" || extras.assetKind === "sticker" || pictureName) return "image";
+  if (extras.decomposeRole === "text") return "text";
+  if (extras.decomposeRole === "mark") return "image";
+  if (extras.decomposeRole === "block") return posterLayerEditableCopy(extras) ? "text" : "image";
+  if (posterLayerEditableCopy(extras)) return "text";
+  if (extras.posterSrc) return "image";
+  return "text";
+}
+
+const POSTER_WARP_NAME: Record<string, string> = {
+  none: "原来的排列",
+  arc: "弧形",
+  wave: "波浪",
+  circle: "环形",
+  "round-rect": "圆角矩形",
+  triangle: "三角形",
+  square: "方形",
+  pentagon: "五边形",
+  heart: "心形",
+  arch: "拱形",
+  smile: "微笑弧",
+  flag: "旗帜",
+  bowl: "碗形",
+  dome: "穹顶",
+  hex: "六边形",
+  oval: "椭圆",
+  "wedge-l": "左楔形",
+  "wedge-r": "右楔形",
+  trapezoid: "梯形",
+};
+
+function posterFontLabel(fontFamily: string | undefined): string {
+  const id = normalizeCopyFontPresetId(fontFamily);
+  return ECOM_COPY_FONT_PRESETS.find((item) => item.id === id)?.label ?? "当前字体";
+}
+
+/** 右栏改字体、颜色、特效时，说明要叠在原切图上。没改样式则返回空。形状单独标出。 */
+export function posterRasterStyleInstruction(
+  prevLayer: EcomCopyOverlayLayer,
+  nextLayer: EcomCopyOverlayLayer,
+  prevExtras: ImageEditorTextLayerExtras | undefined,
+  nextExtras: ImageEditorTextLayerExtras | undefined,
+): { instruction: string; keepShape: boolean } | null {
+  if (!nextExtras?.posterSrc) return null;
+  const changes: string[] = [];
+  if ((prevLayer.fontFamily ?? "") !== (nextLayer.fontFamily ?? "")) {
+    changes.push(`字体改为「${posterFontLabel(nextLayer.fontFamily)}」`);
+  }
+  if ((prevLayer.fontWeight ?? "") !== (nextLayer.fontWeight ?? "")) {
+    changes.push(nextLayer.fontWeight === "normal" ? "取消粗体" : "改为粗体");
+  }
+  if ((prevLayer.color ?? "") !== (nextLayer.color ?? "")) {
+    changes.push(`颜色改为 ${nextLayer.color || "原来的颜色"}`);
+  }
+  const flags: Array<[keyof ImageEditorTextLayerExtras, string, string]> = [
+    ["italic", "改为斜体", "取消斜体"],
+    ["underline", "加下划线", "去掉下划线"],
+    ["strike", "加删除线", "去掉删除线"],
+  ];
+  for (const [key, on, off] of flags) {
+    if (Boolean(prevExtras?.[key]) !== Boolean(nextExtras[key])) changes.push(nextExtras[key] ? on : off);
+  }
+  if ((prevExtras?.letterSpacing ?? 0) !== (nextExtras.letterSpacing ?? 0)) {
+    changes.push(`字距改为 ${nextExtras.letterSpacing ?? 0}`);
+  }
+  if ((prevExtras?.lineHeight ?? 120) !== (nextExtras.lineHeight ?? 120)) {
+    changes.push(`行距改为 ${nextExtras.lineHeight ?? 120}`);
+  }
+  if ((prevExtras?.effectId ?? "none") !== (nextExtras.effectId ?? "none")) {
+    changes.push(
+      nextExtras.effectId && nextExtras.effectId !== "none"
+        ? "换上文字特效的颜色、描边和阴影"
+        : "去掉文字特效",
+    );
+  }
+  if ((prevExtras?.highlightId ?? "") !== (nextExtras.highlightId ?? "")) {
+    changes.push(nextExtras.highlightId ? "加上高亮底" : "去掉高亮底");
+  }
+  if ((prevExtras?.flowerId ?? "") !== (nextExtras.flowerId ?? "")) {
+    changes.push(nextExtras.flowerId ? "换上花字效果" : "去掉花字效果");
+  }
+  const prevAlign = prevExtras?.align ?? prevLayer.textAlign ?? "center";
+  const nextAlign = nextExtras.align ?? nextLayer.textAlign ?? "center";
+  if (prevAlign !== nextAlign) {
+    const alignName: Record<string, string> = {
+      left: "左对齐",
+      center: "居中",
+      right: "右对齐",
+      justify: "分散对齐",
+    };
+    changes.push(`对齐改为${alignName[nextAlign] ?? "居中"}`);
+  }
+  if ((prevLayer.strokeWidth ?? 0) !== (nextLayer.strokeWidth ?? 0) || (prevLayer.strokeColor ?? "") !== (nextLayer.strokeColor ?? "")) {
+    changes.push(
+      (nextLayer.strokeWidth ?? 0) > 0
+        ? `描边改为${nextLayer.strokeColor || "当前颜色"}、宽度 ${nextLayer.strokeWidth}`
+        : "去掉描边",
+    );
+  }
+  if (
+    (prevLayer.shadowColor ?? "") !== (nextLayer.shadowColor ?? "") ||
+    (prevLayer.shadowBlur ?? 0) !== (nextLayer.shadowBlur ?? 0) ||
+    (prevLayer.shadowOpacity ?? 0) !== (nextLayer.shadowOpacity ?? 0)
+  ) {
+    changes.push((nextLayer.shadowOpacity ?? 0) > 0 || nextLayer.shadowColor ? `阴影改为${nextLayer.shadowColor || "当前阴影"}` : "去掉阴影");
+  }
+  if ((prevLayer.glowColor ?? "") !== (nextLayer.glowColor ?? "") || (prevLayer.glowOpacity ?? 0) !== (nextLayer.glowOpacity ?? 0)) {
+    changes.push((nextLayer.glowOpacity ?? 0) > 0 ? `发光改为${nextLayer.glowColor || "当前发光"}` : "去掉发光");
+  }
+  const prevWarp = prevExtras?.warpId ?? "none";
+  const nextWarp = nextExtras.warpId ?? "none";
+  const shapeChanged = prevWarp !== nextWarp;
+  if (!changes.length && !shapeChanged) return null;
+  if (shapeChanged) {
+    const shape = POSTER_WARP_NAME[nextWarp] ?? "新的形状";
+    const rest = changes.length ? `同时${changes.join("，")}。` : "";
+    return {
+      keepShape: false,
+      instruction: `把文字的排列形状改成${shape}。${rest}未提到的颜色和字体保持这一层原来的样子。`,
+    };
+  }
+  return { keepShape: true, instruction: `${changes.join("，")}。` };
+}
+
+/** 同一张透明字图只记一次参数基线。换图之后才重新记，避免取消选中后把未应用的样式当成已应用。 */
+export function rememberPosterTextBaseline(
+  doc: ImageEditorTextDocument,
+  id: string,
+  cache: Map<string, { layer: EcomCopyOverlayLayer; extras: ImageEditorTextLayerExtras }>,
+): { layer: EcomCopyOverlayLayer; extras: ImageEditorTextLayerExtras } | null {
+  const layer = doc.overlay.layers.find((item) => item.id === id);
+  const extras = doc.extras[id];
+  const src = extras?.posterSrc?.trim();
+  if (!layer || !src || imageEditorLayerInspectorKind(extras) !== "text") return null;
+  const key = `${id}:${src}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const snapExtras = { ...extras };
+  if (snapExtras.strokes) snapExtras.strokes = snapExtras.strokes.map((item) => ({ ...item }));
+  const snap = { layer: { ...layer }, extras: snapExtras };
+  cache.set(key, snap);
+  return snap;
+}
+
+/** 右栏参数相对这一层上次应用的差异。字号、位置、尺寸、透明度和角度不在这里。 */
+export function posterRasterApplyPrompt(
+  prevLayer: EcomCopyOverlayLayer,
+  nextLayer: EcomCopyOverlayLayer,
+  prevExtras: ImageEditorTextLayerExtras | undefined,
+  nextExtras: ImageEditorTextLayerExtras | undefined,
+  nextCopy: string,
+): { prompt: string; text?: string; keepShape: boolean } | null {
+  if (!nextExtras?.posterSrc && !prevExtras?.posterSrc) return null;
+  const style = posterRasterStyleInstruction(prevLayer, nextLayer, prevExtras, nextExtras);
+  const prevCopy = posterLayerEditableCopy(prevExtras) ?? "";
+  const text = nextCopy.replace(/[「」\r\n]+/g, "").trim();
+  const textChanged =
+    Boolean(text) &&
+    text !== prevCopy &&
+    text !== IMAGE_EDITOR_TEXT_PLACEHOLDER &&
+    !posterStoredCopyLooksLikeDescription(text);
+  if (!style && !textChanged) return null;
+  const textLine = textChanged
+    ? `把画面上的文字改成「${text}」，字符必须变成这句，不能保留原来的字。`
+    : "不要改掉画面上的文字内容。";
+  const styleLine = style
+    ? style.instruction
+    : "颜色、字体、字重、描边、阴影、字距、弧度和形状保持原图。";
+  const shapeLine = !style || style.keepShape
+    ? "形状、弧度、透视、字的轮廓弯曲和排列必须与原图完全一致，禁止拉直。"
+    : "只按描述调整排列形状。";
+  return {
+    keepShape: !style || style.keepShape,
+    text: textChanged ? text : undefined,
+    prompt: `${textLine}${styleLine}${shapeLine}透明背景，不要加底板。未提到的颜色、字体、描边和阴影保持原图。`,
+  };
+}
+
+/** 记下正文。不改切图，也不改颜色、字体、弧度和形状。 */
+export function beginPosterTextEdit(
+  doc: ImageEditorTextDocument,
+  id: string,
+  copy: string,
+): ImageEditorTextDocument | null {
+  const layer = doc.overlay.layers.find((item) => item.id === id);
+  const extras = doc.extras[id];
+  const text = copy.trim();
+  if (!layer || !extras?.posterSrc || imageEditorLayerInspectorKind(extras) !== "text") return null;
+  if (!text || text === IMAGE_EDITOR_TEXT_PLACEHOLDER || posterStoredCopyLooksLikeDescription(text)) return null;
+  return {
+    ...doc,
+    overlay: {
+      ...doc.overlay,
+      layers: doc.overlay.layers.map((item) => (item.id === id ? { ...item, text } : item)),
+    },
+    extras: { ...doc.extras, [id]: { ...extras, decomposeRole: "text", decomposeText: text } },
+  };
 }
 
 export function patchLayerPositionFromPx(

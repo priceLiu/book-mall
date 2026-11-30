@@ -1,7 +1,12 @@
 import type { EcomCopyOverlayLayer } from "@private/ecom-copy-overlay";
 
-import { IMAGE_EDITOR_TEXT_PLACEHOLDER } from "@/lib/image-editor-text";
-import { isTextGrouped, type ImageEditorTextLayerExtras } from "@/lib/image-editor-text";
+import {
+  IMAGE_EDITOR_TEXT_PLACEHOLDER,
+  imageEditorLayerInspectorKind,
+  isTextGrouped,
+  posterLayerEditableCopy,
+  type ImageEditorTextLayerExtras,
+} from "@/lib/image-editor-text";
 
 export type ImageEditorLayerPanelRow = {
   key: string;
@@ -16,7 +21,12 @@ export type ImageEditorLayerPanelRow = {
 function layerPieceLabel(layer: EcomCopyOverlayLayer, extras?: ImageEditorTextLayerExtras): string {
   const text = layer.text.trim();
   const named = text && text !== IMAGE_EDITOR_TEXT_PLACEHOLDER ? text : "";
-  if (extras?.posterSrc) return named || "图片";
+  if (imageEditorLayerInspectorKind(extras) === "image") {
+    return extras?.decomposeRole === "background" ? "背景" : "图片";
+  }
+  const copy = posterLayerEditableCopy(extras);
+  if (copy) return copy;
+  if (extras?.decomposeRole === "text") return extras.decomposeText || extras.decomposeName || named || "文字";
   if (extras?.role === "decor") return named || "装饰";
   return named || text || "文字";
 }

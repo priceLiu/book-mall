@@ -1,3 +1,4 @@
+import { prepareGenerationRecordImageUrl } from "@/lib/image-editor-generation-records";
 import type { ImageEditorOutpaintRatioId } from "@/lib/image-editor-outpaint-params";
 import type { ImageEditorAdjustTab, ImageEditorToolId } from "@/lib/image-editor-types";
 import type { ImageEditorPosterPage } from "@/lib/image-editor-poster-pages";
@@ -118,6 +119,13 @@ export async function persistableImageUrl(src: string): Promise<{
   if (src.startsWith("data:") || src.startsWith("http://") || src.startsWith("https://")) {
     if (src.length <= IMAGE_EDITOR_SESSION_IMAGE_MAX) {
       return { url: src, omitted: false };
+    }
+    if (src.startsWith("data:")) {
+      const fitted = await prepareGenerationRecordImageUrl(
+        src,
+        Math.floor(IMAGE_EDITOR_SESSION_IMAGE_MAX * 0.85),
+      );
+      if (fitted) return { url: fitted, omitted: false };
     }
     return { url: null, omitted: true };
   }

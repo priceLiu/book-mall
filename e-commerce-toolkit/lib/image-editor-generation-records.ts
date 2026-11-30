@@ -66,7 +66,7 @@ export async function prepareGenerationRecordImageUrl(
   if (!trimmed) return null;
   if (trimmed.length <= maxBytes) return trimmed;
   const img = await loadImageEditorImage(trimmed);
-  const canvas = document.createElement("canvas");
+  let canvas = document.createElement("canvas");
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
   const ctx = canvas.getContext("2d");
@@ -78,11 +78,26 @@ export async function prepareGenerationRecordImageUrl(
     const jpeg = target.toDataURL("image/jpeg", quality);
     return jpeg.length <= maxBytes ? jpeg : null;
   };
-  for (const quality of [0.92, 0.86, 0.8, 0.74, 0.68, 0.62]) {
+  const longest = Math.max(canvas.width, canvas.height);
+  if (longest > 1600) {
+    const fit = 1600 / longest;
+    const fitted = document.createElement("canvas");
+    fitted.width = Math.max(1, Math.round(canvas.width * fit));
+    fitted.height = Math.max(1, Math.round(canvas.height * fit));
+    const fctx = fitted.getContext("2d");
+    if (fctx) {
+      fctx.fillStyle = "#ffffff";
+      fctx.fillRect(0, 0, fitted.width, fitted.height);
+      fctx.drawImage(canvas, 0, 0, fitted.width, fitted.height);
+      canvas = fitted;
+    }
+  }
+  for (const quality of [0.86, 0.74, 0.62, 0.5]) {
     const out = tryEncode(canvas, quality);
     if (out) return out;
   }
-  for (const scale of [0.88, 0.76, 0.64]) {
+  let current = canvas;
+  for (const scale of [0.8, 0.64, 0.5, 0.38, 0.28]) {
     const w = Math.max(1, Math.round(canvas.width * scale));
     const h = Math.max(1, Math.round(canvas.height * scale));
     const scaled = document.createElement("canvas");
@@ -93,12 +108,31 @@ export async function prepareGenerationRecordImageUrl(
     sctx.fillStyle = "#ffffff";
     sctx.fillRect(0, 0, w, h);
     sctx.drawImage(canvas, 0, 0, w, h);
-  for (const quality of [0.85, 0.75, 0.65]) {
+    current = scaled;
+    for (const quality of [0.72, 0.58, 0.46]) {
       const out = tryEncode(scaled, quality);
       if (out) return out;
     }
   }
-  return null;
+  return current.toDataURL("image/jpeg", 0.46);
+}
+
+export async function commitImageEditorGenerationRecord(entry: {
+  imageUrl: string;
+  width: number;
+  height: number;
+  label: string;
+}): Promise<ImageEditorGenerationRecord[] | null> {
+  const imageUrl = await prepareGenerationRecordImageUrl(entry.imageUrl);
+  if (!imageUrl) return null;
+  const saved = pushImageEditorGenerationRecord({
+    imageUrl,
+    width: entry.width,
+    height: entry.height,
+    kind: "merge",
+    label: entry.label,
+  });
+  return saved[0]?.imageUrl === imageUrl ? saved : null;
 }
 
 export function posterPageLooksMergedFlat(page: ImageEditorPosterPage): boolean {

@@ -3,14 +3,16 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 
-import { Check, Hand, Hash, Layers, Minus, Plus, RotateCw, SquareSplitHorizontal, Trash2, X } from "lucide-react";
+import { Check, Eye, EyeOff, GripVertical, Hand, Hash, Layers, Minus, Plus, RotateCw, SquareSplitHorizontal, Trash2, X } from "lucide-react";
 
 import {
   ImageEditorFrameHandles,
@@ -34,7 +36,8 @@ import {
 import { normalizeRotateDeg } from "@/lib/image-editor-transform";
 import { ImageEditorTextOverlay } from "@/components/image-editor/image-editor-text-overlay";
 import { buildImageEditorLayerPanelRows } from "@/lib/image-editor-layer-panel-rows";
-import type { ImageEditorTextLayerExtras } from "@/lib/image-editor-text";
+import { posterOverlayLayerIsBackground } from "@/lib/image-editor-poster-layer-bbox";
+import { imageEditorLayerInspectorKind, type ImageEditorTextLayerExtras } from "@/lib/image-editor-text";
 import type { ImageEditorShapeMaskId } from "@/lib/image-editor-types";
 import type { EcomCopyOverlay, EcomCopyOverlayLayer } from "@private/ecom-copy-overlay";
 import { cn } from "@/lib/utils";
@@ -114,6 +117,9 @@ type Props = {
   onTextDelete?: (id: string) => void;
   onTextCopyStyle?: (id: string) => void;
   onTextAiFlower?: (id: string) => void;
+  /** 中栏图层弹层：从上到下为从前景到背景 */
+  onReorderTextLayers?: (visualFrontToBackIds: string[]) => void;
+  onToggleTextLayerHidden?: (id: string) => void;
   eraseOverlay?: ReactNode;
   /** 海报空白页：不展示「打开图片」上传引导 */
   emptyVariant?: "default" | "poster";
@@ -250,6 +256,8 @@ export function ImageEditorCanvasStage({
   onTextDelete,
   onTextCopyStyle,
   onTextAiFlower,
+  onReorderTextLayers,
+  onToggleTextLayerHidden,
   eraseOverlay,
   emptyVariant = "default",
   posterCanvasFrame = false,
@@ -262,6 +270,20 @@ export function ImageEditorCanvasStage({
   const [guides, setGuides] = useState<Array<{ id: number; axis: "h" | "v"; pos: number }>>([]);
   const [guideMenu, setGuideMenu] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const layerListRef = useRef<HTMLUListElement>(null);
+  const layerFloatRef = useRef<HTMLDivElement>(null);
+  const layerDragSettleRef = useRef(false);
+  const layerDragRef = useRef<{
+    id: string;
+    pointerId: number;
+    left: number;
+    width: number;
+    grabOffsetY: number;
+    startY: number;
+    lastY: number;
+    moved: boolean;
+  } | null>(null);
+  const [layerDraggingId, setLayerDraggingId] = useState<string | null>(null);
   const [compareHint, setCompareHint] = useState(false);
   const [zoomMenu, setZoomMenu] = useState(false);
   const [zoomHint, setZoomHint] = useState(false);
@@ -636,8 +658,105 @@ export function ImageEditorCanvasStage({
       : selectedTextLayerId
         ? [selectedTextLayerId]
         : [];
-    return buildImageEditorLayerPanelRows(textOverlay?.layers ?? [], textExtras ?? {}, selected, imageUrl ?? backdrop);
-  }, [backdrop, imageUrl, selectedTextLayerId, selectedTextLayerIds, textExtras, textOverlay?.layers]);
+    return buildImageEditorLayerPanelRows(
+      textOverlay?.layers ?? [],
+      textExtras ?? {},
+      selected,
+      posterCanvasFrame ? null : imageUrl ?? backdrop,
+    );
+  }, [backdrop, imageUrl, posterCanvasFrame, selectedTextLayerId, selectedTextLayerIds, textExtras, textOverlay?.layers]);
+  const onReorderTextLayersRef = useRef(onReorderTextLayers);
+  const onSelectTextLayerRef = useRef(onSelectTextLayer);
+  onReorderTextLayersRef.current = onReorderTextLayers;
+  onSelectTextLayerRef.current = onSelectTextLayer;
+  useLayoutEffect(() => {
+    layerDragSettleRef.current = false;
+    const drag = layerDragRef.current;
+    const float = layerFloatRef.current;
+    if (!drag || !float) return;
+    float.style.width = `${drag.width}px`;
+    float.style.transform = `translate3d(${drag.left}px, ${drag.lastY - drag.grabOffsetY}px, 0)`;
+  });
+  const beginLayerDrag = (event: ReactPointerEvent<HTMLElement>, id: string) => {
+    if (!onReorderTextLayersRef.current || event.button !== 0) return;
+    const row = event.currentTarget.closest("[data-stage-layer-card]");
+    if (!(row instanceof HTMLElement)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = row.getBoundingClientRect();
+    layerDragRef.current = {
+      id,
+      pointerId: event.pointerId,
+      left: rect.left,
+      width: rect.width,
+      grabOffsetY: event.clientY - rect.top,
+      startY: event.clientY,
+      lastY: event.clientY,
+      moved: false,
+    };
+    const placeFloat = (clientY: number) => {
+      const drag = layerDragRef.current;
+      const float = layerFloatRef.current;
+      if (!drag || !float) return;
+      float.style.width = `${drag.width}px`;
+      float.style.transform = `translate3d(${drag.left}px, ${clientY - drag.grabOffsetY}px, 0)`;
+    };
+    const onMove = (ev: PointerEvent) => {
+      const drag = layerDragRef.current;
+      if (!drag || ev.pointerId !== drag.pointerId) return;
+      drag.lastY = ev.clientY;
+      if (!drag.moved && Math.abs(ev.clientY - drag.startY) < 4) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        setLayerDraggingId(drag.id);
+        requestAnimationFrame(() => placeFloat(ev.clientY));
+      }
+      placeFloat(ev.clientY);
+      const list = layerListRef.current;
+      if (!list || layerDragSettleRef.current) return;
+      const edge = list.getBoundingClientRect();
+      if (ev.clientY < edge.top + 28) list.scrollTop -= 14;
+      else if (ev.clientY > edge.bottom - 28) list.scrollTop += 14;
+      const cards = [...list.querySelectorAll<HTMLElement>("[data-stage-layer-card]")];
+      const domIds = cards
+        .map((card) => card.dataset.stageLayerCard ?? "")
+        .filter((layerId) => layerId && layerId !== "base-image");
+      const from = domIds.indexOf(drag.id);
+      if (from < 0) return;
+      let to = from;
+      for (const card of cards) {
+        const cardId = card.dataset.stageLayerCard ?? "";
+        if (!cardId || cardId === drag.id) continue;
+        const box = card.getBoundingClientRect();
+        const mid = box.top + box.height / 2;
+        const indexInOrder = domIds.indexOf(cardId);
+        const slot = indexInOrder >= 0 ? indexInOrder : domIds.length;
+        if (from < slot && ev.clientY > mid) to = Math.min(slot, domIds.length - 1);
+        if (from > slot && ev.clientY < mid) to = Math.min(to, slot);
+      }
+      if (to === from) return;
+      const next = [...domIds];
+      const [moved] = next.splice(from, 1);
+      if (!moved) return;
+      next.splice(to, 0, moved);
+      layerDragSettleRef.current = true;
+      onReorderTextLayersRef.current?.(next);
+    };
+    const onEnd = (ev: PointerEvent) => {
+      const drag = layerDragRef.current;
+      if (!drag || ev.pointerId !== drag.pointerId) return;
+      layerDragRef.current = null;
+      layerDragSettleRef.current = false;
+      setLayerDraggingId(null);
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onEnd);
+      document.removeEventListener("pointercancel", onEnd);
+      if (!drag.moved) onSelectTextLayerRef.current?.(drag.id);
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onEnd);
+    document.addEventListener("pointercancel", onEnd);
+  };
   const onMoveCropDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!cropRect || !onCropRect || busy) return;
     if ((e.target as HTMLElement).closest("button")) return;
@@ -1308,44 +1427,94 @@ export function ImageEditorCanvasStage({
                     <X className="h-3.5 w-3.5" aria-hidden />
                   </button>
                 </div>
-                <ul className="ecom-scrollbar-thin max-h-[min(320px,46vh)] space-y-2 overflow-y-auto">
-                  {layerRows.map((row) => (
-                    <li key={row.key}>
-                      <button
-                        type="button"
-                        title={row.label}
-                        className={cn(
-                          "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left",
-                          row.active
-                            ? "bg-[var(--ie-cream)] ring-1 ring-[var(--ie-border)]"
-                            : "bg-[var(--ie-cream-deep)] hover:bg-[var(--ie-cream-muted)]",
-                        )}
-                        onClick={() => onSelectTextLayer?.(row.selectId)}
-                      >
-                        {row.imageSrc ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={row.imageSrc}
-                            alt=""
-                            className="h-12 w-12 shrink-0 rounded-md bg-[var(--ie-cream)] object-cover"
-                            draggable={false}
-                          />
-                        ) : (
-                          <span
-                            aria-hidden
-                            className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-md px-1 text-center text-[10px] font-medium leading-tight"
-                            style={{
-                              color: row.color || "var(--ie-ink)",
-                              background: row.bg || "var(--ie-cream)",
-                            }}
-                          >
-                            {row.label.slice(0, 4)}
+                <ul
+                  ref={layerListRef}
+                  className="ecom-scrollbar-thin max-h-[min(320px,46vh)] space-y-2 overflow-y-auto"
+                >
+                  {layerRows.map((row) => {
+                    const id = row.selectId;
+                    const layer = id ? textOverlay?.layers.find((item) => item.id === id) : undefined;
+                    const extras = id ? textExtras?.[id] : undefined;
+                    const isBackground =
+                      !id ||
+                      (layer
+                        ? posterOverlayLayerIsBackground(layer, extras, canvasWidth, canvasHeight)
+                        : false);
+                    const hidden = Boolean(id && extras?.layerHidden);
+                    const dragging = Boolean(id && layerDraggingId === id);
+                    return (
+                      <li key={row.key}>
+                        <div
+                          data-stage-layer-card={id ?? row.key}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-xl px-2 py-2",
+                            row.active
+                              ? "bg-[var(--ie-cream)] ring-1 ring-[var(--ie-border)]"
+                              : "bg-[var(--ie-cream-deep)]",
+                            id && onReorderTextLayers && "cursor-grab touch-none select-none active:cursor-grabbing",
+                            dragging && "opacity-40",
+                            hidden && !dragging && "opacity-55",
+                          )}
+                          onPointerDown={id && onReorderTextLayers ? (event) => beginLayerDrag(event, id) : undefined}
+                          onDoubleClick={
+                            id
+                              ? (event) => {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  if (
+                                    imageEditorLayerInspectorKind(textExtras?.[id]) === "text" &&
+                                    !textExtras?.[id]?.posterSrc
+                                  ) {
+                                    onEditTextLayer?.(id);
+                                    return;
+                                  }
+                                  onSelectTextLayer?.(id);
+                                }
+                              : undefined
+                          }
+                        >
+                          <span className="grid h-8 w-5 shrink-0 place-items-center text-[var(--ie-subtle)]">
+                            {id && onReorderTextLayers ? <GripVertical className="h-4 w-4" aria-hidden /> : null}
                           </span>
-                        )}
-                        <span className="min-w-0 flex-1 truncate text-sm text-[var(--ie-ink)]">{row.label}</span>
-                      </button>
-                    </li>
-                  ))}
+                          {row.imageSrc ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={row.imageSrc}
+                              alt=""
+                              className="h-12 w-12 shrink-0 rounded-md bg-[var(--ie-cream)] object-cover"
+                              draggable={false}
+                            />
+                          ) : (
+                            <span
+                              aria-hidden
+                              className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-md px-1 text-center text-[10px] font-medium leading-tight"
+                              style={{
+                                color: row.color || "var(--ie-ink)",
+                                background: row.bg || "var(--ie-cream)",
+                              }}
+                            >
+                              {row.label.slice(0, 4)}
+                            </span>
+                          )}
+                          <span className="min-w-0 flex-1 truncate text-sm text-[var(--ie-ink)]">
+                            {hidden ? `${row.label}（已隐藏）` : row.label}
+                          </span>
+                          {id && !isBackground && onToggleTextLayerHidden ? (
+                            <button
+                              type="button"
+                              aria-label={hidden ? "显示图层" : "隐藏图层"}
+                              title={hidden ? "显示图层" : "隐藏图层"}
+                              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)]"
+                              onPointerDown={(event) => event.stopPropagation()}
+                              onClick={() => onToggleTextLayerHidden(id)}
+                            >
+                              {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                            </button>
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ) : null}
@@ -1374,6 +1543,39 @@ export function ImageEditorCanvasStage({
             >
               <Layers className="h-3.5 w-3.5" aria-hidden />
             </button>
+            {layerDraggingId && typeof document !== "undefined"
+              ? createPortal(
+                  <div
+                    ref={layerFloatRef}
+                    className="pointer-events-none fixed left-0 top-0 z-[200] flex items-center gap-2 rounded-xl bg-[var(--ie-cream)] px-2 py-2 shadow-lg ring-2 ring-[#3d7eff]"
+                  >
+                    {(() => {
+                      const row = layerRows.find((item) => item.selectId === layerDraggingId);
+                      if (!row) return null;
+                      return (
+                        <>
+                          <GripVertical className="h-4 w-4 shrink-0 text-[var(--ie-subtle)]" aria-hidden />
+                          {row.imageSrc ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={row.imageSrc}
+                              alt=""
+                              className="h-12 w-12 shrink-0 rounded-md object-cover"
+                              draggable={false}
+                            />
+                          ) : (
+                            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md text-[10px] font-medium text-[var(--ie-ink)]">
+                              {row.label.slice(0, 4)}
+                            </span>
+                          )}
+                          <span className="truncate text-sm text-[var(--ie-ink)]">{row.label}</span>
+                        </>
+                      );
+                    })()}
+                  </div>,
+                  document.body,
+                )
+              : null}
           </div>
           <button
             type="button"

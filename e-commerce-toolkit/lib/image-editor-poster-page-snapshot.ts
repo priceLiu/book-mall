@@ -1,6 +1,7 @@
 import type { ImageEditorTextDocument } from "@/lib/image-editor-text";
 import { emptyImageEditorTextDocument } from "@/lib/image-editor-text";
 import type { ImageEditorPosterPage } from "@/lib/image-editor-poster-pages";
+import { prepareGenerationRecordImageUrl } from "@/lib/image-editor-generation-records";
 
 export type ImageEditorPosterPageLive = {
   canvasW: number;
@@ -99,6 +100,29 @@ function slimPosterPageImageUrl(page: ImageEditorPosterPage): ImageEditorPosterP
     delete next.imageOmitted;
   }
   return next;
+}
+
+const POSTER_SESSION_JSON_BUDGET = 3.2 * 1024 * 1024;
+
+/** 会话超限时先把扁平大图压成 JPEG，压完仍放不下才丢掉成图。 */
+export async function fitPosterPagesForSession(
+  pages: ImageEditorPosterPage[],
+): Promise<ImageEditorPosterPage[]> {
+  if (posterPagesJsonByteSize(pages) <= POSTER_SESSION_JSON_BUDGET) return pages;
+  const share = Math.floor((POSTER_SESSION_JSON_BUDGET * 0.8) / Math.max(1, pages.length));
+  const perPage = Math.min(900_000, Math.max(160_000, share));
+  const fitted = await Promise.all(
+    pages.map(async (page) => {
+      const url = page.imageUrl;
+      if (!url?.startsWith("data:") || url.length <= perPage) return page;
+      const nextUrl = await prepareGenerationRecordImageUrl(url, perPage);
+      if (!nextUrl) return page;
+      const { imageOmitted: _omit, ...rest } = page;
+      return { ...rest, imageUrl: nextUrl };
+    }),
+  );
+  if (posterPagesJsonByteSize(fitted) <= POSTER_SESSION_JSON_BUDGET) return fitted;
+  return slimPosterPagesForSession(fitted);
 }
 
 /** 会话过大时去掉各页过大扁平图 data URL，保留排版与分层 JSON */

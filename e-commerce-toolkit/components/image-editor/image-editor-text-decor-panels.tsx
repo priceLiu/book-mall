@@ -132,7 +132,13 @@ export function ImageEditorHighlightControl({
   return (
     <>
       <button ref={btnRef} type="button" disabled={disabled} className={cardBtn} onClick={() => setOpen((v) => !v)}>
-        <span className="flex h-8 items-center text-[13px] font-semibold tracking-wide">划重</span>
+        <span className="flex h-8 items-center text-[13px] font-semibold tracking-wide">
+          {selected === "none" ? (
+            "划重"
+          ) : (
+            <span style={{ ...imageEditorHighlightStyle(selected, ink), fontWeight: 700 }}>ABC</span>
+          )}
+        </span>
         划重点
       </button>
       <DecorFloat open={open} anchorRef={btnRef} title="划重点" width={280} onClose={() => setOpen(false)}>
@@ -189,11 +195,29 @@ export function ImageEditorWarpControl({
   const btnRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const selected = warpId && warpId !== "none" ? warpId : "none";
+  const icon = selected === "none" ? null : warpIconD(selected);
+  const dotted = IMAGE_EDITOR_WARPS.find((item) => item.id === selected)?.dotted;
 
   return (
     <>
       <button ref={btnRef} type="button" disabled={disabled} className={cardBtn} onClick={() => setOpen((v) => !v)}>
-        <span className="flex h-8 items-center text-[13px] font-semibold tracking-wide">变形</span>
+        <span className="flex h-8 items-center text-[13px] font-semibold tracking-wide">
+          {icon ? (
+            <svg viewBox="0 0 48 48" className="h-7 w-7" aria-hidden>
+              <path
+                d={icon}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeDasharray={dotted ? "2.2 2.2" : undefined}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            "变形"
+          )}
+        </span>
         变形
       </button>
       <DecorFloat open={open} anchorRef={btnRef} title="变形" width={300} onClose={() => setOpen(false)}>
