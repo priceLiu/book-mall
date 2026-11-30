@@ -10,6 +10,7 @@ import {
   Download,
   PanelLeft,
   PanelRight,
+  SquareSplitHorizontal,
   Redo2,
   Save,
   Undo2,
@@ -18,6 +19,7 @@ import {
 import type { ImageEditorExportFormat } from "@/lib/image-editor-export";
 import { useState, type ReactNode } from "react";
 
+import { ImageEditorPosterProjectNameField } from "@/components/image-editor/image-editor-poster-project-name-field";
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
 import { cn } from "@/lib/utils";
 
@@ -31,8 +33,10 @@ type Props = {
   onDownload: () => void;
   onOpenNewTab: () => void;
   onMergeLayers?: () => void | Promise<void>;
+  onSplitLayers?: () => void | Promise<void>;
   onExport?: (format: ImageEditorExportFormat, intent: "save" | "download") => void | Promise<void>;
   hasOverlayLayers?: boolean;
+  canSplitLayers?: boolean;
   leftCollapsed: boolean;
   rightCollapsed: boolean;
   panelsDisabled?: boolean;
@@ -42,6 +46,8 @@ type Props = {
   savedLabel?: string | null;
   /** 顶栏切换「图片编辑 / 海报设计」前；返回 false 则阻止跳转 */
   onBeforeWorkspaceSwitch?: (target: "image" | "poster") => boolean | Promise<boolean>;
+  posterProjectName?: string;
+  onPosterProjectNameChange?: (value: string) => void;
 };
 
 export function ImageEditorHeader({
@@ -54,8 +60,10 @@ export function ImageEditorHeader({
   onDownload,
   onOpenNewTab,
   onMergeLayers,
+  onSplitLayers,
   onExport,
   hasOverlayLayers = false,
+  canSplitLayers = false,
   leftCollapsed,
   rightCollapsed,
   onToggleLeft,
@@ -63,6 +71,8 @@ export function ImageEditorHeader({
   panelsDisabled = false,
   savedLabel,
   onBeforeWorkspaceSwitch,
+  posterProjectName,
+  onPosterProjectNameChange,
 }: Props) {
   const [fileOpen, setFileOpen] = useState(false);
   const pathname = usePathname();
@@ -101,7 +111,15 @@ export function ImageEditorHeader({
         />
       </div>
 
-      <div className="min-w-2 flex-1" aria-hidden />
+      <div className="flex min-w-0 flex-1 items-center justify-center px-2">
+        {posterWorkspace && onPosterProjectNameChange ? (
+          <ImageEditorPosterProjectNameField
+            value={posterProjectName ?? ""}
+            disabled={panelsDisabled}
+            onChange={onPosterProjectNameChange}
+          />
+        ) : null}
+      </div>
 
       {savedLabel ? (
         <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] text-[var(--ie-ink)]">
@@ -114,12 +132,21 @@ export function ImageEditorHeader({
       ) : null}
 
       <div className="flex shrink-0 items-center gap-1">
-        <HeaderToolBtn
-          label="合并"
-          icon={Combine}
-          disabled={panelsDisabled || !hasOverlayLayers || !onMergeLayers}
-          onClick={() => void onMergeLayers?.()}
-        />
+        {posterWorkspace && onMergeLayers ? (
+          <MergeSplitSwitch
+            mergeDisabled={panelsDisabled || !hasOverlayLayers}
+            splitDisabled={panelsDisabled || !canSplitLayers || !onSplitLayers}
+            onMerge={() => void onMergeLayers()}
+            onSplit={() => void onSplitLayers?.()}
+          />
+        ) : onMergeLayers ? (
+          <HeaderToolBtn
+            label="合并"
+            icon={Combine}
+            disabled={panelsDisabled || !hasOverlayLayers}
+            onClick={() => void onMergeLayers()}
+          />
+        ) : null}
         <ExportFormatMenu
           label="保存"
           icon={Save}
@@ -180,6 +207,65 @@ export function ImageEditorHeader({
         </EcomButtonPrimary>
       </div>
     </header>
+  );
+}
+
+function MergeSplitSwitch({
+  mergeDisabled,
+  splitDisabled,
+  onMerge,
+  onSplit,
+}: {
+  mergeDisabled?: boolean;
+  splitDisabled?: boolean;
+  onMerge: () => void;
+  onSplit: () => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="合并与拆分"
+      className="flex shrink-0 overflow-hidden rounded-lg border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] shadow-[0_1px_0_#fff,0_1px_2px_rgba(42,36,32,0.08)]"
+    >
+      <MergeSplitHalf
+        label="合并"
+        icon={Combine}
+        disabled={mergeDisabled}
+        onClick={onMerge}
+        className="border-r border-[var(--ie-border-soft)]"
+      />
+      <MergeSplitHalf label="拆分" icon={SquareSplitHorizontal} disabled={splitDisabled} onClick={onSplit} />
+    </div>
+  );
+}
+
+function MergeSplitHalf({
+  label,
+  icon: Icon,
+  disabled,
+  onClick,
+  className,
+}: {
+  label: string;
+  icon: typeof Combine;
+  disabled?: boolean;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1 px-2.5 py-1 text-[12px] text-[var(--ie-ink)] transition-colors hover:bg-[var(--ie-cream-muted)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
+        className,
+      )}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {label}
+    </button>
   );
 }
 

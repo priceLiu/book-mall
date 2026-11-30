@@ -335,8 +335,8 @@ export async function ecomImageProcessingRetouch(opts: {
     const posterLayerPiece = opts.parameters?.posterLayerPiece === true;
     const transparentBg = posterLayerPiece || opts.parameters?.background === "transparent";
     const prompt = transparentBg
-      ? `${opts.prompt.trim()} 只按上述描述修改贴纸内的文字或图案。未提及部分保持原样。画布未绘制内容的区域须为透明，禁止实心白底或矩形底色。`
-      : `${opts.prompt.trim()} 只按上述描述修改需要改动的内容，未提及的主体、构图、颜色和背景保持不变。`;
+      ? `${opts.prompt.trim()} 只按上述描述修改贴纸内的文字或图案。若参考图中的文字沿弧线、波浪、环形或透视排列，改完后必须保持同样的弧度、弯曲走向和字距，禁止拉成水平直线。未提及的颜色、描边、粗细和装饰保持原样。画布未绘制内容的区域须为透明，禁止实心白底或矩形底色。`
+      : `${opts.prompt.trim()} 只按上述描述修改需要改动的内容。若原文沿弧线或透视排列，修改后保持同样弯曲，禁止拉成水平直线。未提及的主体、构图、颜色和背景保持不变。`;
     const images = [opts.sourceImageDataUrl];
     if (opts.maskImageDataUrl?.trim()) images.push(opts.maskImageDataUrl.trim());
     const edited = await runSeedreamSingleImage({

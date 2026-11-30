@@ -135,10 +135,13 @@ function packReady(pack: SellingDecomposePack): boolean {
 }
 
 export async function readSellingDecomposePack(posterId: string): Promise<SellingDecomposePack | null> {
+  const row = await prisma.imageEditorPosterDecompose.findUnique({ where: { posterId } });
+  if (row?.status !== "ready") {
+    packCache.delete(posterId);
+    return null;
+  }
   const cached = packCache.get(posterId);
   if (cached && packReady(cached)) return normalizePack(cached);
-  const row = await prisma.imageEditorPosterDecompose.findUnique({ where: { posterId } });
-  if (row?.status !== "ready") return null;
   const pack = asPack(row.pack);
   if (!pack) return null;
   return presentPack(posterId, pack);
@@ -151,17 +154,19 @@ export type SellingDecomposeProbe =
   | { status: "failed"; error: string };
 
 export async function probeSellingDecompose(posterId: string): Promise<SellingDecomposeProbe> {
-  const cached = packCache.get(posterId);
-  if (cached && packReady(cached)) {
-    const pack = normalizePack(cached);
-    packCache.set(posterId, pack);
-    return { status: "ready", pack };
-  }
   const row = await prisma.imageEditorPosterDecompose.findUnique({ where: { posterId } });
   if (!row) {
+    packCache.delete(posterId);
+    if (indexCache) indexCache.ids = indexCache.ids.filter((id) => id !== posterId);
     const error = failReason.get(posterId);
     if (error) return { status: "failed", error };
     return { status: "missing" };
+  }
+  const cached = packCache.get(posterId);
+  if (cached && packReady(cached) && row.status === "ready") {
+    const pack = normalizePack(cached);
+    packCache.set(posterId, pack);
+    return { status: "ready", pack };
   }
   if (row.status === "ready") {
     const pack = asPack(row.pack);

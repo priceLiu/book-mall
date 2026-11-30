@@ -71,6 +71,8 @@ export type ImageEditorTextLayerExtras = {
   posterSrc?: string;
   /** 素材图层类型（画布上添加的贴纸） */
   assetKind?: "sticker";
+  /** 拆层铺回时的绘制顺序（大值在上） */
+  decomposePaintIndex?: number;
   /** 这一块在成片上的宽度，单位 em。整张贴纸按 7.2em 还原，各块按原图比例 */
   posterWidthEm?: number;
   /** 勾选图的高度，单位 em。和宽度一起写死，避免图片没载入时框是错的 */
@@ -341,6 +343,72 @@ export function patchImageEditorTextLayer(
       layers: doc.overlay.layers.map((l) => (l.id === id ? { ...l, ...patch } : l)),
     },
   };
+}
+
+function withSeededPaintIndices(doc: ImageEditorTextDocument): ImageEditorTextDocument {
+  let changed = false;
+  const extras = { ...doc.extras };
+  doc.overlay.layers.forEach((layer, index) => {
+    const prev = extras[layer.id] ?? {};
+    if (typeof prev.decomposePaintIndex === "number") return;
+    extras[layer.id] = { ...prev, decomposePaintIndex: index };
+    changed = true;
+  });
+  return changed ? { ...doc, extras } : doc;
+}
+
+function sortLayersByPaintIndex(doc: ImageEditorTextDocument): ImageEditorTextDocument {
+  const layers = [...doc.overlay.layers].sort((a, b) => {
+    const az = doc.extras[a.id]?.decomposePaintIndex ?? 0;
+    const bz = doc.extras[b.id]?.decomposePaintIndex ?? 0;
+    if (az !== bz) return az - bz;
+    return doc.overlay.layers.indexOf(a) - doc.overlay.layers.indexOf(b);
+  });
+  return { ...doc, overlay: { ...doc.overlay, layers } };
+}
+
+/** 设置图层叠放顺序。数值越大越靠前。 */
+export function setImageEditorLayerPaintIndex(
+  doc: ImageEditorTextDocument,
+  id: string,
+  z: number,
+): ImageEditorTextDocument {
+  if (!doc.overlay.layers.some((layer) => layer.id === id)) return doc;
+  const paint = Math.max(-999, Math.min(9999, Math.round(z)));
+  if (!Number.isFinite(paint)) return doc;
+  const seeded = withSeededPaintIndices(doc);
+  const prev = seeded.extras[id] ?? {};
+  return sortLayersByPaintIndex({
+    ...seeded,
+    extras: { ...seeded.extras, [id]: { ...prev, decomposePaintIndex: paint } },
+  });
+}
+
+/** 与相邻层交换 z，direction 1 为上移一层（更靠前）。 */
+export function nudgeImageEditorLayerPaintIndex(
+  doc: ImageEditorTextDocument,
+  id: string,
+  direction: 1 | -1,
+): ImageEditorTextDocument {
+  const seeded = withSeededPaintIndices(doc);
+  const sorted = [...seeded.overlay.layers].sort(
+    (a, b) => (seeded.extras[a.id]?.decomposePaintIndex ?? 0) - (seeded.extras[b.id]?.decomposePaintIndex ?? 0),
+  );
+  const index = sorted.findIndex((layer) => layer.id === id);
+  const neighbor = index + direction;
+  if (index < 0 || neighbor < 0 || neighbor >= sorted.length) return seeded;
+  const current = sorted[index]!;
+  const other = sorted[neighbor]!;
+  const currentZ = seeded.extras[current.id]?.decomposePaintIndex ?? index;
+  const otherZ = seeded.extras[other.id]?.decomposePaintIndex ?? neighbor;
+  const extras = { ...seeded.extras };
+  if (currentZ === otherZ) {
+    extras[current.id] = { ...(extras[current.id] ?? {}), decomposePaintIndex: otherZ + direction };
+  } else {
+    extras[current.id] = { ...(extras[current.id] ?? {}), decomposePaintIndex: otherZ };
+    extras[other.id] = { ...(extras[other.id] ?? {}), decomposePaintIndex: currentZ };
+  }
+  return sortLayersByPaintIndex({ ...seeded, extras });
 }
 
 export function patchImageEditorTextExtras(

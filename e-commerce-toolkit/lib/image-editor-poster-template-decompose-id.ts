@@ -5,3 +5,9 @@ export function posterTemplateDecomposePosterId(trackId: string): string {
   if (t.length === 10) return t;
   return `8${t}`;
 }
+
+/** 合并成图再拆层：独立 10 位编号（9 开头），满足 `isSellingPosterId` 且不占用模板 track 缓存键 */
+export function posterMergedImageDecomposePosterId(): string {
+  const tail = String(Date.now() % 1_000_000_000).padStart(9, "0");
+  return `9${tail}`;
+}

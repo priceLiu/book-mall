@@ -44,6 +44,8 @@ type Props = {
   onOpenBackgroundPicker: (layerId: string) => void;
   onClearReplacePending: (layerId: string) => void;
   onApplyReplace: (layerId: string) => void;
+  onPaintIndexChange: (layerId: string, z: number) => void;
+  onPaintIndexNudge: (layerId: string, direction: 1 | -1) => void;
 };
 
 export function ImageEditorPosterLayersSection({
@@ -65,6 +67,8 @@ export function ImageEditorPosterLayersSection({
   onOpenBackgroundPicker,
   onClearReplacePending,
   onApplyReplace,
+  onPaintIndexChange,
+  onPaintIndexNudge,
 }: Props) {
   useEffect(() => {
     const activeEntry = entries.find((entry) =>
@@ -165,6 +169,16 @@ export function ImageEditorPosterLayersSection({
                         {row.label.slice(0, 4)}
                       </span>
                     )}
+                    <LayerPaintIndexControl
+                      value={
+                        typeof extras[id]?.decomposePaintIndex === "number"
+                          ? extras[id].decomposePaintIndex
+                          : Math.max(0, layers.findIndex((layer) => layer.id === id))
+                      }
+                      disabled={busy || disabled}
+                      onChange={(z) => onPaintIndexChange(id, z)}
+                      onNudge={(direction) => onPaintIndexNudge(id, direction)}
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[12px] font-medium text-[var(--ie-ink)]">{row.label}</p>
                       {selected ? (
@@ -270,6 +284,62 @@ export function ImageEditorPosterLayersSection({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function LayerPaintIndexControl({
+  value,
+  disabled,
+  onChange,
+  onNudge,
+}: {
+  value: number;
+  disabled?: boolean;
+  onChange: (z: number) => void;
+  onNudge: (direction: 1 | -1) => void;
+}) {
+  return (
+    <div
+      className="flex shrink-0 flex-col items-center gap-0.5"
+      onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      <span className="text-[9px] font-medium leading-none text-[var(--ie-subtle)]">z</span>
+      <div className="flex items-center gap-0.5">
+        <button
+          type="button"
+          aria-label="降低图层"
+          title="向后一层"
+          disabled={disabled}
+          className="grid h-5 w-5 place-items-center rounded border border-[var(--ie-border-soft)] bg-white text-[12px] leading-none text-[var(--ie-ink)] disabled:opacity-40"
+          onClick={() => onNudge(-1)}
+        >
+          −
+        </button>
+        <input
+          type="number"
+          aria-label="图层 z-index"
+          value={value}
+          disabled={disabled}
+          className="h-5 w-9 rounded border border-[var(--ie-border-soft)] bg-white text-center text-[11px] text-[var(--ie-ink)] outline-none focus:border-[var(--ie-ink)]"
+          onChange={(event) => {
+            const next = Number(event.target.value);
+            if (!Number.isFinite(next)) return;
+            onChange(next);
+          }}
+        />
+        <button
+          type="button"
+          aria-label="提高图层"
+          title="向前一层"
+          disabled={disabled}
+          className="grid h-5 w-5 place-items-center rounded border border-[var(--ie-border-soft)] bg-white text-[12px] leading-none text-[var(--ie-ink)] disabled:opacity-40"
+          onClick={() => onNudge(1)}
+        >
+          +
+        </button>
+      </div>
+    </div>
   );
 }
 

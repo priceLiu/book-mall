@@ -44,7 +44,7 @@ export async function flattenImageEditorTextLayers(
       clone.querySelectorAll<HTMLElement>("[data-text-mark]").forEach((mark) => {
         mark.style.outline = "none";
       });
-      const poster = frame.querySelector("img[data-text-glyphs]");
+      const poster = frame.querySelector<HTMLImageElement>("[data-text-glyphs] img, img[data-text-glyphs]");
       if (poster instanceof HTMLImageElement) {
         const box = poster.getBoundingClientRect();
         const x = (box.left - contentRect.left) * scaleX;

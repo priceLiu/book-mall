@@ -77,6 +77,17 @@ export function sellingDecomposePieceLayerFontSize(
   return baseFontSize;
 }
 
+/** 已有背景层时跳过几乎整图的重复 block，避免盖住文字贴纸 */
+export function shouldSkipDuplicatePosterDecomposePiece(
+  piece: { role: string; w: number; h: number },
+  layers: Array<{ role: string; w: number; h: number }>,
+  layersOnlyCanvas: boolean,
+): boolean {
+  if (!layersOnlyCanvas || piece.role !== "block") return false;
+  if (piece.w * piece.h < 0.88) return false;
+  return layers.some((l) => l.role === "background" && l.w * l.h >= 0.35);
+}
+
 export function posterDecomposePackViable(pack: {
   layers: Array<{ role: string; url?: string; w: number; h: number; text?: string }>;
 }): boolean {

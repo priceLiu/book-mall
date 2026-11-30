@@ -61,6 +61,7 @@ export type ImageEditorSessionSnapshot = {
   workspace?: "image" | "poster";
   posterActivePageId?: string | null;
   posterPages?: ImageEditorPosterPage[];
+  posterProjectName?: string | null;
 };
 
 export function sessionCutoutResultUrl(url: string | null | undefined): string | null {

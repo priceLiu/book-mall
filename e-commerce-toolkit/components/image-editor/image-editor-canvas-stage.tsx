@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 
 import { Check, Hand, Hash, Layers, Minus, Plus, RotateCw, SquareSplitHorizontal, Trash2, X } from "lucide-react";
 
@@ -111,6 +119,8 @@ type Props = {
   emptyVariant?: "default" | "poster";
   /** 海报设计 · 画布按真实比例自适应视口，无外框描边 */
   posterCanvasFrame?: boolean;
+  /** 已拆层：仅由叠层合成，不铺底图避免盖住下层贴纸 */
+  posterLayersCompositor?: boolean;
 };
 
 function containFrameSize(availW: number, availH: number, aspect: number, zoomPct: number) {
@@ -243,6 +253,7 @@ export function ImageEditorCanvasStage({
   eraseOverlay,
   emptyVariant = "default",
   posterCanvasFrame = false,
+  posterLayersCompositor = false,
 }: Props) {
   const frameInteract = Boolean(shapeMaskInteract || canvasCropInteract);
   const empty = !imageUrl && !displayUrl;
@@ -792,6 +803,19 @@ export function ImageEditorCanvasStage({
     setPanning(false);
   };
 
+  /** 海报/文字：点画布外缘空白（灰底）取消选中 */
+  const onCanvasMarginPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      if (hand || busy || !textInteract || !onSelectTextLayer) return;
+      const target = event.target as HTMLElement;
+      if (target.closest("[data-ie-shape-frame]")) return;
+      if (target.closest("button")) return;
+      onEditTextLayer?.(null);
+      onSelectTextLayer(null);
+    },
+    [busy, hand, onEditTextLayer, onSelectTextLayer, textInteract],
+  );
+
   return (
     <div
       className={cn(
@@ -822,6 +846,7 @@ export function ImageEditorCanvasStage({
           <div
             ref={wellRef}
             className="ecom-scrollbar-thin absolute inset-0 overflow-auto [scrollbar-gutter:stable]"
+            onPointerDown={onCanvasMarginPointerDown}
           >
             <div
               className={cn(
@@ -830,6 +855,7 @@ export function ImageEditorCanvasStage({
                 (frameInteract || resizeInteract || correctionInteract) && "px-3 pb-3 pt-16",
               )}
               style={pan.x || pan.y ? { transform: `translate(${pan.x}px, ${pan.y}px)` } : undefined}
+              onPointerDown={onCanvasMarginPointerDown}
             >
             <div
               className="relative shrink-0"
@@ -875,6 +901,7 @@ export function ImageEditorCanvasStage({
               {/* 底图固定：拖拽裁切框时不动 */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <div className={cn("absolute inset-0", resizeInteract && "overflow-hidden")}>
+              {!posterLayersCompositor || heldOriginal ? (
               <img
                 src={heldOriginal ?? ((resizeInteract || canvasCropInteract) ? (imageUrl ?? backdrop) : backdrop)}
                 alt="编辑底图"
@@ -912,6 +939,7 @@ export function ImageEditorCanvasStage({
                 }
                 draggable={false}
               />
+              ) : null}
               </div>
 
               {frameInteract && cropBox && stagePx.width && stagePx.height ? (
@@ -1022,17 +1050,19 @@ export function ImageEditorCanvasStage({
                 </>
               ) : (
                 <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={heldOriginal ?? displayUrl ?? imageUrl ?? ""}
-                    alt="编辑预览"
-                    className={cn(
-                      "absolute inset-0 h-full w-full",
-                      fitInside ? "object-contain" : "object-cover",
-                    )}
-                    style={composeFrameImageStyle("", liveCorrection, comparing ? undefined : filterStyle)}
-                    draggable={false}
-                  />
+                  {!posterLayersCompositor ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={heldOriginal ?? displayUrl ?? imageUrl ?? ""}
+                      alt="编辑预览"
+                      className={cn(
+                        "absolute inset-0 h-full w-full",
+                        fitInside ? "object-contain" : "object-cover",
+                      )}
+                      style={composeFrameImageStyle("", liveCorrection, comparing ? undefined : filterStyle)}
+                      draggable={false}
+                    />
+                  ) : null}
                   {correctionInteract ? (
                     <div className="pointer-events-none absolute inset-0 z-[18]" aria-hidden>
                       <div className="absolute inset-y-0 left-1/3 w-px bg-white/70" />
@@ -1108,6 +1138,7 @@ export function ImageEditorCanvasStage({
               ) : null}
 
               {textInteract &&
+              !comparing &&
               textOverlay &&
               onSelectTextLayer &&
               onEditTextLayer &&

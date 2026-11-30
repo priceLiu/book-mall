@@ -239,6 +239,8 @@ export async function ensurePosterTemplateDecompose(
   posterId: string,
   templateSrc: string,
 ): Promise<SellingPosterDecomposePack> {
+  packs.delete(posterId);
+  indexIds?.delete(posterId);
   const url = templateSrc.startsWith("http") ? ecomMediaFetchUrl(templateSrc) : templateSrc;
   return ensureImageEditorPosterDecompose(
     posterId,
@@ -254,4 +256,35 @@ export async function ensurePosterTemplateDecompose(
     },
     "这张模板没有加载成功",
   );
+}
+
+/** 对当前画布合并成图重新拆层（强制上传，不读模板/清单缓存）。 */
+export async function ensurePosterMergedImageDecompose(
+  posterId: string,
+  mergedImageSrc: string,
+): Promise<SellingPosterDecomposePack> {
+  packs.delete(posterId);
+  indexIds?.delete(posterId);
+  const src = mergedImageSrc.trim();
+  let blob: Blob;
+  try {
+    if (src.startsWith("data:") || src.startsWith("blob:")) {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error("fetch failed");
+      blob = await res.blob();
+    } else {
+      let res: Response;
+      try {
+        res = await fetch(src);
+      } catch {
+        res = await fetch(ecomMediaFetchUrl(src), { credentials: "include" });
+      }
+      if (!res.ok) throw new Error("not found");
+      blob = await res.blob();
+    }
+  } catch {
+    throw new Error("当前成图没有加载成功");
+  }
+  if (!blob.size) throw new Error("当前成图没有加载成功");
+  return uploadPosterForDecompose(posterId, blob);
 }

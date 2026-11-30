@@ -12,6 +12,8 @@ export type ImageEditorPosterPage = {
   selectedTextLayerId?: string | null;
   /** 刷新后会话里略过大图时标记 */
   imageOmitted?: boolean;
+  /** 顶栏项目名称（合并记录等同名） */
+  projectName?: string | null;
 };
 
 export const IMAGE_EDITOR_POSTER_DEFAULT_PAGE = {

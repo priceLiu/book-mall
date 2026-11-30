@@ -8,6 +8,7 @@ import {
   posterDecomposeForegroundLayersForBase,
   posterDecomposePackViable,
   sellingDecomposeLayerUsesRaster,
+  shouldSkipDuplicatePosterDecomposePiece,
   sellingDecomposePieceLayerFontSize,
   type SellingPosterModel,
 } from "@/lib/image-editor-poster-pieces";
@@ -407,6 +408,7 @@ export function placeOriginalSellingPoster(
 export type SellingPosterDecomposeLayer = {
   role: "background" | "block" | "mark" | "text";
   url: string;
+  name?: string;
   text: string;
   color?: string;
   z?: number;
@@ -541,13 +543,25 @@ export function placePosterTemplateFromDecompose(
   const toPlace = input.layersOnlyCanvas
     ? input.layers
     : posterDecomposeForegroundLayersForBase(input.layers, Boolean(input.fullTemplateBase));
-  const ordered = [...toPlace].sort((a, b) => {
-    const az = a.role === "background" ? -1 : a.z ?? 0;
-    const bz = b.role === "background" ? -1 : b.z ?? 0;
-    return az - bz;
-  });
-  for (const piece of ordered) {
-    if (piece.role === "text" && !sellingDecomposeLayerUsesRaster(piece) && piece.w * piece.h > 0.08) continue;
+  const ordered = toPlace
+    .map((piece, index) => ({ piece, index }))
+    .filter(({ piece }) => {
+      if (shouldSkipDuplicatePosterDecomposePiece(piece, input.layers, Boolean(input.layersOnlyCanvas))) {
+        return false;
+      }
+      if (piece.role === "text" && !sellingDecomposeLayerUsesRaster(piece) && piece.w * piece.h > 0.08) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      const az = a.piece.z ?? a.index;
+      const bz = b.piece.z ?? b.index;
+      if (az !== bz) return az - bz;
+      return a.index - b.index;
+    });
+  for (const { piece, index } of ordered) {
+    const paintIndex = piece.z ?? index;
     const id = newOverlayLayerId(next.overlay);
     layerIds.push(id);
     const useRaster = sellingDecomposeLayerUsesRaster(piece);
@@ -590,6 +604,7 @@ export function placePosterTemplateFromDecompose(
         lineHeight: 100,
         sellingPosterId: input.posterId,
         sellingDecomposed: true,
+        decomposePaintIndex: paintIndex,
         posterPlaceNx: originNx,
         posterPlaceNy: originNy,
         ...(useRaster
@@ -602,6 +617,10 @@ export function placePosterTemplateFromDecompose(
       },
     ).doc;
   }
+  const sortedLayers = [...next.overlay.layers].sort(
+    (a, b) => (next.extras[a.id]?.decomposePaintIndex ?? 0) - (next.extras[b.id]?.decomposePaintIndex ?? 0),
+  );
+  next = { ...next, overlay: { ...next.overlay, layers: sortedLayers } };
   return { doc: next, layerId: textId || layerIds[0] || "", layerIds, groupId };
 }
 

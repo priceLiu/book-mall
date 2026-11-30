@@ -10,6 +10,7 @@ export type ImageEditorPosterPageLive = {
   bgPreviewUrl: string | null;
   textDoc: ImageEditorTextDocument;
   selectedTextLayerId: string | null;
+  projectName?: string | null;
 };
 
 export function mergeActivePosterPageSnapshot(
@@ -32,6 +33,14 @@ export function mergeActivePosterPageSnapshot(
           textOverlayJson,
           textExtrasJson,
           selectedTextLayerId: live.selectedTextLayerId,
+          projectName: live.projectName ?? p.projectName,
+          imageOmitted:
+            url && (url.startsWith("http") || url.startsWith("data:") || url.startsWith("blob:"))
+              ? undefined
+              : posterPageHasRestorableLayers({ ...p, textOverlayJson, textExtrasJson }) ||
+                  (live.bgPreviewUrl?.trim().startsWith("http") ?? false)
+                ? undefined
+                : p.imageOmitted,
         }
       : p,
   );
@@ -57,16 +66,53 @@ export function posterPagesJsonByteSize(pages: ImageEditorPosterPage[]): number 
   return new TextEncoder().encode(JSON.stringify(pages)).length;
 }
 
-/** 会话过大时去掉各页 data URL，保留排版与分层 JSON */
+function posterPageHasRestorableLayers(page: ImageEditorPosterPage): boolean {
+  if (!page.textOverlayJson?.trim()) return false;
+  try {
+    const overlay = JSON.parse(page.textOverlayJson) as ImageEditorTextDocument["overlay"];
+    return Array.isArray(overlay?.layers) && overlay.layers.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** 刷新后会话里略过大图，且无法靠分层 / 远程背景恢复时才需要用户补图 */
+export function posterPageSessionImageMissing(page: ImageEditorPosterPage): boolean {
+  if (!page.imageOmitted) return false;
+  if (posterPageHasRestorableLayers(page)) return false;
+  const bg = page.bgPreviewUrl?.trim() ?? "";
+  if (bg.startsWith("http://") || bg.startsWith("https://")) return false;
+  return true;
+}
+
+function slimPosterPageImageUrl(page: ImageEditorPosterPage): ImageEditorPosterPage {
+  const url = page.imageUrl;
+  const dropFlat =
+    (url && url.startsWith("data:") && url.length > 120_000) || url?.startsWith("blob:");
+  if (!dropFlat) {
+    return { ...page, imageOmitted: page.imageOmitted && posterPageSessionImageMissing(page) ? true : undefined };
+  }
+  const next: ImageEditorPosterPage = { ...page, imageUrl: null };
+  if (posterPageSessionImageMissing({ ...next, imageOmitted: true })) {
+    next.imageOmitted = true;
+  } else {
+    delete next.imageOmitted;
+  }
+  return next;
+}
+
+/** 会话过大时去掉各页过大扁平图 data URL，保留排版与分层 JSON */
 export function slimPosterPagesForSession(pages: ImageEditorPosterPage[]): ImageEditorPosterPage[] {
-  return pages.map((p) => {
-    const url = p.imageUrl;
-    if (url && url.startsWith("data:") && url.length > 120_000) {
-      return { ...p, imageUrl: null, imageOmitted: true };
-    }
-    if (url?.startsWith("blob:")) {
-      return { ...p, imageUrl: null, imageOmitted: true };
+  let slimmed = pages.map(slimPosterPageImageUrl);
+  if (posterPagesJsonByteSize(slimmed) <= 3.2 * 1024 * 1024) return slimmed;
+
+  slimmed = slimmed.map((p) => {
+    const bg = p.bgPreviewUrl;
+    if (bg?.startsWith("data:") && bg.length > 80_000) {
+      const { bgPreviewUrl: _drop, ...rest } = p;
+      return rest;
     }
     return p;
   });
+  return slimmed;
 }

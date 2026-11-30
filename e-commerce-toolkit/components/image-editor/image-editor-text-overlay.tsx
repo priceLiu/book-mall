@@ -763,6 +763,10 @@ export function ImageEditorTextOverlay({
                 width: frameW ?? "max-content",
                 maxWidth: "none",
                 textAlign: align,
+                zIndex:
+                  typeof layerExtras?.decomposePaintIndex === "number"
+                    ? layerExtras.decomposePaintIndex
+                    : undefined,
                 cursor: disabled ? "default" : editing ? "text" : selected ? "move" : "default",
                 backgroundColor: boxBackgroundColor,
                 padding: boxPadding,
