@@ -21,6 +21,7 @@ export type ImageEditorLayerPanelRow = {
 function layerPieceLabel(layer: EcomCopyOverlayLayer, extras?: ImageEditorTextLayerExtras): string {
   const text = layer.text.trim();
   const named = text && text !== IMAGE_EDITOR_TEXT_PLACEHOLDER ? text : "";
+  if (extras?.posterUnderlay) return "参考底图";
   if (imageEditorLayerInspectorKind(extras) === "image") {
     return extras?.decomposeRole === "background" ? "背景" : "图片";
   }

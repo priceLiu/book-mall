@@ -81,6 +81,10 @@ export type ImageEditorTextLayerExtras = {
   decomposeName?: string;
   /** 拆层记下的正文。未双击前仍显示原图切图 */
   decomposeText?: string;
+  /** 拆层不完整时垫在底层的整图（仅补洞，paintIndex 最小） */
+  posterUnderlay?: boolean;
+  /** 无切图 URL 时从整模板按 bbox 裁切显示（0~1 相对原图） */
+  posterCropFromTemplate?: { x: number; y: number; w: number; h: number };
   /** 右栏小眼睛：隐藏后不参与绘制与合并。背景层不使用。 */
   layerHidden?: boolean;
   /** 这一块在成片上的宽度，单位 em。整张贴纸按 7.2em 还原，各块按原图比例 */

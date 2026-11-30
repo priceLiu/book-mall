@@ -148,6 +148,9 @@ export function mapSeedreamLayerDecomposeError(
   opts?: { bboxCount?: number; afterEdit?: boolean },
 ): string {
   const m = message.trim();
+  if (/sensitive information|sensitive content|may contain sensitive/i.test(m)) {
+    return "图层拆分被内容安全策略拦截。商品海报上的口号有时会被误判，系统会自动换模型再试；若仍失败，请再点一次模板。";
+  }
   if (/image content could not be processed for layer decomposition/i.test(m)) {
     if (opts?.afterEdit) {
       return "改层已完成，但重拆失败：编辑后的整图无法再次图层拆分。可尝试简化修改描述、减少同时修改的层数，或导出当前结果后重新上传拆分。";

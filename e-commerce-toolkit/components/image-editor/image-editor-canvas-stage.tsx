@@ -1684,10 +1684,10 @@ export function ImageEditorCanvasStage({
             {compareHint || comparing ? (
               <div className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-[80] -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--ie-ink)] px-2.5 py-1 text-[11px] text-[var(--ie-cream)] shadow-md">
                 {compareDisabled
-                  ? "请先合并图层后再对比"
-                  : !compareUrl
+                  ? !compareUrl
                     ? "暂无可对比的原图"
-                    : "长按查看原图"}
+                    : "请先合并图层后再对比"
+                  : "长按查看原图"}
                 <span className="absolute left-1/2 top-full -translate-x-1/2 border-x-[5px] border-t-[5px] border-x-transparent border-t-[var(--ie-ink)]" />
               </div>
             ) : null}

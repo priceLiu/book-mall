@@ -957,6 +957,17 @@ export function ImageEditorTextOverlay({
                   (() => {
                     const rasterW = frameW ?? fontPx * (layerExtras.posterWidthEm ?? IMAGE_EDITOR_POSTER_EM);
                     const rasterH = layerExtras.posterHeightEm ? fontPx * layerExtras.posterHeightEm : undefined;
+                    const crop = layerExtras.posterCropFromTemplate;
+                    const templateW = content.w;
+                    const templateH = content.h;
+                    const cropStyle: CSSProperties | undefined = crop
+                      ? {
+                          backgroundImage: `url(${layerExtras.posterSrc})`,
+                          backgroundRepeat: "no-repeat",
+                          backgroundSize: `${templateW}px ${templateH}px`,
+                          backgroundPosition: `${-crop.x * templateW}px ${-crop.y * templateH}px`,
+                        }
+                      : undefined;
                     return (
                       <div
                         data-text-glyphs="1"
@@ -969,38 +980,71 @@ export function ImageEditorTextOverlay({
                           transform: glyphFlip,
                         }}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={layerExtras.posterSrc}
-                          alt=""
-                          draggable={false}
-                          onLoad={() => setPosterLayoutTick((tick) => tick + 1)}
-                          onPointerDown={(event) => {
-                            if (disabled || editing) return;
-                            event.stopPropagation();
-                            onSelectLayer(layer.id, {
-                              additive: event.shiftKey || event.metaKey,
-                            });
-                            const members = groupMembersOf(layer.id);
-                            dragArmRef.current = {
-                              startX: event.clientX,
-                              startY: event.clientY,
-                              members: (members.length ? members : [layer]).map((item) => ({
-                                id: item.id,
-                                nx: item.nx,
-                                ny: item.ny,
-                              })),
-                            };
-                          }}
-                          className="pointer-events-auto"
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                            display: "block",
-                            objectFit: "contain",
-                            objectPosition: "left top",
-                          }}
-                        />
+                        {crop ? (
+                          <div
+                            role="presentation"
+                            onPointerDown={(event) => {
+                              if (disabled || editing) return;
+                              event.stopPropagation();
+                              onSelectLayer(layer.id, {
+                                additive: event.shiftKey || event.metaKey,
+                              });
+                              const members = groupMembersOf(layer.id);
+                              dragArmRef.current = {
+                                startX: event.clientX,
+                                startY: event.clientY,
+                                members: (members.length ? members : [layer]).map((item) => ({
+                                  id: item.id,
+                                  nx: item.nx,
+                                  ny: item.ny,
+                                })),
+                              };
+                            }}
+                            className="pointer-events-auto h-full w-full"
+                            style={cropStyle}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={layerExtras.posterSrc}
+                              alt=""
+                              className="pointer-events-none absolute h-0 w-0 opacity-0"
+                              onLoad={() => setPosterLayoutTick((tick) => tick + 1)}
+                            />
+                          </div>
+                        ) : (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={layerExtras.posterSrc}
+                            alt=""
+                            draggable={false}
+                            onLoad={() => setPosterLayoutTick((tick) => tick + 1)}
+                            onPointerDown={(event) => {
+                              if (disabled || editing) return;
+                              event.stopPropagation();
+                              onSelectLayer(layer.id, {
+                                additive: event.shiftKey || event.metaKey,
+                              });
+                              const members = groupMembersOf(layer.id);
+                              dragArmRef.current = {
+                                startX: event.clientX,
+                                startY: event.clientY,
+                                members: (members.length ? members : [layer]).map((item) => ({
+                                  id: item.id,
+                                  nx: item.nx,
+                                  ny: item.ny,
+                                })),
+                              };
+                            }}
+                            className="pointer-events-auto"
+                            style={{
+                              width: "100%",
+                              height: "100%",
+                              display: "block",
+                              objectFit: "contain",
+                              objectPosition: "left top",
+                            }}
+                          />
+                        )}
                       </div>
                     );
                   })()

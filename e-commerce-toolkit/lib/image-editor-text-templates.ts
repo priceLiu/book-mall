@@ -518,6 +518,76 @@ export function replaceSellingGroupWithDecompose(
   return { doc: next, layerId: textId || layerIds[0] || "", layerIds };
 }
 
+function posterDecomposePieceShouldPlace(
+  piece: SellingPosterDecomposeLayer,
+  layers: SellingPosterDecomposeLayer[],
+  layersOnlyCanvas: boolean,
+  templateFallbackSrc?: string,
+): boolean {
+  if (shouldSkipDuplicatePosterDecomposePiece(piece, layers, layersOnlyCanvas)) return false;
+  const hasUrl = sellingDecomposeLayerUsesRaster(piece);
+  if (!hasUrl && piece.w * piece.h < 0.002) return false;
+  if (piece.role === "text" && !hasUrl && piece.w * piece.h > 0.02) {
+    return Boolean(templateFallbackSrc?.trim());
+  }
+  if (!hasUrl && layersOnlyCanvas && (piece.role === "mark" || piece.role === "block") && piece.w * piece.h > 0.004) {
+    return Boolean(templateFallbackSrc?.trim());
+  }
+  return true;
+}
+
+function posterPieceUsesTemplateCrop(
+  piece: SellingPosterDecomposeLayer,
+  layersOnly: boolean,
+  templateFallbackSrc?: string,
+): boolean {
+  if (!layersOnly || !templateFallbackSrc?.trim() || sellingDecomposeLayerUsesRaster(piece)) return false;
+  if (piece.role === "text" && piece.w * piece.h > 0.02) return true;
+  if ((piece.role === "mark" || piece.role === "block") && piece.w * piece.h > 0.004) return true;
+  return false;
+}
+
+function insertPosterTemplateUnderlay(
+  doc: ImageEditorTextDocument,
+  input: { posterId: string; src: string; exportW: number; exportH: number; groupId: string },
+): { doc: ImageEditorTextDocument; layerId: string } {
+  const { fontSize, fullW, spanH, originNx, originNy } = imageEditorPosterDecomposeFill(input.exportW, input.exportH);
+  const id = newOverlayLayerId(doc.overlay);
+  const placed = push(
+    doc,
+    {
+      id,
+      text: "\u00a0",
+      nx: originNx,
+      ny: originNy,
+      fontSize,
+      color: "#1d1d1f",
+      fontWeight: "bold",
+      fontFamily: "yahei",
+      textAlign: "left",
+      maxWidthNorm: 0.9,
+      maxHeightNorm: 0.9,
+      writingMode: "horizontal",
+    },
+    {
+      groupId: input.groupId,
+      grouped: false,
+      layout: "h-left",
+      sellingPosterId: input.posterId,
+      sellingDecomposed: true,
+      decomposeRole: "background",
+      decomposePaintIndex: -1000,
+      posterUnderlay: true,
+      posterSrc: input.src,
+      posterWidthEm: IMAGE_EDITOR_POSTER_EM,
+      posterHeightEm: imageEditorDecomposePieceHeightEm(1, fullW, spanH),
+      posterPlaceNx: originNx,
+      posterPlaceNy: originNy,
+    },
+  );
+  return { doc: placed.doc, layerId: id };
+}
+
 /** 海报模板套用：白画布上直接摆已拆层（与卖点 `replaceSellingGroupWithDecompose` 同几何）。 */
 export function placePosterTemplateFromDecompose(
   doc: ImageEditorTextDocument,
@@ -533,30 +603,35 @@ export function placePosterTemplateFromDecompose(
     layersOnlyCanvas?: boolean;
     /** @deprecated 仅 legacy：整图当底时跳过大 block */
     fullTemplateBase?: boolean;
+    /** 拆层缺块时用整图垫在底层补洞 */
+    templateFallbackSrc?: string;
   },
-): { doc: ImageEditorTextDocument; layerId: string; layerIds: string[]; groupId: string } {
+): {
+  doc: ImageEditorTextDocument;
+  layerId: string;
+  layerIds: string[];
+  groupId: string;
+  placementIncomplete?: boolean;
+} {
   if (!input.layers.length || input.imgW < 2) {
-    return { doc, layerId: "", layerIds: [], groupId: "" };
+    return { doc, layerId: "", layerIds: [], groupId: "", placementIncomplete: false };
   }
   const groupId = `grp-${Math.random().toString(36).slice(2, 10)}`;
+  const layersOnly = Boolean(input.layersOnlyCanvas);
   const { fontSize, fullW, spanH, originNx, originNy } = imageEditorPosterDecomposeFill(input.exportW, input.exportH);
   let next = doc;
   const layerIds: string[] = [];
   let textId = "";
-  const toPlace = input.layersOnlyCanvas
+  const fallbackSrc = input.templateFallbackSrc?.trim();
+  const toPlace = layersOnly
     ? input.layers
     : posterDecomposeForegroundLayersForBase(input.layers, Boolean(input.fullTemplateBase));
+  const expectedCount = toPlace.filter((piece) =>
+    posterDecomposePieceShouldPlace(piece, input.layers, layersOnly, fallbackSrc),
+  ).length;
   const ordered = toPlace
     .map((piece, index) => ({ piece, index }))
-    .filter(({ piece }) => {
-      if (shouldSkipDuplicatePosterDecomposePiece(piece, input.layers, Boolean(input.layersOnlyCanvas))) {
-        return false;
-      }
-      if (piece.role === "text" && !sellingDecomposeLayerUsesRaster(piece) && piece.w * piece.h > 0.08) {
-        return false;
-      }
-      return true;
-    })
+    .filter(({ piece }) => posterDecomposePieceShouldPlace(piece, input.layers, layersOnly, fallbackSrc))
     .sort((a, b) => {
       const az = a.piece.z ?? a.index;
       const bz = b.piece.z ?? b.index;
@@ -567,7 +642,8 @@ export function placePosterTemplateFromDecompose(
     const paintIndex = piece.z ?? index;
     const id = newOverlayLayerId(next.overlay);
     layerIds.push(id);
-    const useRaster = sellingDecomposeLayerUsesRaster(piece);
+    const useTemplateCrop = posterPieceUsesTemplateCrop(piece, layersOnly, fallbackSrc);
+    const useRaster = sellingDecomposeLayerUsesRaster(piece) || useTemplateCrop;
     const isGlyph = !useRaster && (piece.role === "text" || piece.role === "mark");
     const boxW = piece.w * fullW;
     const boxH = piece.h * spanH;
@@ -613,21 +689,49 @@ export function placePosterTemplateFromDecompose(
         decomposePaintIndex: paintIndex,
         posterPlaceNx: originNx,
         posterPlaceNy: originNy,
-        ...(useRaster
+        ...(useRaster && !useTemplateCrop
           ? {
               posterSrc: piece.url,
               posterWidthEm: piece.w * IMAGE_EDITOR_POSTER_EM,
               posterHeightEm: imageEditorDecomposePieceHeightEm(piece.h, fullW, spanH),
             }
           : {}),
+        ...(useTemplateCrop
+          ? {
+              posterSrc: fallbackSrc,
+              posterWidthEm: piece.w * IMAGE_EDITOR_POSTER_EM,
+              posterHeightEm: imageEditorDecomposePieceHeightEm(piece.h, fullW, spanH),
+              posterCropFromTemplate: { x: piece.x, y: piece.y, w: piece.w, h: piece.h },
+            }
+          : {}),
       },
     ).doc;
+  }
+  const placementIncomplete = layerIds.length < expectedCount;
+  if (fallbackSrc && layersOnly && placementIncomplete) {
+    const underlay = insertPosterTemplateUnderlay(next, {
+      posterId: input.posterId,
+      src: fallbackSrc,
+      exportW: input.exportW,
+      exportH: input.exportH,
+      groupId,
+    });
+    next = underlay.doc;
+    if (!layerIds.includes(underlay.layerId)) {
+      layerIds.unshift(underlay.layerId);
+    }
   }
   const sortedLayers = [...next.overlay.layers].sort(
     (a, b) => (next.extras[a.id]?.decomposePaintIndex ?? 0) - (next.extras[b.id]?.decomposePaintIndex ?? 0),
   );
   next = { ...next, overlay: { ...next.overlay, layers: sortedLayers } };
-  return { doc: next, layerId: textId || layerIds[0] || "", layerIds, groupId };
+  return {
+    doc: next,
+    layerId: textId || layerIds[0] || "",
+    layerIds,
+    groupId,
+    placementIncomplete,
+  };
 }
 
 /** 分层失败或缓存异常时：整张模板按画布 1:1 铺满一层。 */

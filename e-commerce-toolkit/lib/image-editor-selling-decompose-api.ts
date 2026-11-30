@@ -4,6 +4,8 @@ import { ecomMediaFetchUrl } from "@/lib/ecom-media-download";
 export type SellingPosterDecomposePack = {
   imgW: number;
   imgH: number;
+  /** 与 book-mall `SELLING_DECOMPOSE_PROMPT_REV` 对齐；旧结果要重拆。 */
+  promptRev?: number;
   layers: Array<{
     role: "background" | "block" | "mark" | "text";
     url: string;
@@ -37,10 +39,10 @@ function classifyLayer(name: string, fallback: SellingPosterDecomposePack["layer
   text: string;
 } {
   const trimmed = name.trim();
-  if (!trimmed) {
-    if (fallback === "text" || fallback === "mark") return { role: "block", text: "" };
-    return { role: fallback, text: "" };
-  }
+  if (fallback === "text") return { role: "text", text: trimmed };
+  if (fallback === "mark") return { role: "mark", text: trimmed || "✓" };
+  if (fallback === "background") return { role: "background", text: "" };
+  if (!trimmed) return { role: fallback, text: "" };
   if (/背景/.test(trimmed)) return { role: "background", text: "" };
   if (/标记|图标|色块|环形|圆环|描边|胶囊|圆角|形状|底板|边框|图层|元素|装饰|贴纸|方块|底色/.test(trimmed)) {
     return { role: "block", text: "" };
@@ -51,7 +53,7 @@ function classifyLayer(name: string, fallback: SellingPosterDecomposePack["layer
     if (/星/.test(trimmed)) return { role: "mark", text: "★" };
     return { role: "mark", text: "✓" };
   }
-  if (trimmed.length <= 16 && /[\u4e00-\u9fffA-Za-z0-9]/.test(trimmed) && !/图层|元素|分离|拆分/.test(trimmed)) {
+  if (trimmed.length <= 48 && /[\u4e00-\u9fffA-Za-z0-9]/.test(trimmed) && !/图层|元素|分离|拆分/.test(trimmed)) {
     return { role: "text", text: trimmed };
   }
   return { role: "block", text: "" };
@@ -115,7 +117,7 @@ async function readPack(posterId: string): Promise<SellingPosterDecomposePack | 
   const data = await ecomBookFetch(`${BASE}/${posterId}`);
   if (data.status !== "ready") return null;
   const pack = asPack(data.pack);
-  if (!pack) return null;
+  if (!pack || packNeedsFreshSplit(pack)) return null;
   packs.set(posterId, pack);
   indexIds?.add(posterId);
   return pack;
@@ -141,7 +143,10 @@ async function pollPack(posterId: string): Promise<SellingPosterDecomposePack> {
   throw new Error("拆分仍在进行，请稍后再点取消组合");
 }
 
+const SELLING_DECOMPOSE_PROMPT_REV = 2;
+
 function packNeedsFreshSplit(pack: SellingPosterDecomposePack): boolean {
+  if (pack.promptRev !== SELLING_DECOMPOSE_PROMPT_REV) return true;
   const combined = pack.layers.some((layer) => layer.role === "block" && /勾/.test(layer.name) && /图标|色块|圆角|方/.test(layer.name));
   const needsColor = pack.layers.some((layer) => (layer.role === "text" || layer.role === "mark") && layer.url && !layer.color);
   const stroke = pack.layers.some((layer) => /描边|边框/.test(layer.name) && !layer.punched);
@@ -151,9 +156,17 @@ function packNeedsFreshSplit(pack: SellingPosterDecomposePack): boolean {
   return needsColor || stroke || ghostText || (combined && !pack.layers.some((layer) => layer.role === "mark"));
 }
 
+function bufferLooksLikePng(buf: ArrayBuffer): boolean {
+  const b = new Uint8Array(buf);
+  return (
+    b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a
+  );
+}
+
 async function ensurePngBlob(blob: Blob): Promise<Blob> {
-  if (blob.type === "image/png") return blob;
-  const bitmap = await createImageBitmap(blob);
+  const raw = await blob.arrayBuffer();
+  if (bufferLooksLikePng(raw)) return new Blob([raw], { type: "image/png" });
+  const bitmap = await createImageBitmap(new Blob([raw], { type: blob.type || "image/jpeg" }));
   const canvas = document.createElement("canvas");
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
@@ -205,9 +218,11 @@ async function ensureImageEditorPosterDecompose(
   if (probe.status === "ready") {
     const pack = asPack(probe.pack);
     if (!pack) throw new Error("拆层结果不完整");
-    packs.set(posterId, pack);
-    indexIds?.add(posterId);
-    return pack;
+    if (!packNeedsFreshSplit(pack)) {
+      packs.set(posterId, pack);
+      indexIds?.add(posterId);
+      return pack;
+    }
   }
   if (probe.status === "pending") return pollPack(posterId);
 

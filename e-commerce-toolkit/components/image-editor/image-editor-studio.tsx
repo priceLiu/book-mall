@@ -1067,7 +1067,8 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     }
     return null;
   }, [canvasH, canvasW, colorSourceUrl, compareBaseUrl, displayUrl, imageUrl, posterSplitTemplate, posterWorkspace]);
-  const compareDisabled = textDoc.overlay.layers.length > 0 || !resolvedCompareUrl;
+  const compareDisabled =
+    !resolvedCompareUrl || (!posterWorkspace && textDoc.overlay.layers.length > 0);
 
   useEffect(() => {
     setTextDoc((d) => syncTextDocumentExportSize(d, textExportW));
@@ -1378,6 +1379,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         exportW: w,
         exportH: h,
         layersOnlyCanvas: true,
+        templateFallbackSrc: posterSplitTemplate?.templateSrc || canvasSrc,
       });
       if (!placed.layerIds.length) throw new Error("未生成可编辑图层");
       const whiteCanvas = createSolidCanvasDataUrl(w, h);
@@ -1395,8 +1397,8 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         posterTextHistorySkipRef.current = false;
       });
       setPosterBgPreviewUrl(posterDecomposeBackgroundUrl(pack, canvasSrc));
-      setSelectedTextLayerId(placed.layerId || null);
-      setSelectionIds(placed.layerId ? [placed.layerId] : placed.layerIds);
+      setSelectedTextLayerId(null);
+      setSelectionIds([]);
       setEditingTextLayerId(null);
       toast({
         title: "已拆分为图层",
@@ -3114,8 +3116,6 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         setPosterProjectName(nextProjectName);
 
         let placedDoc: ImageEditorTextDocument | null = null;
-        let primary = "";
-        let ids: string[] = [];
         let canvasUrl = url;
         let bgPreview: string | null = layered ? null : preset.thumbSrc ? imageEditorPosterTemplateSrc(preset.thumbSrc) : url;
 
@@ -3143,11 +3143,17 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
               exportW: w,
               exportH: h,
               layersOnlyCanvas: true,
+              templateFallbackSrc: src,
             });
+            if (placed.placementIncomplete) {
+              toast({
+                title: "部分图层未识别",
+                message: "已自动垫入「参考底图」补全缺口，可在图层列表隐藏或删除该底图。",
+                variant: "default",
+              });
+            }
             if (placed.layerIds.length) {
               placedDoc = placed.doc;
-              primary = placed.layerId;
-              ids = placed.layerIds;
               setTextDoc(placed.doc);
               posterTextHistoryRef.current = [];
               posterTextHistoryIdxRef.current = -1;
@@ -3156,8 +3162,8 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
               queueMicrotask(() => {
                 posterTextHistorySkipRef.current = false;
               });
-              setSelectedTextLayerId(primary || null);
-              setSelectionIds(primary ? [primary] : []);
+              setSelectedTextLayerId(null);
+              setSelectionIds([]);
               setEditingTextLayerId(null);
               setPosterSplitTemplate({ posterId, templateSrc: src, sample: preset.label });
               setCompareBaseUrl(src);
@@ -3214,7 +3220,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
             imageOmitted: false,
             textOverlayJson: overlayJson,
             textExtrasJson: extrasJson,
-            selectedTextLayerId: primary || null,
+            selectedTextLayerId: null,
             projectName: nextProjectName,
           };
           if (mode === "all") {

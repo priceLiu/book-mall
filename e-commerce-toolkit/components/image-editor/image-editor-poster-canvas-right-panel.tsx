@@ -1,11 +1,14 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowLeftRight, Crop, FlipHorizontal2, Focus, Sparkles } from "lucide-react";
+import type { ReactNode } from "react";
+import { useState } from "react";
+import { ArrowLeftRight, Crop, Download, FlipHorizontal2, Focus, Save, Sparkles, ZoomIn } from "lucide-react";
 
+import { EcomImagePreviewDialog } from "@/components/media/ecom-image-preview-dialog";
 import { useDialogs } from "@/components/dialogs/dialog-provider";
 import { formatImageEditorPresetPixels } from "@/lib/image-editor-presets";
+import { downloadMediaUrl, mediaDownloadFilename } from "@/lib/ecom-media-download";
+import { useSaveToCatalog } from "@/lib/use-save-to-catalog";
 import { cn } from "@/lib/utils";
 
 type BgTab = "color" | "image";
@@ -36,26 +39,37 @@ export function ImageEditorPosterCanvasRightPanel({
   onOpenBackgroundLibrary,
 }: Props) {
   const { toast } = useDialogs();
+  const saveToCatalog = useSaveToCatalog();
   const [bgTab, setBgTab] = useState<BgTab>("image");
   const [bgColor, setBgColor] = useState("#ffffff");
   const [bgOpacity, setBgOpacity] = useState(100);
-  const bgThumbRef = useRef<HTMLDivElement>(null);
-  const [bgZoom, setBgZoom] = useState<{ left: number; top: number; width: number } | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [bgDownloadBusy, setBgDownloadBusy] = useState(false);
 
-  const openBgZoom = useCallback(() => {
-    const el = bgThumbRef.current;
-    if (!el || !previewUrl) return;
-    const r = el.getBoundingClientRect();
-    const popW = Math.min(300, Math.round(window.innerWidth * 0.42));
-    const gap = 14;
-    let left = r.left - popW - gap;
-    if (left < 10) left = r.right + gap;
-    if (left + popW > window.innerWidth - 10) left = Math.max(10, window.innerWidth - popW - 10);
-    const top = Math.min(window.innerHeight - 24, Math.max(12, r.top + r.height / 2));
-    setBgZoom({ left, top, width: popW });
-  }, [previewUrl]);
+  const bgSrc = previewUrl?.trim() || "";
 
-  const closeBgZoom = useCallback(() => setBgZoom(null), []);
+  async function downloadBackground() {
+    if (!bgSrc || bgDownloadBusy) return;
+    setBgDownloadBusy(true);
+    try {
+      await downloadMediaUrl(bgSrc, mediaDownloadFilename("海报背景", "image", bgSrc));
+      toast({ title: "已开始下载", variant: "success" });
+    } catch {
+      toast({ title: "下载失败", message: "请稍后重试。", variant: "error" });
+    } finally {
+      setBgDownloadBusy(false);
+    }
+  }
+
+  function saveBackgroundToCatalog() {
+    if (!bgSrc || disabled) return;
+    saveToCatalog({
+      url: bgSrc,
+      sourceModule: "ecom/poster-design",
+      defaultCatalog: "scene",
+      onCatalogSaved: () => toast({ title: "已保存到资产库", variant: "success" }),
+    });
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -166,50 +180,61 @@ export function ImageEditorPosterCanvasRightPanel({
           </label>
         ) : (
           <div className="space-y-2">
-            <div
-              ref={bgThumbRef}
-              className={cn("relative mx-auto w-full max-w-[168px]", previewUrl && "cursor-zoom-in")}
-              onMouseEnter={openBgZoom}
-              onMouseLeave={closeBgZoom}
-              onFocus={openBgZoom}
-              onBlur={closeBgZoom}
-            >
+            <div className="group relative mx-auto w-full max-w-[168px]">
               <div
-                className={cn(
-                  "flex w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--ie-border-soft)] bg-white shadow-sm transition-shadow",
-                  bgZoom && "border-[#3b82f6]/35 shadow-md",
-                )}
+                className="flex w-full items-center justify-center overflow-hidden rounded-lg border border-[var(--ie-border-soft)] bg-white shadow-sm transition-shadow group-hover:border-[#3b82f6]/35 group-hover:shadow-md"
                 style={{
                   aspectRatio:
                     width > 0 && height > 0 ? `${Math.round(width)} / ${Math.round(height)}` : "3 / 4",
                 }}
               >
-                {previewUrl ? (
+                {bgSrc ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={previewUrl} alt="" className="h-full w-full object-contain" draggable={false} />
+                  <img src={bgSrc} alt="" className="h-full w-full object-contain" draggable={false} />
                 ) : (
                   <span className="px-2 py-6 text-[10px] text-[var(--ie-subtle)]">暂无背景</span>
                 )}
               </div>
-              {bgZoom && previewUrl && typeof document !== "undefined"
-                ? createPortal(
-                    <div
-                      className="pointer-events-none fixed z-[10000] -translate-y-1/2 rounded-xl border border-[var(--ie-border-soft)] bg-white p-2 shadow-2xl"
-                      style={{ left: bgZoom.left, top: bgZoom.top, width: bgZoom.width }}
-                      aria-hidden
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={previewUrl}
-                        alt=""
-                        className="block max-h-[min(72vh,560px)] w-full rounded-lg object-contain"
-                        draggable={false}
-                      />
-                    </div>,
-                    document.body,
-                  )
-                : null}
+              {bgSrc ? (
+                <div
+                  className={cn(
+                    "absolute inset-0 flex items-center justify-center gap-2 rounded-lg bg-black/45 opacity-0 transition-opacity",
+                    "group-hover:opacity-100 group-focus-within:opacity-100",
+                    disabled && "pointer-events-none",
+                  )}
+                >
+                  <BgThumbAction
+                    label="放大预览"
+                    disabled={disabled}
+                    onClick={() => setPreviewOpen(true)}
+                  >
+                    <ZoomIn className="h-4 w-4" aria-hidden />
+                  </BgThumbAction>
+                  <BgThumbAction
+                    label="保存为资产"
+                    disabled={disabled}
+                    onClick={saveBackgroundToCatalog}
+                  >
+                    <Save className="h-4 w-4" aria-hidden />
+                  </BgThumbAction>
+                  <BgThumbAction
+                    label="下载"
+                    disabled={disabled || bgDownloadBusy}
+                    onClick={() => void downloadBackground()}
+                  >
+                    <Download className="h-4 w-4" aria-hidden />
+                  </BgThumbAction>
+                </div>
+              ) : null}
             </div>
+            {bgSrc ? (
+              <EcomImagePreviewDialog
+                open={previewOpen}
+                src={bgSrc}
+                title="画布背景"
+                onOpenChange={setPreviewOpen}
+              />
+            ) : null}
             <button
               type="button"
               disabled={disabled}
@@ -250,5 +275,33 @@ export function ImageEditorPosterCanvasRightPanel({
         )}
       </section>
     </div>
+  );
+}
+
+function BgThumbAction({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/30 bg-white/95 text-[var(--ie-ink)] shadow-sm transition hover:bg-white disabled:opacity-40"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      {children}
+    </button>
   );
 }

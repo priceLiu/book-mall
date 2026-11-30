@@ -13,8 +13,15 @@ import {
 } from "@/lib/ecom/ecom-image-layer-service";
 import { prisma } from "@/lib/prisma";
 
+/** 改提示词后递增，旧拆层结果视为过期并重拆。 */
+export const SELLING_DECOMPOSE_PROMPT_REV = 2;
+
 export const SELLING_DECOMPOSE_PROMPT =
-  "将图片进行精确图层分离。按图里实际有的元素拆开，没有的不要造。每个图层的名称必须以类型开头，类型只能是「文字」「图片」「背景」：画面上的一行字写成「文字:」加上这一行的原字，不要改字，不要写成说明；人物、产品、装饰、色块、标记写成「图片:」加上这层是什么；底图写成「背景」。背景单独一层。每个色块单独一层，保持原形状（圆角方、胶囊、圆、圆环、描边框、箭头、花边、下划条），描边和投影跟色块留在一起。每个标记单独一层（勾、圆点、圆环、星、编号），不要画进色块。每一行文字单独一层。";
+  "这是商品海报的像素分层，只分离画面里已经有的内容，不要根据文案新画人物、身体或场景。将图片进行精确图层分离。按图里实际有的元素拆开，没有的不要造。每个图层的名称必须以类型开头，类型只能是「文字」「图片」「背景」。画面上每一行可见文字都必须单独一层，名称写成「文字:」加上这一行的原字，不要改字、不要翻译、不要写成说明。包括大标题、副标题、英文口号、底部卖点、小字说明，以及圆章、胶囊、角标、色块里面的字。字和托底分开：圆、胶囊、色块、描边只写成「图片:」并只保留形状，字不要画进色块或图片。产品、装饰写成「图片:」。底图只写「背景」，背景里不得残留任何文字、角标或卖点句。禁止把多行文案合成一张图片，禁止因为字小或贴在底部就留在背景里。每个色块单独一层。每个标记单独一层（勾、圆点、圆环、星、编号），不要画进色块。";
+
+/** 输出被内容安全误判时换用的短提示，仍要求文字单独成层。 */
+const SELLING_DECOMPOSE_PROMPT_SAFE =
+  "商品海报像素分层，只分离已有像素，文案是商品口号，不要新画人物或身体。每一行原有文字单独一层，名称用「文字:」加原字，含标题、英文、角标和底部卖点。色块、圆章、产品为「图片:」，字不要画进图片。底图为「背景」，背景里不要留字。";
 
 const PENDING_MS = 8 * 60 * 1000;
 
@@ -39,6 +46,7 @@ export type SellingDecomposeLayer = {
 export type SellingDecomposePack = {
   imgW: number;
   imgH: number;
+  promptRev?: number;
   layers: SellingDecomposeLayer[];
 };
 
@@ -134,8 +142,24 @@ function packReady(pack: SellingDecomposePack): boolean {
   return !needsCheckSplit(pack) && !needsGlyphColor(pack) && !needsStrokePunch(pack);
 }
 
+function packUsesCurrentPrompt(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return false;
+  return (raw as { promptRev?: unknown }).promptRev === SELLING_DECOMPOSE_PROMPT_REV;
+}
+
+async function dropStaleDecompose(posterId: string): Promise<void> {
+  packCache.delete(posterId);
+  failReason.delete(posterId);
+  if (indexCache) indexCache.ids = indexCache.ids.filter((id) => id !== posterId);
+  await prisma.imageEditorPosterDecompose.delete({ where: { posterId } }).catch(() => undefined);
+}
+
 export async function readSellingDecomposePack(posterId: string): Promise<SellingDecomposePack | null> {
   const row = await prisma.imageEditorPosterDecompose.findUnique({ where: { posterId } });
+  if (row?.status === "ready" && !packUsesCurrentPrompt(row.pack)) {
+    await dropStaleDecompose(posterId);
+    return null;
+  }
   if (row?.status !== "ready") {
     packCache.delete(posterId);
     return null;
@@ -155,6 +179,10 @@ export type SellingDecomposeProbe =
 
 export async function probeSellingDecompose(posterId: string): Promise<SellingDecomposeProbe> {
   const row = await prisma.imageEditorPosterDecompose.findUnique({ where: { posterId } });
+  if (row?.status === "ready" && !packUsesCurrentPrompt(row.pack)) {
+    await dropStaleDecompose(posterId);
+    return { status: "missing" };
+  }
   if (!row) {
     packCache.delete(posterId);
     if (indexCache) indexCache.ids = indexCache.ids.filter((id) => id !== posterId);
@@ -247,7 +275,7 @@ function classifySellingLayer(
   if (/勾|对号|对勾|标记|圆点|星|编号/.test(trimmed) && trimmed.length <= 8) {
     return { role: "mark", text: markText(trimmed), name: trimmed };
   }
-  if (trimmed.length <= 16 && /[\u4e00-\u9fffA-Za-z0-9]/.test(trimmed) && !/图层|元素|分离|拆分/.test(trimmed)) {
+  if (trimmed.length <= 48 && /[\u4e00-\u9fffA-Za-z0-9]/.test(trimmed) && !/图层|元素|分离|拆分/.test(trimmed)) {
     return { role: "text", text: trimmed, name: trimmed };
   }
   return { role: "block", text: "", name: trimmed };
@@ -609,6 +637,7 @@ async function prepareSellingDecomposePng(buf: Buffer): Promise<{ png: Buffer; f
 function remapBox(
   box: { x: number; y: number; w: number; h: number },
   frame: ContentFrame,
+  role?: SellingDecomposeRole,
 ): { x: number; y: number; w: number; h: number } | null {
   const coversCanvas = box.w > 0.9 && box.h > 0.9;
   const inset = frame.w < 0.92 || frame.h < 0.92;
@@ -623,7 +652,9 @@ function remapBox(
   const bottom = Math.min(1, Math.max(0, Math.max(y1, y2)));
   const w = right - left;
   const h = bottom - top;
-  if (w < 0.02 || h < 0.02) return null;
+  const minW = role === "text" || role === "mark" ? 0.008 : 0.015;
+  const minH = role === "text" || role === "mark" ? 0.005 : 0.012;
+  if (w < minW || h < minH) return null;
   return { x: left, y: top, w, h };
 }
 
@@ -656,7 +687,7 @@ function toPack(
     const name = layer.name?.trim() ?? "";
     const role = classifySellingLayer(name, layer.isBackground ? "background" : "block");
     const raw = boxOf(layer, index, ordered.length);
-    const box = frame ? remapBox(raw, frame) : raw;
+    const box = frame ? remapBox(raw, frame, role.role) : raw;
     if (!box) return [];
     return [
       {
@@ -898,6 +929,10 @@ function vendorRefusedLayerSplit(message: string): boolean {
   return /原图无法用于图层拆分|image content could not be processed for layer decomposition/i.test(message);
 }
 
+function outputFlaggedSensitive(message: string): boolean {
+  return /sensitive information|sensitive content|may contain sensitive|内容安全策略拦截/i.test(message);
+}
+
 async function packFromLocalPieces(posterId: string, file: Buffer): Promise<SellingDecomposePack | null> {
   const built = await buildLocalSellingPieces(file);
   if (!built || built.pieces.length < 2) return null;
@@ -950,10 +985,12 @@ function startJob(posterId: string, userId: string, file: Buffer, imgW: number, 
   if (jobs.has(posterId)) return;
   const task = (async () => {
     const saveReady = async (pack: SellingDecomposePack) => {
+      const stamped = { ...pack, promptRev: SELLING_DECOMPOSE_PROMPT_REV };
       await prisma.imageEditorPosterDecompose.update({
         where: { posterId },
-        data: { status: "ready", pack },
+        data: { status: "ready", pack: stamped },
       });
+      rememberReady(posterId, stamped);
     };
     try {
       if (!localOnly) {
@@ -965,14 +1002,34 @@ function startJob(posterId: string, userId: string, file: Buffer, imgW: number, 
             contentType: "image/png",
             ext: "png",
           });
-          const stack = await decomposeImageLayer({
-            userId,
-            sourceImageUrl,
-            prompt: SELLING_DECOMPOSE_PROMPT,
-            clientPage: "ecom/image-editor/selling-decompose",
-            modelKey: "doubao-seedream-5-0-pro",
-            size: "auto",
-          });
+          const attempts = [
+            { modelKey: "doubao-seedream-5-0-pro", prompt: SELLING_DECOMPOSE_PROMPT },
+            { modelKey: ECOM_IMAGE_LAYER_MODEL_55, prompt: SELLING_DECOMPOSE_PROMPT },
+            { modelKey: ECOM_IMAGE_LAYER_MODEL_55, prompt: SELLING_DECOMPOSE_PROMPT_SAFE },
+          ];
+          let stack: Awaited<ReturnType<typeof decomposeImageLayer>> | null = null;
+          let lastError: unknown;
+          for (let i = 0; i < attempts.length; i++) {
+            const attempt = attempts[i]!;
+            try {
+              stack = await decomposeImageLayer({
+                userId,
+                sourceImageUrl,
+                prompt: attempt.prompt,
+                clientPage: "ecom/image-editor/selling-decompose",
+                modelKey: attempt.modelKey,
+                size: "auto",
+              });
+              break;
+            } catch (error) {
+              lastError = error;
+              const message = error instanceof Error ? error.message : "";
+              const canRetry = outputFlaggedSensitive(message) && i < attempts.length - 1;
+              if (!canRetry) throw error;
+              console.warn("[selling-decompose] sensitive output, retry", posterId, attempt.modelKey);
+            }
+          }
+          if (!stack) throw lastError instanceof Error ? lastError : new Error("拆分失败");
           const items = [stack.background, ...stack.layers];
           await saveReady(await presentPack(posterId, toPack(imgW, imgH, items, framed.frame)));
           return;
@@ -999,6 +1056,21 @@ function startJob(posterId: string, userId: string, file: Buffer, imgW: number, 
   void task.catch(() => undefined);
 }
 
+async function normalizeSellingDecomposeUpload(buf: Buffer): Promise<{ file: Buffer; w: number; h: number }> {
+  const fromPng = pngSize(buf);
+  if (fromPng && fromPng.w >= 2 && fromPng.h >= 2) {
+    return { file: buf, w: fromPng.w, h: fromPng.h };
+  }
+  const meta = await sharp(buf, { failOn: "none" }).rotate().metadata();
+  const w = meta.width ?? 0;
+  const h = meta.height ?? 0;
+  if (w < 2 || h < 2) {
+    throw new Error("卖点图不是有效的 PNG");
+  }
+  const file = await sharp(buf, { failOn: "none" }).rotate().ensureAlpha().png().toBuffer();
+  return { file, w, h };
+}
+
 /** 没有文件时只查缓存。有文件且库里没有，才开始拆。 */
 export async function beginSellingDecompose(opts: {
   userId: string;
@@ -1008,16 +1080,13 @@ export async function beginSellingDecompose(opts: {
   const looked = await probeSellingDecompose(opts.posterId);
   if (looked.status === "ready" || looked.status === "pending") return looked;
   if (!opts.file) return looked;
-  const size = pngSize(opts.file);
-  if (!size || size.w < 2 || size.h < 2) {
-    throw new Error("卖点图不是有效的 PNG");
-  }
+  const { file, w, h } = await normalizeSellingDecomposeUpload(opts.file);
   const claim = await claimPending(opts.posterId);
   if (claim === "ready") {
     const pack = await readSellingDecomposePack(opts.posterId);
     if (pack) return { status: "ready", pack };
   }
   if (claim === "pending") return { status: "pending" };
-  startJob(opts.posterId, opts.userId, opts.file, size.w, size.h, claim === "local");
+  startJob(opts.posterId, opts.userId, file, w, h, claim === "local");
   return { status: "pending" };
 }
