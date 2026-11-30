@@ -43,6 +43,10 @@ import {
 } from "@/lib/image-editor-outpaint-params";
 import { ImageEditorBasicToolsPanel } from "@/components/image-editor/image-editor-basic-tools-panel";
 import { ImageEditorPosterCanvasRightPanel } from "@/components/image-editor/image-editor-poster-canvas-right-panel";
+import {
+  ImageEditorPosterLayersSection,
+  type ImageEditorPosterLayerEntry,
+} from "@/components/image-editor/image-editor-poster-layers-section";
 import { ImageEditorPosterIdleRightPanel } from "@/components/image-editor/image-editor-poster-idle-right-panel";
 import { ImageEditorPosterPagesPanel } from "@/components/image-editor/image-editor-poster-pages-panel";
 import { ImageEditorPosterTemplatePanel } from "@/components/image-editor/image-editor-poster-template-panel";
@@ -145,6 +149,22 @@ import {
   ensureSellingPosterDecompose,
 } from "@/lib/image-editor-selling-decompose-api";
 import { posterTemplateDecomposePosterId } from "@/lib/image-editor-poster-template-decompose-id";
+import { buildImageEditorLayerPanelRows } from "@/lib/image-editor-layer-panel-rows";
+import { posterOverlayLayerIsBackground } from "@/lib/image-editor-poster-layer-bbox";
+import {
+  buildPosterLayerEditJobs,
+  runPosterLayerEdits,
+} from "@/lib/image-editor-poster-layer-edit";
+import {
+  cloneImageEditorTextDocument,
+  pushImageEditorTextHistory,
+} from "@/lib/image-editor-text-history";
+import { messageFromImageProcessingError } from "@/lib/ecom-image-processing-client-error";
+import {
+  IMAGE_EDITOR_MERGE_LAYER_ALERT_TITLE,
+  imageEditorMergeLayerAlertMessage,
+  posterBlocksSwitchToImageEdit,
+} from "@/lib/image-editor-merge-layer-guard";
 import { useImageEditorSimulatedProgress } from "@/lib/use-image-editor-simulated-progress";
 
 async function urlToDataUrl(url: string): Promise<string> {
@@ -337,6 +357,45 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   const [posterDecomposeRunning, setPosterDecomposeRunning] = useState(false);
   const { progress: posterDecomposeProgress, markComplete: markPosterDecomposeComplete } =
     useImageEditorSimulatedProgress(posterDecomposeRunning);
+  const [posterLayerPrompts, setPosterLayerPrompts] = useState<Record<string, string>>({});
+  const [posterLayerEditBusy, setPosterLayerEditBusy] = useState(false);
+  const [posterLayerEditingId, setPosterLayerEditingId] = useState<string | null>(null);
+  const posterLayerProjectIdRef = useRef<string | null>(null);
+  const posterTextHistoryRef = useRef<ImageEditorTextDocument[]>([]);
+  const posterTextHistoryIdxRef = useRef(-1);
+  const posterTextHistorySkipRef = useRef(false);
+  const [posterTextHistoryIdx, setPosterTextHistoryIdx] = useState(-1);
+
+  const pushPosterTextHistory = useCallback(
+    (doc: ImageEditorTextDocument) => {
+      if (!posterWorkspace) return;
+      const { stack, idx } = pushImageEditorTextHistory(
+        posterTextHistoryRef.current,
+        posterTextHistoryIdxRef.current,
+        doc,
+        IMAGE_EDITOR_UNDO_STEPS,
+      );
+      posterTextHistoryRef.current = stack;
+      posterTextHistoryIdxRef.current = idx;
+      setPosterTextHistoryIdx(idx);
+    },
+    [posterWorkspace],
+  );
+
+  const restorePosterTextHistory = useCallback((idx: number) => {
+    const snap = posterTextHistoryRef.current[idx];
+    if (!snap) return;
+    posterTextHistorySkipRef.current = true;
+    posterTextHistoryIdxRef.current = idx;
+    setPosterTextHistoryIdx(idx);
+    setTextDoc(cloneImageEditorTextDocument(snap));
+    setSelectedTextLayerId(null);
+    setSelectionIds([]);
+    queueMicrotask(() => {
+      posterTextHistorySkipRef.current = false;
+    });
+  }, []);
+
   const [colorRunning, setColorRunning] = useState(false);
   const [colorProgress, setColorProgress] = useState(0);
   const [eraseNotice, setEraseNotice] = useState<string | null>(null);
@@ -440,6 +499,13 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   const [selectionIds, setSelectionIds] = useState<string[]>([]);
   const [aiFlowerOpen, setAiFlowerOpen] = useState(false);
   const [editingTextLayerId, setEditingTextLayerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!posterWorkspace || !imageUrl || posterTextHistorySkipRef.current) return;
+    if (textDoc.overlay.layers.length === 0) return;
+    const timer = window.setTimeout(() => pushPosterTextHistory(textDoc), 450);
+    return () => window.clearTimeout(timer);
+  }, [textDoc, imageUrl, posterWorkspace, pushPosterTextHistory]);
 
   const filterStyle = useMemo(
     () =>
@@ -953,10 +1019,16 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     [membersOf, selectedTextLayerId, toast],
   );
 
-  const handleEditTextLayer = useCallback((id: string | null) => {
-    setEditingTextLayerId(id);
-    if (id) setSelectedTextLayerId(id);
-  }, []);
+  const handleEditTextLayer = useCallback(
+    (id: string | null) => {
+      setEditingTextLayerId(id);
+      if (id) {
+        setSelectedTextLayerId(id);
+        setSelectionIds(membersOf(id));
+      }
+    },
+    [membersOf],
+  );
 
   const onCopyTextStyle = useCallback(
     (id: string) => {
@@ -2080,6 +2152,10 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
 
   const undo = () => {
     window.clearTimeout(stepTimerRef.current);
+    if (posterWorkspace && posterTextHistoryIdxRef.current > 0) {
+      restorePosterTextHistory(posterTextHistoryIdxRef.current - 1);
+      return;
+    }
     const stack = historyRef.current;
     const idx = historyIdxRef.current;
     if (viewDirty && stack[idx]) {
@@ -2096,6 +2172,13 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
 
   const redo = () => {
     window.clearTimeout(stepTimerRef.current);
+    if (
+      posterWorkspace &&
+      posterTextHistoryIdxRef.current < posterTextHistoryRef.current.length - 1
+    ) {
+      restorePosterTextHistory(posterTextHistoryIdxRef.current + 1);
+      return;
+    }
     if (viewDirty) return;
     const stack = historyRef.current;
     const idx = historyIdxRef.current;
@@ -2162,7 +2245,10 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       return;
     }
     if (textDoc.overlay.layers.length > 0) {
-      await alert({ title: "先合并图层", message: "先合并图层，才能使用 AI 扩图。" });
+      await alert({
+        title: IMAGE_EDITOR_MERGE_LAYER_ALERT_TITLE,
+        message: imageEditorMergeLayerAlertMessage("使用 AI 扩图"),
+      });
       return;
     }
     if (cutoutOpen) closeCutoutWorkspace();
@@ -2190,7 +2276,10 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       return;
     }
     if (textDoc.overlay.layers.length > 0) {
-      await alert({ title: "先合并图层", message: "先合并图层，才能局部重绘。" });
+      await alert({
+        title: IMAGE_EDITOR_MERGE_LAYER_ALERT_TITLE,
+        message: imageEditorMergeLayerAlertMessage("局部重绘"),
+      });
       return;
     }
     if (cutoutOpen) closeCutoutWorkspace();
@@ -2218,7 +2307,10 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       return;
     }
     if (textDoc.overlay.layers.length > 0) {
-      await alert({ title: "先合并图层", message: "先合并图层，才能抠图。" });
+      await alert({
+        title: IMAGE_EDITOR_MERGE_LAYER_ALERT_TITLE,
+        message: imageEditorMergeLayerAlertMessage("抠图"),
+      });
       return;
     }
     if (inpaintOpen) closeInpaintWorkspace();
@@ -2252,13 +2344,140 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     void openCutout();
   }, [tool, cutoutOpen, imageUrl, busy, openCutout]);
 
+  const posterLayerPanelRows = useMemo(() => {
+    if (!posterWorkspace || !imageUrl) return [];
+    const selected = selectionIds.length
+      ? selectionIds
+      : selectedTextLayerId
+        ? [selectedTextLayerId]
+        : [];
+    return buildImageEditorLayerPanelRows(textDoc.overlay.layers, textDoc.extras, selected, null);
+  }, [
+    imageUrl,
+    posterWorkspace,
+    selectedTextLayerId,
+    selectionIds,
+    textDoc.extras,
+    textDoc.overlay.layers,
+  ]);
+
+  const posterLayerEntries = useMemo((): ImageEditorPosterLayerEntry[] => {
+    return posterLayerPanelRows.flatMap((row) => {
+      const id = row.selectId;
+      if (!id) return [];
+      const layer = textDoc.overlay.layers.find((l) => l.id === id);
+      const extras = textDoc.extras[id];
+      const isBackground = layer
+        ? posterOverlayLayerIsBackground(layer, extras, textExportW, textExportH)
+        : false;
+      return [
+        {
+          row,
+          prompt: posterLayerPrompts[id] ?? "",
+          editable: !isBackground,
+          isBackground,
+        },
+      ];
+    });
+  }, [posterLayerPanelRows, posterLayerPrompts, textDoc.extras, textDoc.overlay.layers, textExportH, textExportW]);
+
+  const posterLayerSubmitCount = useMemo(
+    () => buildPosterLayerEditJobs(textDoc, posterLayerPrompts, textExportW, textExportH).length,
+    [posterLayerPrompts, textDoc, textExportH, textExportW],
+  );
+
+  const onPosterLayerPromptChange = useCallback((layerId: string, value: string) => {
+    setPosterLayerPrompts((prev) => ({ ...prev, [layerId]: value }));
+  }, []);
+
+  const onPosterLayerSelect = useCallback(
+    (layerId: string) => {
+      handleSelectTextLayer(layerId);
+    },
+    [handleSelectTextLayer],
+  );
+
+  const submitPosterLayerEdits = useCallback(async () => {
+    const jobs = buildPosterLayerEditJobs(textDoc, posterLayerPrompts, textExportW, textExportH);
+    if (!jobs.length) {
+      await alert({
+        title: "请先填写修改描述",
+        message: "在至少一个图层卡片中输入描述后再提交。",
+      });
+      return;
+    }
+    setPosterLayerEditBusy(true);
+    setPosterLayerEditingId(jobs[0]?.layerId ?? null);
+    try {
+      const { doc, projectId } = await runPosterLayerEdits({
+        doc: textDoc,
+        imageUrl: imageUrl ?? "",
+        displayUrl,
+        exportW: textExportW,
+        exportH: textExportH,
+        jobs,
+        projectId: posterLayerProjectIdRef.current,
+      });
+      posterLayerProjectIdRef.current = projectId;
+      posterTextHistorySkipRef.current = true;
+      setTextDoc(doc);
+      pushPosterTextHistory(doc);
+      queueMicrotask(() => {
+        posterTextHistorySkipRef.current = false;
+      });
+      const cleared: Record<string, string> = { ...posterLayerPrompts };
+      for (const job of jobs) delete cleared[job.layerId];
+      setPosterLayerPrompts(cleared);
+      toast({
+        variant: "success",
+        title: "图层修改完成",
+        message: "已更新选中图层，可继续编辑或导出。",
+      });
+    } catch (error) {
+      await alert({
+        title: "改层失败",
+        message: messageFromImageProcessingError(error),
+        variant: "error",
+      });
+    } finally {
+      setPosterLayerEditBusy(false);
+      setPosterLayerEditingId(null);
+    }
+  }, [
+    alert,
+    displayUrl,
+    imageUrl,
+    posterLayerPrompts,
+    pushPosterTextHistory,
+    textDoc,
+    textExportH,
+    textExportW,
+    toast,
+  ]);
+
+  const onBeforeWorkspaceSwitch = useCallback(
+    async (target: "image" | "poster") => {
+      if (target !== "image" || !posterWorkspace) return true;
+      if (!posterBlocksSwitchToImageEdit(Boolean(imageUrl), textDoc.overlay.layers.length)) return true;
+      await alert({
+        title: IMAGE_EDITOR_MERGE_LAYER_ALERT_TITLE,
+        message: imageEditorMergeLayerAlertMessage("使用图片编辑"),
+      });
+      return false;
+    },
+    [alert, imageUrl, posterWorkspace, textDoc.overlay.layers.length],
+  );
+
   const openLayer = useCallback(async () => {
     if (!imageUrl) {
       await alert({ title: "无法分层", message: "请先打开一张图片。" });
       return;
     }
     if (textDoc.overlay.layers.length > 0) {
-      await alert({ title: "先合并图层", message: "先合并图层，才能图片分层。" });
+      await alert({
+        title: IMAGE_EDITOR_MERGE_LAYER_ALERT_TITLE,
+        message: imageEditorMergeLayerAlertMessage("图片分层"),
+      });
       return;
     }
     if (cutoutOpen) closeCutoutWorkspace();
@@ -2388,6 +2607,13 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
               primary = placed.layerId;
               ids = placed.layerIds;
               setTextDoc(placed.doc);
+              posterTextHistoryRef.current = [];
+              posterTextHistoryIdxRef.current = -1;
+              posterTextHistorySkipRef.current = true;
+              pushPosterTextHistory(placed.doc);
+              queueMicrotask(() => {
+                posterTextHistorySkipRef.current = false;
+              });
               setSelectedTextLayerId(primary || null);
               setSelectionIds(primary ? [primary] : []);
               setEditingTextLayerId(null);
@@ -2902,8 +3128,12 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       <EcomWorkspaceLayout fullWidth contentClassName="min-h-0 !bg-[#f5efe6]">
       <div data-image-editor-theme className="flex h-full min-h-0 flex-col bg-[var(--ie-cream-deep)]">
         <ImageEditorHeader
-          canUndo={viewDirty || historyIdx > 0}
-          canRedo={!viewDirty && historyIdx < history.length - 1 && history.length > 0}
+          canUndo={viewDirty || historyIdx > 0 || (posterWorkspace && posterTextHistoryIdx > 0)}
+          canRedo={
+            posterWorkspace && posterTextHistoryIdx < posterTextHistoryRef.current.length - 1
+              ? true
+              : !viewDirty && historyIdx < history.length - 1 && history.length > 0
+          }
           savedLabel={
             savedAt
               ? `${String(savedAt.getHours()).padStart(2, "0")}:${String(savedAt.getMinutes()).padStart(2, "0")} 已保存`
@@ -2920,6 +3150,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
           onToggleLeft={() => setLeftPanelOpen((open) => !open)}
           panelsDisabled={cutoutOpen || inpaintOpen || outpaintOpen || aiGenOpen}
           onToggleRight={() => setRightPanelOpen((open) => !open)}
+          onBeforeWorkspaceSwitch={onBeforeWorkspaceSwitch}
         />
 
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row lg:gap-2 lg:p-2">
@@ -3174,17 +3405,33 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
             {posterWorkspace && !imageUrl ? (
               <ImageEditorPosterIdleRightPanel />
             ) : posterWorkspace && imageUrl ? (
-              <ImageEditorPosterCanvasRightPanel
-                width={canvasW}
-                height={canvasH}
-                lockAspect={lockAspect}
-                disabled={busy}
-                previewUrl={posterBgPreviewUrl ?? displayUrl ?? imageUrl}
-                onWidth={setTargetWidth}
-                onHeight={setTargetHeight}
-                onToggleLock={() => setLockAspect((v) => !v)}
-                onRequestResizeTool={() => setTool("adjust")}
-              />
+              <aside className="ecom-scrollbar-thin flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-visible bg-[var(--ie-cream)] p-4 lg:border-l lg:border-[var(--ie-border-soft)]">
+                <ImageEditorPosterCanvasRightPanel
+                  width={canvasW}
+                  height={canvasH}
+                  lockAspect={lockAspect}
+                  disabled={busy || posterLayerEditBusy}
+                  previewUrl={posterBgPreviewUrl ?? displayUrl ?? imageUrl}
+                  onWidth={setTargetWidth}
+                  onHeight={setTargetHeight}
+                  onToggleLock={() => setLockAspect((v) => !v)}
+                  onRequestResizeTool={() => setTool("adjust")}
+                />
+                <ImageEditorPosterLayersSection
+                  entries={posterLayerEntries}
+                  selectedLayerId={selectedTextLayerId}
+                  selectedLayerIds={selectionIds}
+                  layers={textDoc.overlay.layers}
+                  extras={textDoc.extras}
+                  busy={posterLayerEditBusy || posterDecomposeRunning}
+                  editingLayerId={posterLayerEditingId}
+                  disabled={busy}
+                  submitCount={posterLayerSubmitCount}
+                  onSelectLayer={onPosterLayerSelect}
+                  onPromptChange={onPosterLayerPromptChange}
+                  onSubmitAll={() => void submitPosterLayerEdits()}
+                />
+              </aside>
             ) : tool === "text" || (tool === "add" && selectedTextLayer) ? (
               <ImageEditorTextInspector
                 doc={textDoc}

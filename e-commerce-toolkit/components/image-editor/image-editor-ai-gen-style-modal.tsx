@@ -44,7 +44,7 @@ export function ImageEditorAiGenStyleModal({ open, selectedId, onOpenChange, onS
               type="search"
               value={query}
               placeholder="搜索模型"
-              className="h-full w-full rounded-full border border-[var(--ie-border-soft)] bg-white py-1 pl-9 pr-8 text-[13px] outline-none focus:border-[#0071e3]"
+              className="h-full w-full rounded-full border border-[var(--ie-border-soft)] bg-white py-1 pl-9 pr-8 text-[13px] outline-none focus:border-[#1d1d1f]"
               onChange={(e) => setQuery(e.target.value)}
             />
             {query ? (
@@ -70,13 +70,13 @@ export function ImageEditorAiGenStyleModal({ open, selectedId, onOpenChange, onS
                   type="button"
                   className={cn(
                     "relative shrink-0 py-2.5 text-[13px]",
-                    active ? "font-medium text-[#0071e3]" : "text-[var(--ie-muted)] hover:text-[var(--ie-ink)]",
+                    active ? "font-medium text-[#1d1d1f]" : "text-[var(--ie-muted)] hover:text-[var(--ie-ink)]",
                   )}
                   onClick={() => setTab(id)}
                 >
                   {AI_GEN_STYLE_CATEGORY_LABEL[id]}
                   {active ? (
-                    <span className="absolute bottom-0 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-[#0071e3]" aria-hidden />
+                    <span className="absolute bottom-0 left-1/2 h-0.5 w-6 -translate-x-1/2 rounded-full bg-[#1d1d1f]" aria-hidden />
                   ) : null}
                 </button>
               );
@@ -97,7 +97,7 @@ export function ImageEditorAiGenStyleModal({ open, selectedId, onOpenChange, onS
                     type="button"
                     className={cn(
                       "rounded-xl border bg-white text-left transition-shadow hover:shadow-md",
-                      selected ? "border-[#0071e3] ring-1 ring-[#0071e3]/40" : "border-[var(--ie-border-soft)]",
+                      selected ? "border-[#1d1d1f] ring-1 ring-[#1d1d1f]/40" : "border-[var(--ie-border-soft)]",
                     )}
                     onClick={() => {
                       onSelect(model);

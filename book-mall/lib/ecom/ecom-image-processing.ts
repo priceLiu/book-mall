@@ -23,9 +23,11 @@ import {
 } from "@/lib/ecom/ecom-image-processing-presets";
 import { compositeOriginalCutout, knockOutFakeBackdrop } from "@/lib/ecom/ecom-background-replace";
 import {
-  buildOutpaintApiParameters,
   DEFAULT_ENHANCE_PROMPT,
-  ECOM_OUTPAINT_MODEL_KEY,
+  ECOM_OUTPAINT_REPLACEMENT_MODEL_KEY,
+  ECOM_SEEDREAM_55_MODEL_KEY,
+  applySeedream55ImageParameters,
+  buildSeedreamOutpaintRequest,
   ECOM_SEEDREAM_EDITOR_MODEL_KEY,
   ECOM_WAN_I2I_MODEL_KEY,
   ECOM_WANX_PAINTING_MODEL_KEY,
@@ -44,7 +46,6 @@ import { buildKieImageCreateArgs } from "@/lib/canvas/providers/kie";
 import {
   ecomGwCreateKieJob,
   ecomGwImage2ImageAsync,
-  ecomGwImageOutPainting,
   ecomGwPollKie,
   ecomGwQwenImageEdit,
   ecomGwVolcengineImageEdit,
@@ -330,6 +331,31 @@ export async function ecomImageProcessingRetouch(opts: {
 }) {
   await assertImageProcessingGatewayAccess(opts.userId);
 
+  if (isSeedreamEditorModelKey(opts.model)) {
+    const posterLayerPiece = opts.parameters?.posterLayerPiece === true;
+    const transparentBg = posterLayerPiece || opts.parameters?.background === "transparent";
+    const prompt = transparentBg
+      ? `${opts.prompt.trim()} 只按上述描述修改贴纸内的文字或图案。未提及部分保持原样。画布未绘制内容的区域须为透明，禁止实心白底或矩形底色。`
+      : `${opts.prompt.trim()} 只按上述描述修改需要改动的内容，未提及的主体、构图、颜色和背景保持不变。`;
+    const images = [opts.sourceImageDataUrl];
+    if (opts.maskImageDataUrl?.trim()) images.push(opts.maskImageDataUrl.trim());
+    const edited = await runSeedreamSingleImage({
+      userId: opts.userId,
+      model: ECOM_SEEDREAM_55_MODEL_KEY,
+      prompt,
+      sourceImageDataUrl: images.length > 1 ? images : opts.sourceImageDataUrl,
+      parameters: applySeedream55ImageParameters({
+        ...(opts.parameters ?? {}),
+        size: "2K",
+        output_format: "png",
+        background: transparentBg ? "transparent" : "opaque",
+        watermark: false,
+      }),
+      mode: "retouch",
+    });
+    return { ...edited, model: ECOM_SEEDREAM_55_MODEL_KEY };
+  }
+
   const { getImageProcessingRequestContext } = await import(
     "@/lib/ecom/image-processing-request-context"
   );
@@ -415,7 +441,7 @@ async function runSeedreamSingleImage(opts: {
   userId: string;
   model: string;
   prompt: string;
-  sourceImageDataUrl: string;
+  sourceImageDataUrl: string | string[];
   parameters?: Record<string, unknown>;
   mode: ImageProcessingMode;
   transformBuffer?: (buf: Buffer) => Promise<Buffer>;
@@ -432,7 +458,7 @@ async function runSeedreamSingleImage(opts: {
       model: opts.model,
       prompt: opts.prompt,
       image: opts.sourceImageDataUrl,
-      parameters: opts.parameters,
+      parameters: applySeedream55ImageParameters(opts.parameters),
       clientPage,
     },
   );
@@ -578,32 +604,21 @@ export async function ecomImageProcessingOutpaint(opts: {
     });
   }
 
-  if (!isOutpaintModelKey(opts.model)) {
+  if (!isOutpaintModelKey(opts.model) && !isSeedreamEditorModelKey(opts.model)) {
     throw new Error("不支持的扩图模型");
   }
 
-  const workspaceId = randomUUID().slice(0, 8);
-  const clientPage = buildImageProcessingClientPage(
-    opts.userId,
-    workspaceId,
-    "outpaint",
-  );
-  const imageUrl = await ensurePublicImageUrl(opts.userId, opts.sourceImageDataUrl);
-  const apiParams = buildOutpaintApiParameters(opts.parameters ?? {});
-  const { imageUrls, logId } = await ecomGwImageOutPainting(opts.userId, {
-    imageUrl,
-    parameters: apiParams,
-    clientPage,
-  });
-  const results = await persistGatewayImageUrls({
+  const built = buildSeedreamOutpaintRequest(opts.parameters ?? {});
+  return runSeedreamSingleImage({
     userId: opts.userId,
-    imageUrls,
-    prompt: opts.prompt?.trim() || "AI 扩图",
-    model: ECOM_OUTPAINT_MODEL_KEY,
+    model: isSeedreamEditorModelKey(opts.model)
+      ? opts.model
+      : ECOM_OUTPAINT_REPLACEMENT_MODEL_KEY,
+    prompt: opts.prompt?.trim() || built.prompt,
+    sourceImageDataUrl: opts.sourceImageDataUrl,
+    parameters: built.parameters,
     mode: "outpaint",
-    logId,
   });
-  return { results, logId };
 }
 
 export async function ecomImageProcessingEditor(opts: {
@@ -694,8 +709,8 @@ export async function ecomImageProcessingEditor(opts: {
   const { images: volcImages, logId } = await ecomGwVolcengineImageEdit(opts.userId, {
     model,
     prompt: opts.prompt,
-    image: images[0],
-    parameters: opts.parameters,
+    image: images.length > 1 ? images : images[0],
+    parameters: applySeedream55ImageParameters(opts.parameters),
     clientPage,
   });
 
@@ -1019,7 +1034,7 @@ async function runVolcengineGenerate(opts: {
       model: opts.model,
       prompt: opts.prompt,
       image: opts.sourceImageDataUrl,
-      parameters: opts.parameters,
+      parameters: applySeedream55ImageParameters(opts.parameters),
       clientPage,
     },
   );

@@ -130,3 +130,28 @@ export function computeCanvasSizeFromHandleDrag(
     height: Math.min(8192, Math.max(64, Math.round(nextH))),
   };
 }
+
+/**
+ * 画布在视口里居中。拖某一边时，把增长量的一半平移回去，让被拖的那条边跟着指针，对边不动。
+ * scaleX/scaleY 是按下时「屏幕像素 / 画布像素」。
+ */
+export function resizeDragAnchorShift(
+  handle: ImageEditorFrameResizeHandleId,
+  startW: number,
+  startH: number,
+  nextW: number,
+  nextH: number,
+  scaleX: number,
+  scaleY: number,
+): { x: number; y: number } {
+  const dW = (nextW - startW) * scaleX;
+  const dH = (nextH - startH) * scaleY;
+  const east = handle === "e" || handle === "ne" || handle === "se";
+  const west = handle === "w" || handle === "nw" || handle === "sw";
+  const south = handle === "s" || handle === "se" || handle === "sw";
+  const north = handle === "n" || handle === "ne" || handle === "nw";
+  return {
+    x: east ? dW / 2 : west ? -dW / 2 : 0,
+    y: south ? dH / 2 : north ? -dH / 2 : 0,
+  };
+}

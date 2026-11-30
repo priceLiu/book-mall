@@ -682,11 +682,17 @@ export function ImageEditorTextOverlay({
           const showHoverChrome = hovered && !editing && !inSelectedGroup;
           const showHoverTip = showHoverChrome && !layerExtras?.posterSrc;
           const showSelectedChrome =
-            !coordinatesFillFrame && (selected || editing) && !inSelectedGroup && !markActive;
-          const showLayerRing = coordinatesFillFrame ? showHoverChrome : showHoverChrome || showSelectedChrome;
+            (selected || editing) && !inSelectedGroup && !markActive;
+          const showLayerRing = showHoverChrome || showSelectedChrome;
           const primary = selectedLayerId === layer.id;
           const showToolbar =
-            primary && !inSelectedGroup && !markActive && (!coordinatesFillFrame || hovered);
+            !inSelectedGroup &&
+            !markActive &&
+            !editing &&
+            !disabled &&
+            (coordinatesFillFrame
+              ? hovered
+              : primary && (hovered || selected));
           const layerLocked = Boolean(layerExtras?.locked);
           const showHandles =
             primary &&
@@ -770,23 +776,37 @@ export function ImageEditorTextOverlay({
                   .filter(Boolean)
                   .join(" "),
               }}
+              onMouseEnter={() => {
+                setHoveredLayerId(layer.id);
+                if (coordinatesFillFrame && !disabled && selectedLayerId !== layer.id) {
+                  onSelectLayer(layer.id);
+                }
+              }}
+              onMouseLeave={(e) => {
+                const next = e.relatedTarget;
+                if (next instanceof Node && e.currentTarget.contains(next)) return;
+                setHoveredLayerId((cur) => (cur === layer.id ? null : cur));
+              }}
             >
               {showToolbar ? (
-                <TextFloatingToolbar
-                  sticker={layerExtras?.assetKind === "sticker"}
-                  onAi={() => onAiFlower(layer.id)}
-                  onDuplicate={() => onDuplicate(layer.id)}
-                  onCopyStyle={() => onCopyStyle(layer.id)}
-                  onDelete={() => onDelete(layer.id)}
-                />
+                <div className="pointer-events-none absolute bottom-full left-1/2 z-50 flex -translate-x-1/2 flex-col items-center">
+                  <div className="pointer-events-auto">
+                    <TextFloatingToolbar
+                      sticker={layerExtras?.assetKind === "sticker"}
+                      onAi={() => onAiFlower(layer.id)}
+                      onDuplicate={() => onDuplicate(layer.id)}
+                      onCopyStyle={() => onCopyStyle(layer.id)}
+                      onDelete={() => onDelete(layer.id)}
+                    />
+                  </div>
+                  <div className="pointer-events-auto h-2 w-full min-w-[120px]" aria-hidden />
+                </div>
               ) : null}
 
               {showHoverTip && !layerExtras?.posterSrc ? <HoverTip label="双击修改文字" /> : null}
 
               <div
                 className="relative"
-                onMouseEnter={() => setHoveredLayerId(layer.id)}
-                onMouseLeave={() => setHoveredLayerId((cur) => (cur === layer.id ? null : cur))}
                 onPointerDown={(e) => {
                   if (disabled || editing) return;
                   if ((e.target as HTMLElement).closest("[data-text-handle]")) return;
@@ -867,6 +887,7 @@ export function ImageEditorTextOverlay({
                     return (
                       <div
                         data-text-glyphs="1"
+                        className="pointer-events-none"
                         style={{
                           width: rasterW,
                           height: rasterH ?? rasterW,
@@ -881,6 +902,24 @@ export function ImageEditorTextOverlay({
                           alt=""
                           draggable={false}
                           onLoad={() => setPosterLayoutTick((tick) => tick + 1)}
+                          onPointerDown={(event) => {
+                            if (disabled || editing) return;
+                            event.stopPropagation();
+                            onSelectLayer(layer.id, {
+                              additive: event.shiftKey || event.metaKey,
+                            });
+                            const members = groupMembersOf(layer.id);
+                            dragArmRef.current = {
+                              startX: event.clientX,
+                              startY: event.clientY,
+                              members: (members.length ? members : [layer]).map((item) => ({
+                                id: item.id,
+                                nx: item.nx,
+                                ny: item.ny,
+                              })),
+                            };
+                          }}
+                          className="pointer-events-auto"
                           style={{
                             width: "100%",
                             height: "100%",
@@ -1195,7 +1234,10 @@ function TextFloatingToolbar({
   onDelete: () => void;
 }) {
   return (
-    <div data-text-chrome="1" className="pointer-events-auto absolute bottom-full left-1/2 z-[50] mb-2 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-[var(--ie-border-soft)] bg-white px-1.5 py-1 shadow-md">
+    <div
+      data-text-chrome="1"
+      className="mb-1 flex items-center gap-0.5 rounded-lg border border-[var(--ie-border-soft)] bg-white px-1.5 py-1 shadow-md"
+    >
       {!sticker ? (
         <>
           <ToolbarTextBtn label="AI 花字" onClick={onAi}>

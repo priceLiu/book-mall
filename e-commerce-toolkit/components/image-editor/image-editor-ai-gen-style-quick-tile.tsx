@@ -20,7 +20,7 @@ export function ImageEditorAiGenStyleQuickTile({ model, selected, disabled, onSe
       disabled={disabled}
       className={cn(
         "relative aspect-square w-full overflow-hidden rounded-lg border text-left disabled:opacity-50",
-        selected ? "border-[#0071e3] ring-1 ring-[#0071e3]/35" : "border-[var(--ie-border-soft)]",
+        selected ? "border-[#1d1d1f] ring-1 ring-[#1d1d1f]/35" : "border-[var(--ie-border-soft)]",
       )}
       onClick={onSelect}
     >
@@ -32,7 +32,7 @@ export function ImageEditorAiGenStyleQuickTile({ model, selected, disabled, onSe
         {model.label}
       </span>
       {selected ? (
-        <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-[#0071e3] text-white shadow-sm">
+        <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-[#1d1d1f] text-white shadow-sm">
           <Check className="h-2.5 w-2.5" aria-hidden />
         </span>
       ) : null}

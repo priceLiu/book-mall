@@ -63,6 +63,13 @@ describe("formatEcomImageProcessingUserError", () => {
     expect(out.message).toContain("Gateway Key");
   });
 
+  it("maps retired outpaint model to a Chinese hint", () => {
+    const out = formatEcomImageProcessingUserError(new Error("Model not exist."));
+    expect(out.status).toBe(400);
+    expect(out.message).toContain("已下线");
+    expect(out.message).not.toContain("Model not exist");
+  });
+
   it("maps upstream_fetch_failed to connection hint", () => {
     const out = formatEcomImageProcessingUserError(new Error("upstream_fetch_failed"));
     expect(out.status).toBe(502);

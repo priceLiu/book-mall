@@ -28,7 +28,15 @@ export const IMAGE_EDITOR_OUTPAINT_SCALE_MIN = 100;
 export const IMAGE_EDITOR_OUTPAINT_SCALE_MAX = 300;
 export const IMAGE_EDITOR_OUTPAINT_SCALE_DEFAULT = 125;
 
-export const IMAGE_EDITOR_OUTPAINT_MODEL = "image-out-painting";
+export const IMAGE_EDITOR_OUTPAINT_MODEL = "doubao-seedream-5-5";
+
+const OUTPAINT_RATIO_IDS = new Set<string>(
+  IMAGE_EDITOR_OUTPAINT_RATIO_TILES.map((tile) => tile.id),
+);
+
+export function isImageEditorOutpaintRatioId(value: string): value is ImageEditorOutpaintRatioId {
+  return OUTPAINT_RATIO_IDS.has(value);
+}
 
 export function clampOutpaintScalePercent(value: number): number {
   return Math.min(IMAGE_EDITOR_OUTPAINT_SCALE_MAX, Math.max(IMAGE_EDITOR_OUTPAINT_SCALE_MIN, Math.round(value) || 100));

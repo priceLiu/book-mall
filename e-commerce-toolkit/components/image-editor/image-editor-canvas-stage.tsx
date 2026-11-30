@@ -25,7 +25,8 @@ import {
 } from "@/lib/image-editor-crop-rect";
 import { normalizeRotateDeg } from "@/lib/image-editor-transform";
 import { ImageEditorTextOverlay } from "@/components/image-editor/image-editor-text-overlay";
-import { IMAGE_EDITOR_TEXT_PLACEHOLDER, type ImageEditorTextLayerExtras } from "@/lib/image-editor-text";
+import { buildImageEditorLayerPanelRows } from "@/lib/image-editor-layer-panel-rows";
+import type { ImageEditorTextLayerExtras } from "@/lib/image-editor-text";
 import type { ImageEditorShapeMaskId } from "@/lib/image-editor-types";
 import type { EcomCopyOverlay, EcomCopyOverlayLayer } from "@private/ecom-copy-overlay";
 import { cn } from "@/lib/utils";
@@ -122,84 +123,6 @@ function containFrameSize(availW: number, availH: number, aspect: number, zoomPc
     width: Math.max(1, Math.round(w * z)),
     height: Math.max(1, Math.round(h * z)),
   };
-}
-
-type LayerPanelRow = {
-  key: string;
-  label: string;
-  selectId: string | null;
-  active: boolean;
-  imageSrc?: string;
-  color?: string;
-  bg?: string;
-};
-
-function layerPieceLabel(layer: EcomCopyOverlayLayer, extras?: ImageEditorTextLayerExtras): string {
-  const text = layer.text.trim();
-  const named = text && text !== IMAGE_EDITOR_TEXT_PLACEHOLDER ? text : "";
-  if (extras?.posterSrc) return named || "图片";
-  if (extras?.role === "decor") return named || "装饰";
-  return named || text || "文字";
-}
-
-function buildLayerPanelRows(
-  layers: EcomCopyOverlayLayer[],
-  extras: Record<string, ImageEditorTextLayerExtras>,
-  selectedIds: string[],
-  baseSrc: string | null,
-): LayerPanelRow[] {
-  const selected = new Set(selectedIds);
-  const seen = new Set<string>();
-  const rows: LayerPanelRow[] = [];
-  for (let i = layers.length - 1; i >= 0; i -= 1) {
-    const layer = layers[i];
-    if (!layer || seen.has(layer.id)) continue;
-    const extra = extras[layer.id];
-    const grouped = Boolean(extra?.groupId) && extra?.grouped !== false;
-    if (grouped && extra?.groupId) {
-      const members = layers.filter((item) => {
-        const itemExtra = extras[item.id];
-        return itemExtra?.groupId === extra.groupId && itemExtra.grouped !== false;
-      });
-      for (const member of members) seen.add(member.id);
-      const labelLayer =
-        members.find((item) => extras[item.id]?.role === "label" && item.text.trim()) ??
-        members.find((item) => item.text.trim() && item.text.trim() !== IMAGE_EDITOR_TEXT_PLACEHOLDER && !extras[item.id]?.posterSrc) ??
-        members[0];
-      const poster = [...members].reverse().find((item) => extras[item.id]?.posterSrc);
-      if (!labelLayer) continue;
-      rows.push({
-        key: extra.groupId,
-        label: layerPieceLabel(labelLayer, extras[labelLayer.id]),
-        selectId: labelLayer.id,
-        active: members.some((item) => selected.has(item.id)),
-        imageSrc: poster ? extras[poster.id]?.posterSrc : undefined,
-        color: labelLayer.color,
-        bg: labelLayer.textBgEnabled ? labelLayer.textBgColor : undefined,
-      });
-      continue;
-    }
-    seen.add(layer.id);
-    rows.push({
-      key: layer.id,
-      label: layerPieceLabel(layer, extra),
-      selectId: layer.id,
-      active: selected.has(layer.id),
-      imageSrc: extra?.posterSrc,
-      color: layer.color,
-      bg: layer.textBgEnabled ? layer.textBgColor : undefined,
-    });
-  }
-  if (baseSrc) {
-    rows.push({
-      key: "base-image",
-      label: "主图",
-      selectId: null,
-      active: selectedIds.length === 0,
-      imageSrc: baseSrc,
-    });
-  }
-  return rows;
 }
 
 const ZOOM_PRESETS = [400, 300, 200, 175, 150, 125, 100, 75, 50, 25, 15] as const;
@@ -698,7 +621,7 @@ export function ImageEditorCanvasStage({
       : selectedTextLayerId
         ? [selectedTextLayerId]
         : [];
-    return buildLayerPanelRows(textOverlay?.layers ?? [], textExtras ?? {}, selected, imageUrl ?? backdrop);
+    return buildImageEditorLayerPanelRows(textOverlay?.layers ?? [], textExtras ?? {}, selected, imageUrl ?? backdrop);
   }, [backdrop, imageUrl, selectedTextLayerId, selectedTextLayerIds, textExtras, textOverlay?.layers]);
   const onMoveCropDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!cropRect || !onCropRect || busy) return;

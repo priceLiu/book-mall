@@ -1,5 +1,7 @@
 /** 图片编辑 · 左侧工具（对齐醒图/美图能力名，交互用电商浅色工作区） */
 export type ImageEditorToolId =
+  | "pages"
+  | "templates"
   | "add"
   | "adjust"
   | "text"

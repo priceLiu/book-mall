@@ -56,7 +56,7 @@ export function ImageEditorPosterCanvasRightPanel({
   const closeBgZoom = useCallback(() => setBgZoom(null), []);
 
   return (
-    <aside className="ecom-scrollbar-thin flex min-h-0 w-full shrink-0 flex-col gap-4 overflow-y-auto border-[var(--ie-border-soft)] bg-[var(--ie-cream)] p-4 lg:w-[300px] lg:border-l">
+    <div className="flex flex-col gap-4">
       <p className="text-[14px] font-semibold text-[var(--ie-ink)]">画布</p>
 
       <section className="space-y-2">
@@ -249,6 +249,6 @@ export function ImageEditorPosterCanvasRightPanel({
           </div>
         )}
       </section>
-    </aside>
+    </div>
   );
 }

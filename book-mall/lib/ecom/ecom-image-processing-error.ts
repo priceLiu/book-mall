@@ -135,6 +135,14 @@ export function formatEcomImageProcessingUserError(error: unknown): {
     };
   }
 
+  if (/model not exist/i.test(raw)) {
+    return {
+      message:
+        "扩图模型 image-out-painting 已下线。图片编辑已改用 Seedream 5.5（doubao-seedream-5-5）；若仍失败，请在 Gateway 确认火山方舟凭证已开通该模型。",
+      status: 400,
+    };
+  }
+
   if (/下载参考图失败|下载图片失败|引用图读取失败/i.test(raw)) {
     return {
       message:

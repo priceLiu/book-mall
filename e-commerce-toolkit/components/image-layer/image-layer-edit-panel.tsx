@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 
 import { EcomGenerateCreditsBeside } from "@/components/billing/ecom-generate-credits-beside";
+import { EcomRefImageThumb } from "@/components/media/ecom-ref-image-thumb";
 import { StoryboardTaskStatus } from "@/components/storyboard/storyboard-task-status";
 import { EcomButtonPrimary } from "@/components/ui/ecom-button";
 import type { ImageLayerStackItem } from "@/lib/image-layer-types";
@@ -31,6 +32,8 @@ type Props = {
   onOpenSeedreamModelPicker?: () => void;
   /** 外层 assistantHeader 已展示标题时隐藏本面板标题 */
   hideHeader?: boolean;
+  /** 图片编辑器基础工具不展示点数 */
+  showCredits?: boolean;
 };
 
 export function ImageLayerEditPanel({
@@ -48,6 +51,7 @@ export function ImageLayerEditPanel({
   seedreamModelLabel,
   onOpenSeedreamModelPicker,
   hideHeader = false,
+  showCredits = true,
 }: Props) {
   useEffect(() => {
     if (!selectedLayerId) return;
@@ -111,12 +115,13 @@ export function ImageLayerEditPanel({
                   )}
                 >
                   <div className="mb-3 flex items-start gap-3">
-                    <img
+                    <EcomRefImageThumb
                       src={layer.url}
-                      alt={layer.name ?? "图层"}
+                      alt={layer.name ?? (layer.isBackground ? "底图" : "图层")}
+                      size={56}
                       className={cn(
-                        "h-14 w-14 shrink-0 rounded-lg border bg-[#f9fafb] object-contain",
-                        selected ? "border-[#2563eb]" : "border-[#e5e7eb]",
+                        "rounded-lg",
+                        selected && "ring-2 ring-[#2563eb]",
                       )}
                     />
                     <div className="min-w-0 flex-1">
@@ -179,13 +184,15 @@ export function ImageLayerEditPanel({
               </span>
             </button>
           ) : null}
-          <div className="mb-2 flex justify-end">
-            <EcomGenerateCreditsBeside
-              modelKey={seedreamModelKey}
-              imageCount={1}
-              enabled={submitCount > 0 && !busy}
-            />
-          </div>
+          {showCredits ? (
+            <div className="mb-2 flex justify-end">
+              <EcomGenerateCreditsBeside
+                modelKey={seedreamModelKey}
+                imageCount={1}
+                enabled={submitCount > 0 && !busy}
+              />
+            </div>
+          ) : null}
           <EcomButtonPrimary
             type="button"
             className="w-full"

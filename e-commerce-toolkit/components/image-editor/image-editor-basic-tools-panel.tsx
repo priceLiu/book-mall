@@ -33,12 +33,13 @@ type Props = {
   onInpaint: () => void;
   onAiGenerate: () => void;
   onOutpaint: () => void;
+  onLayer: () => void;
   onAiFlower: () => void;
 };
 
 const IMAGE_TOOLS: Array<
   Omit<ToolAction, "onClick"> & {
-    action: "cutout" | "enhance" | "inpaint" | "aiGen" | "outpaint" | "link";
+    action: "cutout" | "enhance" | "inpaint" | "aiGen" | "outpaint" | "layer" | "link";
   }
 > = [
   {
@@ -60,8 +61,7 @@ const IMAGE_TOOLS: Array<
     title: "图片分层",
     description: "智能识别图像元素，快速完成抠图分层",
     icon: Layers,
-    action: "link",
-    href: "/ecom/image-layer",
+    action: "layer",
   },
   {
     id: "translate",
@@ -111,6 +111,7 @@ export function ImageEditorBasicToolsPanel({
   onInpaint,
   onAiGenerate,
   onOutpaint,
+  onLayer,
   onAiFlower,
 }: Props) {
   const blockLinks = disabled;
@@ -133,7 +134,8 @@ export function ImageEditorBasicToolsPanel({
                     item.action !== "enhance" &&
                     item.action !== "inpaint" &&
                     item.action !== "aiGen" &&
-                    item.action !== "outpaint"
+                    item.action !== "outpaint" &&
+                    item.action !== "layer"
               }
               href={item.action === "link" ? item.href : undefined}
               onClick={
@@ -147,7 +149,9 @@ export function ImageEditorBasicToolsPanel({
                         ? onAiGenerate
                         : item.action === "outpaint"
                           ? onOutpaint
-                          : undefined
+                          : item.action === "layer"
+                            ? onLayer
+                            : undefined
               }
             />
           ))}

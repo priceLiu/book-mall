@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Brush, CircleHelp, Eraser, Loader2 } from "lucide-react";
 
+import { ImageEditorTaskProgressBar } from "@/components/image-editor/image-editor-task-progress-bar";
 import { useDialogs } from "@/components/dialogs/dialog-provider";
 import { ImageMaskCanvas, type ImageMaskCanvasHandle } from "@/components/image-processing/image-mask-canvas";
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
@@ -14,9 +15,11 @@ import {
   missingLocalEditSelectionMessage,
   resolveLocalEditSelectionPayload,
 } from "@/lib/image-layer-local-edit-payload";
+import { messageFromImageProcessingError } from "@/lib/ecom-image-processing-client-error";
+import { useImageEditorSimulatedProgress } from "@/lib/use-image-editor-simulated-progress";
 import { cn } from "@/lib/utils";
 
-const RETOUCH_MODEL = "qwen-image-edit-max";
+const RETOUCH_MODEL = "doubao-seedream-5-5";
 
 type Props = {
   imageUrl: string;
@@ -62,6 +65,7 @@ export function ImageEditorInpaintWorkspace({ imageUrl, onCancel, onApply }: Pro
   const [hasMask, setHasMask] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [running, setRunning] = useState(false);
+  const { progress, markComplete } = useImageEditorSimulatedProgress(running);
 
   useEffect(() => {
     let cancelled = false;
@@ -139,6 +143,7 @@ export function ImageEditorInpaintWorkspace({ imageUrl, onCancel, onApply }: Pro
       });
       const editedUrl = res.imageUrls[0];
       if (!editedUrl) throw new Error("未获得重绘结果");
+      markComplete();
       onApply(editedUrl);
     } catch (e) {
       if (isEcomUnauthorizedError(e)) {
@@ -151,13 +156,13 @@ export function ImageEditorInpaintWorkspace({ imageUrl, onCancel, onApply }: Pro
       }
       await alert({
         title: "局部重绘失败",
-        message: e instanceof Error ? e.message : "请稍后重试",
+        message: messageFromImageProcessingError(e),
         variant: "error",
       });
     } finally {
       setRunning(false);
     }
-  }, [alert, imageUrl, onApply, prompt]);
+  }, [alert, imageUrl, markComplete, onApply, prompt]);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 bg-[var(--ie-cream)]">
@@ -207,7 +212,7 @@ export function ImageEditorInpaintWorkspace({ imageUrl, onCancel, onApply }: Pro
                   value={brushSize}
                   disabled={running}
                   aria-label="画笔大小"
-                  className="min-w-0 flex-1 accent-[#0071e3]"
+                  className="min-w-0 flex-1 accent-[#1d1d1f]"
                   onChange={(e) => setSize(Number(e.target.value))}
                 />
                 <input
@@ -231,7 +236,7 @@ export function ImageEditorInpaintWorkspace({ imageUrl, onCancel, onApply }: Pro
               disabled={running}
               rows={5}
               placeholder="请描述你要修改的画面内容。"
-              className="mt-2 w-full resize-none rounded-xl border border-[var(--ie-border-soft)] bg-white px-3 py-2.5 text-[13px] text-[var(--ie-ink)] placeholder:text-[var(--ie-muted)] focus:border-[#0071e3] focus:outline-none focus:ring-1 focus:ring-[#0071e3] disabled:opacity-50"
+              className="mt-2 w-full resize-none rounded-xl border border-[var(--ie-border-soft)] bg-white px-3 py-2.5 text-[13px] text-[var(--ie-ink)] placeholder:text-[var(--ie-muted)] focus:border-[#1d1d1f] focus:outline-none focus:ring-1 focus:ring-[#1d1d1f] disabled:opacity-50"
               onChange={(e) => setPrompt(e.target.value)}
             />
           </section>
@@ -249,14 +254,7 @@ export function ImageEditorInpaintWorkspace({ imageUrl, onCancel, onApply }: Pro
               disabled={running || !prompt.trim()}
               onClick={() => void runGenerate()}
             >
-              {running ? (
-                <>
-                  <Loader2 className="mr-1.5 h-4 w-4 shrink-0 animate-spin" aria-hidden />
-                  生成中…
-                </>
-              ) : (
-                "立即生成"
-              )}
+              {running ? "生成中…" : "立即生成"}
             </EcomButtonPrimary>
           </div>
           <p className="text-center text-[10px] text-[var(--ie-muted)]">
@@ -265,10 +263,12 @@ export function ImageEditorInpaintWorkspace({ imageUrl, onCancel, onApply }: Pro
         </div>
       </aside>
 
-      <div
-        ref={paneRef}
-        className="relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center bg-[var(--ie-cream-deep)] p-4"
-      >
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--ie-cream-deep)]">
+        {running ? <ImageEditorTaskProgressBar label="正在重绘" progress={progress} /> : null}
+        <div
+          ref={paneRef}
+          className="relative flex min-h-0 flex-1 flex-col items-center justify-center p-4"
+        >
         {loadError ? (
           <p className="text-sm text-[var(--ie-muted)]">无法加载图片预览</p>
         ) : displayUrl ? (
@@ -293,12 +293,13 @@ export function ImageEditorInpaintWorkspace({ imageUrl, onCancel, onApply }: Pro
         {running ? (
           <div
             className={cn(
-              "pointer-events-none absolute inset-4 rounded-xl ring-2 ring-[#0071e3]/30",
+              "pointer-events-none absolute inset-4 rounded-xl ring-2 ring-[#1d1d1f]/30",
               "bg-[var(--ie-cream-deep)]/40",
             )}
             aria-hidden
           />
         ) : null}
+        </div>
       </div>
     </div>
   );

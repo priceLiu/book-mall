@@ -7,6 +7,8 @@ import {
   type EcomCopyOverlayLayer,
 } from "@private/ecom-copy-overlay";
 
+import { IMAGE_EDITOR_POSTER_EM } from "@/lib/image-editor-poster-pieces";
+
 export const IMAGE_EDITOR_TEXT_PLACEHOLDER = "双击编辑文字";
 
 export type ImageEditorTextQuickKind = "title" | "subtitle" | "body";
@@ -67,6 +69,8 @@ export type ImageEditorTextLayerExtras = {
   posterPlaceNy?: number;
   /** 卖点贴纸图，本地路径或拆开后的一块 */
   posterSrc?: string;
+  /** 素材图层类型（画布上添加的贴纸） */
+  assetKind?: "sticker";
   /** 这一块在成片上的宽度，单位 em。整张贴纸按 7.2em 还原，各块按原图比例 */
   posterWidthEm?: number;
   /** 勾选图的高度，单位 em。和宽度一起写死，避免图片没载入时框是错的 */
@@ -79,6 +83,8 @@ export type ImageEditorTextLayerExtras = {
   shapeKind?: string;
   shapeColor?: string;
   shapeBg?: string;
+  /** 锁定后不可拖拽（素材图层） */
+  locked?: boolean;
 };
 
 export type ImageEditorTextStroke = {
@@ -134,11 +140,74 @@ export function resolveTextLayout(
   return "h-center";
 }
 
+export function estimateStickerBoxPx(
+  layer: EcomCopyOverlayLayer,
+  extras: ImageEditorTextLayerExtras | undefined,
+): { w: number; h: number } {
+  const posterWEm = extras?.posterWidthEm ?? IMAGE_EDITOR_POSTER_EM;
+  const posterHEm = extras?.posterHeightEm ?? IMAGE_EDITOR_POSTER_EM;
+  return {
+    w: Math.max(8, Math.round(layer.fontSize * posterWEm)),
+    h: Math.max(8, Math.round(layer.fontSize * posterHEm)),
+  };
+}
+
+export type StickerCanvasAlign = "left" | "center" | "right" | "top" | "middle" | "bottom";
+
+export function applyStickerCanvasAlign(
+  doc: ImageEditorTextDocument,
+  id: string,
+  align: StickerCanvasAlign,
+  exportW: number,
+  exportH: number,
+): ImageEditorTextDocument {
+  const layer = doc.overlay.layers.find((l) => l.id === id);
+  if (!layer) return doc;
+  const extras = doc.extras[id];
+  if (!isImageEditorStickerAsset(extras)) return doc;
+  const layout = textLayoutSpec(resolveTextLayout(layer, extras));
+  const box = estimateStickerBoxPx(layer, extras);
+  let nx = layer.nx;
+  let ny = layer.ny;
+  if (align === "left") nx = (layout.ax * box.w) / Math.max(1, exportW);
+  if (align === "center") nx = 0.5;
+  if (align === "right") nx = 1 - ((1 - layout.ax) * box.w) / Math.max(1, exportW);
+  if (align === "top") ny = (layout.ay * box.h) / Math.max(1, exportH);
+  if (align === "middle") ny = 0.5;
+  if (align === "bottom") ny = 1 - ((1 - layout.ay) * box.h) / Math.max(1, exportH);
+  nx = Math.max(0, Math.min(1, nx));
+  ny = Math.max(0, Math.min(1, ny));
+  return patchImageEditorTextLayer(doc, id, { nx, ny });
+}
+
+export function moveImageEditorLayer(
+  doc: ImageEditorTextDocument,
+  id: string,
+  direction: "up" | "down" | "front" | "back",
+): ImageEditorTextDocument {
+  const layers = [...doc.overlay.layers];
+  const idx = layers.findIndex((l) => l.id === id);
+  if (idx < 0) return doc;
+  const swap = (from: number, to: number) => {
+    if (to < 0 || to >= layers.length) return;
+    const [item] = layers.splice(from, 1);
+    layers.splice(to, 0, item);
+  };
+  if (direction === "up") swap(idx, idx + 1);
+  if (direction === "down") swap(idx, idx - 1);
+  if (direction === "front") swap(idx, layers.length - 1);
+  if (direction === "back") swap(idx, 0);
+  return { ...doc, overlay: { ...doc.overlay, layers } };
+}
+
 function estimateTextBoxPx(
   layer: EcomCopyOverlayLayer,
   extras: ImageEditorTextLayerExtras | undefined,
   exportW: number,
 ): { w: number; h: number } {
+  if (isImageEditorStickerAsset(extras)) {
+    return estimateStickerBoxPx(layer, extras);
+  }
   const lines = layer.text.split("\n");
   const longest = Math.max(1, ...lines.map((line) => line.length));
   const lineCount = Math.max(1, lines.length);
@@ -470,6 +539,69 @@ export function layerPositionExportPx(
   const x = Math.round(layer.nx * exportW);
   const y = Math.round(layer.ny * exportH);
   return { x, y, w, h };
+}
+
+function loadStickerImage(src: string): Promise<HTMLImageElement> {
+  const once = (cors: boolean) =>
+    new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      if (cors) img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("贴纸加载失败"));
+      img.src = src;
+    });
+  return once(true).catch(() => once(false));
+}
+
+/** 在画布上新增可编辑的素材图层（与文字 overlay 同一套手柄与右栏）。 */
+export async function createImageEditorStickerLayer(
+  doc: ImageEditorTextDocument,
+  stickerSrc: string,
+  exportW: number,
+  exportH: number,
+): Promise<{ doc: ImageEditorTextDocument; layerId: string }> {
+  const img = await loadStickerImage(stickerSrc);
+  const id = newOverlayLayerId(doc.overlay);
+  const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+  const targetW = Math.min(exportW, exportH) * 0.32;
+  const fontSize = Math.max(12, Math.round(targetW / IMAGE_EDITOR_POSTER_EM));
+  const displayW = fontSize * IMAGE_EDITOR_POSTER_EM;
+  const nx = Math.max(0, Math.min(1, (exportW / 2 - displayW / 2) / Math.max(1, exportW)));
+  const ny = Math.max(0, Math.min(1, (exportH * 0.16) / Math.max(1, exportH)));
+  const layer: EcomCopyOverlayLayer = {
+    id,
+    text: "\u00a0",
+    nx,
+    ny,
+    fontSize,
+    color: "#1d1d1f",
+    fontWeight: "bold",
+    fontFamily: "yahei",
+    textAlign: "left",
+    maxWidthNorm: 0.9,
+    maxHeightNorm: 0.9,
+    writingMode: "horizontal",
+  };
+  return {
+    doc: {
+      overlay: { ...doc.overlay, layers: [...doc.overlay.layers, layer] },
+      extras: {
+        ...doc.extras,
+        [id]: {
+          layout: "h-left",
+          posterSrc: stickerSrc,
+          posterWidthEm: IMAGE_EDITOR_POSTER_EM,
+          posterHeightEm: IMAGE_EDITOR_POSTER_EM * aspect,
+          assetKind: "sticker",
+        },
+      },
+    },
+    layerId: id,
+  };
+}
+
+export function isImageEditorStickerAsset(extras: ImageEditorTextLayerExtras | undefined): boolean {
+  return Boolean(extras?.posterSrc && extras.assetKind === "sticker");
 }
 
 export function patchLayerPositionFromPx(

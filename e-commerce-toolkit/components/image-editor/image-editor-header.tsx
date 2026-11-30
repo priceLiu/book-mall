@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronDown, Cloud, Download, PanelLeft, PanelRight, Redo2, Undo2, Upload } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,8 @@ type Props = {
   onToggleRight: () => void;
   /** 自动保存完成后的时间文案，例如 10:49 已保存 */
   savedLabel?: string | null;
+  /** 顶栏切换「图片编辑 / 海报设计」前；返回 false 则阻止跳转 */
+  onBeforeWorkspaceSwitch?: (target: "image" | "poster") => boolean | Promise<boolean>;
 };
 
 export function ImageEditorHeader({
@@ -41,6 +43,7 @@ export function ImageEditorHeader({
   onToggleRight,
   panelsDisabled = false,
   savedLabel,
+  onBeforeWorkspaceSwitch,
 }: Props) {
   const [fileOpen, setFileOpen] = useState(false);
   const pathname = usePathname();
@@ -58,28 +61,24 @@ export function ImageEditorHeader({
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="text-[13px] font-semibold text-[var(--ie-ink)]">电商设计室</span>
         <div className="hidden items-center gap-1 md:flex">
-          <Link
+          <WorkspaceSwitchLink
             href="/ecom/image-editor?panel=add"
-            className={cn(
-              "rounded-lg px-2.5 py-1 text-[12px] transition-colors",
-              !posterWorkspace
-                ? "bg-[var(--ie-cream-muted)] font-semibold text-[var(--ie-ink)]"
-                : "text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)]",
-            )}
+            active={!posterWorkspace}
+            onBeforeNavigate={
+              onBeforeWorkspaceSwitch ? () => onBeforeWorkspaceSwitch("image") : undefined
+            }
           >
             图片编辑
-          </Link>
-          <Link
+          </WorkspaceSwitchLink>
+          <WorkspaceSwitchLink
             href="/ecom/poster-design"
-            className={cn(
-              "rounded-lg px-2.5 py-1 text-[12px] transition-colors",
-              posterWorkspace
-                ? "bg-[var(--ie-cream-muted)] font-semibold text-[var(--ie-ink)]"
-                : "text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)]",
-            )}
+            active={posterWorkspace}
+            onBeforeNavigate={
+              onBeforeWorkspaceSwitch ? () => onBeforeWorkspaceSwitch("poster") : undefined
+            }
           >
             海报设计
-          </Link>
+          </WorkspaceSwitchLink>
         </div>
       </div>
 
@@ -214,6 +213,45 @@ function SideSwitchButton({
     >
       <Icon className="h-4 w-4" aria-hidden />
     </button>
+  );
+}
+
+function WorkspaceSwitchLink({
+  href,
+  active,
+  children,
+  onBeforeNavigate,
+}: {
+  href: string;
+  active: boolean;
+  children: ReactNode;
+  onBeforeNavigate?: () => boolean | Promise<boolean>;
+}) {
+  const router = useRouter();
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "rounded-lg px-2.5 py-1 text-[12px] transition-colors",
+        active
+          ? "bg-[var(--ie-cream-muted)] font-semibold text-[var(--ie-ink)]"
+          : "text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)]",
+      )}
+      onClick={(event) => {
+        if (active) {
+          event.preventDefault();
+          return;
+        }
+        if (!onBeforeNavigate) return;
+        event.preventDefault();
+        void (async () => {
+          const ok = await onBeforeNavigate();
+          if (ok) router.push(href);
+        })();
+      }}
+    >
+      {children}
+    </Link>
   );
 }
 

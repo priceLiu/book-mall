@@ -467,6 +467,19 @@ function loadPosterImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/** 把从边缘连通的透明/近白像素抠掉，叠层只保留字和图案（与拆层用同一套 mask）。 */
+export function knockOutPosterPiecePixelBackdrop(
+  width: number,
+  height: number,
+  pixels: Uint8ClampedArray,
+): void {
+  if (width < 2 || height < 2 || pixels.length < width * height * 4) return;
+  const bg = backgroundMask(width, height, pixels);
+  for (let p = 0; p < bg.length; p += 1) {
+    if (bg[p]) pixels[p * 4 + 3] = 0;
+  }
+}
+
 /** 读本地贴纸，按空档拆成至少两块，每块是一张小图。 */
 export async function splitImageEditorPoster(src: string): Promise<ImageEditorPosterPiece[]> {
   const image = await loadPosterImage(src);

@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { ChevronLeft, CircleHelp, Loader2 } from "lucide-react";
 
 import { ImageEditorAiGenDisclaimer } from "@/components/image-editor/image-editor-ai-gen-disclaimer";
+import { ImageEditorTaskProgressBar } from "@/components/image-editor/image-editor-task-progress-bar";
 import { useDialogs } from "@/components/dialogs/dialog-provider";
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
-import { fetchImageProcessingModels, submitImageProcessingEdit } from "@/lib/ecom-image-processing-api";
+import { submitImageProcessingEdit } from "@/lib/ecom-image-processing-api";
 import { isEcomUnauthorizedError } from "@/lib/ecom-auth";
 import { ecomMediaFetchUrl } from "@/lib/ecom-media-download";
 import {
@@ -20,6 +21,8 @@ import {
   computeImageEditorOutpaintPreviewLayout,
   type ImageEditorOutpaintRatioId,
 } from "@/lib/image-editor-outpaint-params";
+import { messageFromImageProcessingError } from "@/lib/ecom-image-processing-client-error";
+import { useImageEditorSimulatedProgress } from "@/lib/use-image-editor-simulated-progress";
 import { cn } from "@/lib/utils";
 
 const CHECKER: CSSProperties = {
@@ -32,6 +35,9 @@ const CHECKER: CSSProperties = {
 
 type Props = {
   imageUrl: string;
+  initialRatio?: ImageEditorOutpaintRatioId;
+  initialScale?: number;
+  onSessionChange?: (ratio: ImageEditorOutpaintRatioId, scale: number) => void;
   onCancel: () => void;
   onApply: (url: string) => void;
 };
@@ -85,14 +91,14 @@ function RatioTile({
       className={cn(
         "flex flex-col items-center gap-1 rounded-lg border px-1.5 py-2 text-[11px] transition-colors",
         selected
-          ? "border-[#0071e3] bg-[#f0f6ff] text-[var(--ie-ink)]"
+          ? "border-[#1d1d1f] bg-white text-[var(--ie-ink)]"
           : "border-[var(--ie-border-soft)] bg-white text-[var(--ie-muted)] hover:border-[#c4c4c4] hover:text-[var(--ie-ink)]",
         disabled && "opacity-50",
       )}
       onClick={onSelect}
     >
       <span
-        className={cn("rounded-[3px] border", selected ? "border-[#0071e3]" : "border-[#b8b8b8]")}
+        className={cn("rounded-[3px] border", selected ? "border-[#1d1d1f]" : "border-[#b8b8b8]")}
         style={{ width: boxW, height: boxH }}
         aria-hidden
       />
@@ -101,12 +107,20 @@ function RatioTile({
   );
 }
 
-export function ImageEditorOutpaintWorkspace({ imageUrl, onCancel, onApply }: Props) {
+export function ImageEditorOutpaintWorkspace({
+  imageUrl,
+  initialRatio = "original",
+  initialScale = IMAGE_EDITOR_OUTPAINT_SCALE_DEFAULT,
+  onSessionChange,
+  onCancel,
+  onApply,
+}: Props) {
   const { alert } = useDialogs();
   const [running, setRunning] = useState(false);
-  const [model, setModel] = useState(IMAGE_EDITOR_OUTPAINT_MODEL);
-  const [scalePercent, setScalePercent] = useState(IMAGE_EDITOR_OUTPAINT_SCALE_DEFAULT);
-  const [ratioId, setRatioId] = useState<ImageEditorOutpaintRatioId>("original");
+  const { progress, markComplete } = useImageEditorSimulatedProgress(running);
+  const model = IMAGE_EDITOR_OUTPAINT_MODEL;
+  const [scalePercent, setScalePercent] = useState(() => clampOutpaintScalePercent(initialScale));
+  const [ratioId, setRatioId] = useState<ImageEditorOutpaintRatioId>(initialRatio);
   const [displayUrl, setDisplayUrl] = useState<string | null>(null);
   const [natural, setNatural] = useState({ w: 0, h: 0 });
   const [loadError, setLoadError] = useState(false);
@@ -142,14 +156,8 @@ export function ImageEditorOutpaintWorkspace({ imageUrl, onCancel, onApply }: Pr
   }, [imageUrl]);
 
   useEffect(() => {
-    fetchImageProcessingModels()
-      .then((data) => {
-        if (data.defaults?.outpaint) setModel(data.defaults.outpaint);
-      })
-      .catch(() => {
-        /* 使用默认百炼扩图模型 */
-      });
-  }, []);
+    onSessionChange?.(ratioId, scalePercent);
+  }, [onSessionChange, ratioId, scalePercent]);
 
   useEffect(() => {
     const el = paneRef.current;
@@ -200,6 +208,7 @@ export function ImageEditorOutpaintWorkspace({ imageUrl, onCancel, onApply }: Pr
       });
       const editedUrl = res.imageUrls[0];
       if (!editedUrl) throw new Error("未获得扩图结果");
+      markComplete();
       onApply(editedUrl);
     } catch (e) {
       if (isEcomUnauthorizedError(e)) {
@@ -212,13 +221,13 @@ export function ImageEditorOutpaintWorkspace({ imageUrl, onCancel, onApply }: Pr
       }
       await alert({
         title: "扩图失败",
-        message: e instanceof Error ? e.message : "请稍后重试",
+        message: messageFromImageProcessingError(e),
         variant: "error",
       });
     } finally {
       setRunning(false);
     }
-  }, [alert, displayUrl, imageUrl, model, natural.w, onApply, ratioId, scalePercent]);
+  }, [alert, displayUrl, imageUrl, markComplete, model, natural.w, onApply, ratioId, scalePercent]);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 bg-[var(--ie-cream)]">
@@ -260,7 +269,7 @@ export function ImageEditorOutpaintWorkspace({ imageUrl, onCancel, onApply }: Pr
                   value={scalePercent}
                   disabled={running || !scaleOnly}
                   aria-label="扩展尺寸百分比"
-                  className="min-w-0 flex-1 accent-[#0071e3]"
+                  className="min-w-0 flex-1 accent-[#1d1d1f]"
                   onChange={(e) => setScale(Number(e.target.value))}
                 />
                 <div className="flex items-center rounded-md border border-[var(--ie-border-soft)] bg-[var(--ie-cream)]">
@@ -324,11 +333,13 @@ export function ImageEditorOutpaintWorkspace({ imageUrl, onCancel, onApply }: Pr
         </div>
       </aside>
 
-      <div
-        ref={paneRef}
-        className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center p-4"
-        style={CHECKER}
-      >
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--ie-cream-deep)]">
+        {running ? <ImageEditorTaskProgressBar label="正在扩图" progress={progress} /> : null}
+        <div
+          ref={paneRef}
+          className="relative flex min-h-0 flex-1 items-center justify-center p-4"
+          style={CHECKER}
+        >
         {loadError ? (
           <p className="text-sm text-[var(--ie-muted)]">无法加载图片预览</p>
         ) : displayUrl && natural.w > 0 ? (
@@ -337,7 +348,7 @@ export function ImageEditorOutpaintWorkspace({ imageUrl, onCancel, onApply }: Pr
             style={{ width: previewTransform.framePxW, height: previewTransform.framePxH }}
           >
             <div
-              className="pointer-events-none absolute inset-0 rounded-sm border-2 border-[#0071e3]"
+              className="pointer-events-none absolute inset-0 rounded-sm border-2 border-[#1d1d1f]"
               aria-hidden
             />
             <div
@@ -359,6 +370,7 @@ export function ImageEditorOutpaintWorkspace({ imageUrl, onCancel, onApply }: Pr
         ) : (
           <Loader2 className="h-8 w-8 animate-spin text-[var(--ie-muted)]" aria-label="加载中" />
         )}
+        </div>
       </div>
     </div>
   );

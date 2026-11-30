@@ -5,5 +5,5 @@ export const metadata = {
 };
 
 export default function ImageEditorPage() {
-  return <ImageEditorStudio />;
+  return <ImageEditorStudio workspace="image" />;
 }

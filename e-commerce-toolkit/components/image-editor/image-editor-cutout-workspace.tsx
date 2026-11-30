@@ -627,7 +627,7 @@ function SliderRow({
         max={max}
         value={value}
         aria-label={label}
-        className="h-1 min-w-0 flex-1 accent-[#3b82f6]"
+        className="h-1 min-w-0 flex-1 accent-[#1d1d1f]"
         onChange={(event) => set(Number(event.target.value))}
       />
       <div className="flex h-7 shrink-0 items-center rounded-md border border-[var(--ie-border-soft)] bg-white">
@@ -1263,7 +1263,7 @@ export function ImageEditorCutoutWorkspace({
           <div
             className={cn(
               "rounded-xl border p-3",
-              tool === "smart" ? "border-[#3b82f6] bg-white" : "border-transparent bg-[var(--ie-cream-muted)]",
+              tool === "smart" ? "border-[#1d1d1f] bg-white" : "border-transparent bg-[var(--ie-cream-muted)]",
             )}
             onPointerDown={() => openTool("smart")}
           >
@@ -1282,7 +1282,7 @@ export function ImageEditorCutoutWorkspace({
           <div
             className={cn(
               "rounded-xl border p-3",
-              tool === "manual" ? "border-[#3b82f6] bg-white" : "border-transparent bg-[var(--ie-cream-muted)]",
+              tool === "manual" ? "border-[#1d1d1f] bg-white" : "border-transparent bg-[var(--ie-cream-muted)]",
             )}
             onPointerDown={() => openTool("manual")}
           >
@@ -1441,7 +1441,7 @@ export function ImageEditorCutoutWorkspace({
               >
                 {cropBox && cropBox.w > 0 && cropBox.h > 0 ? (
                   <div
-                    className="absolute border-2 border-[#3b82f6]"
+                    className="absolute border-2 border-[#1d1d1f]"
                     style={{
                       left: `${cropBox.x * 100}%`,
                       top: `${cropBox.y * 100}%`,
@@ -1456,13 +1456,13 @@ export function ImageEditorCutoutWorkspace({
                       layerRef.current?.setPointerCapture(event.pointerId);
                     }}
                   >
-                    <Move className="pointer-events-none absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-[#3b82f6]" aria-hidden />
+                    <Move className="pointer-events-none absolute left-1/2 top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 text-[#1d1d1f]" aria-hidden />
                     {BOX_HANDLES.map((handle) => (
                       <button
                         key={handle}
                         type="button"
                         aria-label={`调整框选 ${handle}`}
-                        className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 border border-[#3b82f6] bg-white"
+                        className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 border border-[#1d1d1f] bg-white"
                         style={{ ...handleStyle(handle), cursor: handleCursor(handle) }}
                         onPointerDown={(event) => {
                           event.stopPropagation();

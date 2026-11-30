@@ -14,6 +14,19 @@ export const ECOM_QWEN_EDIT_MODEL_KEYS = [
 ] as const;
 
 export const ECOM_OUTPAINT_MODEL_KEY = "image-out-painting";
+/** image-out-painting 已下线；图片编辑扩图走 Seedream 5.5（上游 doubao-seedream-5-5-261028） */
+export const ECOM_OUTPAINT_REPLACEMENT_MODEL_KEY = "doubao-seedream-5-5";
+
+/** 方舟文档 Seedream 5.5 · 2K 档常见宽高（宽x高） */
+export const SEEDREAM_55_2K_SIZE: Record<string, string> = {
+  "1:1": "2048x2048",
+  "4:3": "2368x1776",
+  "3:4": "1776x2368",
+  "16:9": "2816x1584",
+  "9:16": "1584x2816",
+  "3:2": "2496x1664",
+  "2:3": "1664x2496",
+};
 export const ECOM_WANX_PAINTING_MODEL_KEY = "wanx-x-painting";
 export const ECOM_WAN_I2I_MODEL_KEY = "wan2.5-i2i-preview";
 export const ECOM_SEEDREAM_EDITOR_MODEL_KEY = "doubao-seedream-5-0-260128";
@@ -470,5 +483,54 @@ export function buildOutpaintApiParameters(
   out.x_scale = Number(raw.x_scale ?? 1.5);
   out.y_scale = Number(raw.y_scale ?? 1.5);
   if (raw.add_watermark === true) out.add_watermark = true;
+  return out;
+}
+
+/** 已下线的画面扩展参数 → Seedream 5.5 图生图（size 为 2K 档或宽x高） */
+export function buildSeedreamOutpaintRequest(raw: Record<string, unknown>): {
+  prompt: string;
+  parameters: Record<string, unknown>;
+} {
+  const mode = String(raw.expand_mode ?? "scale");
+  const ratio = String(raw.output_ratio ?? "");
+  const xScale = Number(raw.x_scale ?? 1.25);
+  const yScale = Number(raw.y_scale ?? 1.25);
+  const sized = mode === "ratio" ? SEEDREAM_55_2K_SIZE[ratio] : undefined;
+  const prompt =
+    mode === "ratio" && ratio
+      ? `将画面自然向外扩展为 ${ratio} 画幅。保持原图主体、构图与细节完整且居中，不要裁切原内容，只在四周补全连贯场景。`
+      : `在不裁切原图的前提下，将画布横向扩展到原来的 ${Math.round((Number.isFinite(xScale) ? xScale : 1.25) * 100)}%，纵向扩展到原来的 ${Math.round((Number.isFinite(yScale) ? yScale : 1.25) * 100)}%，并保持原图宽高比。原图居中，四周用同一场景自然延展补全。`;
+  return {
+    prompt,
+    parameters: applySeedream55ImageParameters({
+      size: sized ?? "2K",
+      output_format: "png",
+      background: "opaque",
+      watermark: false,
+    }),
+  };
+}
+
+/** 方舟图片生成：aspect_ratio 映射为 Seedream 5.5 的 size，并带上 png / 不加水印 */
+export function applySeedream55ImageParameters(
+  raw: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...(raw ?? {}) };
+  const ratio = typeof out.aspect_ratio === "string" ? out.aspect_ratio : "";
+  if ((out.size == null || out.size === "") && ratio && SEEDREAM_55_2K_SIZE[ratio]) {
+    out.size = SEEDREAM_55_2K_SIZE[ratio];
+  }
+  delete out.aspect_ratio;
+  delete out.expand_mode;
+  delete out.output_ratio;
+  delete out.x_scale;
+  delete out.y_scale;
+  delete out.limit_image_size;
+  delete out.add_watermark;
+  if (out.output_format !== "jpeg") out.output_format = "png";
+  if (out.watermark !== true) out.watermark = false;
+  if (out.background !== "transparent" && out.background !== "auto" && out.background !== "opaque") {
+    out.background = "opaque";
+  }
   return out;
 }

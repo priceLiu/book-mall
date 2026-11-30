@@ -213,6 +213,7 @@ function AdjustBody(props: Props) {
               key={row.id}
               label={row.label}
               sub={formatImageEditorPresetPixels(row.width, row.height)}
+              selected={props.targetWidth === row.width && props.targetHeight === row.height}
               disabled={!props.hasImage || props.busy}
               onClick={() => props.onPreset(row.width, row.height)}
             />
@@ -332,12 +333,14 @@ function PresetRow({
   label,
   sub,
   variant,
+  selected,
   disabled,
   onClick,
 }: {
   label: string;
   sub: string;
   variant?: "lead";
+  selected?: boolean;
   disabled?: boolean;
   onClick: () => void;
 }) {
@@ -345,7 +348,11 @@ function PresetRow({
     <button
       type="button"
       disabled={disabled}
-      className="flex w-full items-center justify-between gap-2 border-b border-[var(--ie-divider)] px-1 py-2 text-left last:border-0 hover:bg-[var(--ie-cream-muted)] disabled:opacity-40"
+      aria-pressed={selected || undefined}
+      className={cn(
+        "flex w-full items-center justify-between gap-2 border-b border-[var(--ie-divider)] px-1 py-2 text-left last:border-0 hover:bg-[var(--ie-cream-muted)] disabled:opacity-40",
+        selected && "bg-[var(--ie-cream-muted)]",
+      )}
       onClick={onClick}
     >
       <span

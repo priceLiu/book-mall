@@ -1,14 +1,6 @@
 import html2canvas from "html2canvas";
 
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("图片加载失败"));
-    img.src = src;
-  });
-}
+import { loadImageEditorImage } from "@/lib/image-editor-load-image";
 
 /** 把指定文字层的当前画面画进底图，返回新的 PNG data URL。 */
 export async function flattenImageEditorTextLayers(
@@ -27,7 +19,7 @@ export async function flattenImageEditorTextLayers(
   const contentRect = content.getBoundingClientRect();
   const scaleX = naturalW / Math.max(1, contentRect.width);
   const scaleY = naturalH / Math.max(1, contentRect.height);
-  const img = await loadImage(imageUrl);
+  const img = await loadImageEditorImage(imageUrl);
   const canvas = document.createElement("canvas");
   canvas.width = naturalW;
   canvas.height = naturalH;
@@ -53,12 +45,25 @@ export async function flattenImageEditorTextLayers(
         mark.style.outline = "none";
       });
       const poster = frame.querySelector("img[data-text-glyphs]");
-      if (poster instanceof HTMLImageElement && poster.naturalWidth > 0) {
+      if (poster instanceof HTMLImageElement) {
         const box = poster.getBoundingClientRect();
         const x = (box.left - contentRect.left) * scaleX;
         const y = (box.top - contentRect.top) * scaleY;
-        ctx.drawImage(poster, x, y, box.width * scaleX, box.height * scaleY);
-        continue;
+        const w = box.width * scaleX;
+        const h = box.height * scaleY;
+        const src = poster.currentSrc || poster.src;
+        if (src) {
+          try {
+            const raster = await loadImageEditorImage(src);
+            ctx.drawImage(raster, x, y, w, h);
+            continue;
+          } catch {
+            if (poster.naturalWidth > 0) {
+              ctx.drawImage(poster, x, y, w, h);
+              continue;
+            }
+          }
+        }
       }
       holder.replaceChildren(clone);
       const shot = await html2canvas(clone, {

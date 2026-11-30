@@ -8,17 +8,23 @@ import {
   AlignJustify,
   AlignLeft,
   AlignRight,
+  ArrowDown,
+  ArrowUp,
   Bold,
   Check,
   Copy,
   FlipHorizontal2,
   FlipVertical2,
+  Image as ImageIcon,
   Italic,
   Combine,
   Group,
   Link2,
   Loader2,
+  Lock,
+  LockOpen,
   RotateCcw,
+  RotateCw,
   Ungroup,
   Strikethrough,
   Trash2,
@@ -37,7 +43,10 @@ import { ImageEditorHighlightControl, ImageEditorWarpControl } from "@/component
 import { ImageEditorTextEffectControl } from "@/components/image-editor/image-editor-text-effect-panel";
 import {
   applyImageEditorTextLayout,
+  applyStickerCanvasAlign,
   groupTextLayers,
+  isImageEditorStickerAsset,
+  moveImageEditorLayer,
   isTextGrouped,
   layerPositionExportPx,
   layersSharingGroup,
@@ -50,6 +59,8 @@ import {
   type ImageEditorTextLayerExtras,
   type ImageEditorTextLayout,
 } from "@/lib/image-editor-text";
+import { IMAGE_EDITOR_STICKER_INSPECTOR_SHORTCUTS } from "@/lib/image-editor-tool-rail-meta";
+import { IMAGE_EDITOR_POSTER_EM } from "@/lib/image-editor-poster-pieces";
 import { applyImageEditorTextEffect } from "@/lib/image-editor-text-effects";
 import { cn } from "@/lib/utils";
 
@@ -88,11 +99,13 @@ export function ImageEditorTextInspector({
 }: Props) {
   const { doubleConfirm } = useDialogs();
 
+  const stickerLayer = selectedLayer ? isImageEditorStickerAsset(doc.extras[selectedLayer.id]) : false;
+
   const removeLayer = async () => {
     if (!selectedLayer) return;
     const ok = await doubleConfirm({
-      title: "删除这段文字",
-      message: "将从画布上移除当前文字块。",
+      title: stickerLayer ? "删除这张图片" : "删除这段文字",
+      message: stickerLayer ? "将从画布上移除当前素材图层。" : "将从画布上移除当前文字块。",
       secondTitle: "确认删除",
       secondMessage: "删除后不可恢复。",
       confirmLabel: "删除",
@@ -105,14 +118,51 @@ export function ImageEditorTextInspector({
     <aside className="flex h-full min-h-0 max-h-[46vh] w-full flex-col bg-[var(--ie-cream)] lg:max-h-none lg:rounded-xl lg:border lg:border-[var(--ie-border-soft)]">
       <div className="ecom-scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-3 py-3">
         <Header
-          title={selectedLayer && doc.extras[selectedLayer.id]?.groupId ? "组合 - 文字" : "文字"}
+          title={
+            selectedLayer && isImageEditorStickerAsset(doc.extras[selectedLayer.id])
+              ? "图片"
+              : selectedLayer && doc.extras[selectedLayer.id]?.groupId
+                ? "组合 - 文字"
+                : "文字"
+          }
+          icon={
+            selectedLayer && isImageEditorStickerAsset(doc.extras[selectedLayer.id]) ? "image" : "text"
+          }
+          previewSrc={
+            selectedLayer && isImageEditorStickerAsset(doc.extras[selectedLayer.id])
+              ? doc.extras[selectedLayer.id]?.posterSrc
+              : undefined
+          }
           disabled={disabled || !selectedLayer}
+          sticker={
+            selectedLayer ? isImageEditorStickerAsset(doc.extras[selectedLayer.id]) : false
+          }
+          locked={selectedLayer ? Boolean(doc.extras[selectedLayer.id]?.locked) : false}
+          onToggleLock={
+            selectedLayer
+              ? () => {
+                  const id = selectedLayer.id;
+                  const locked = Boolean(doc.extras[id]?.locked);
+                  onChange(patchImageEditorTextExtras(doc, id, { locked: !locked }));
+                }
+              : undefined
+          }
+          onLayerUp={
+            selectedLayer
+              ? () => onChange(moveImageEditorLayer(doc, selectedLayer.id, "up"))
+              : undefined
+          }
+          onLayerDown={
+            selectedLayer
+              ? () => onChange(moveImageEditorLayer(doc, selectedLayer.id, "down"))
+              : undefined
+          }
           onDuplicate={onDuplicate}
           onDelete={() => void removeLayer()}
         />
         {!selectedLayer ? (
           <p className="mt-3 text-[11px] leading-relaxed text-[var(--ie-subtle)]">
-            在左侧点「标题 / 副标题 / 正文」添加文字，或单击画布上的文字块，即可在此修改样式。
+            在左侧添加文字或素材，或单击画布上的图层，即可在此修改属性。
           </p>
         ) : (
           <InspectorBody
@@ -158,7 +208,9 @@ function InspectorBody({
 }) {
   const { confirm, alert } = useDialogs();
   const [splitting, setSplitting] = useState(false);
+  const [aspectLock, setAspectLock] = useState(true);
   const extras = doc.extras[layer.id] ?? {};
+  const stickerAsset = isImageEditorStickerAsset(extras);
   const grouped = isTextGrouped(extras);
   const family = extras.groupId ? layersSharingGroup(doc.overlay.layers, doc.extras, extras.groupId) : [layer];
   const picked = (selectionIds?.length ? selectionIds : [layer.id]).filter((id) =>
@@ -171,7 +223,14 @@ function InspectorBody({
   const showingUngroup = selectionGrouped || (grouped && Boolean(extras.groupId) && picked.length < 2);
   const targets = grouped ? family : [layer];
   const pos = layerPositionExportPx(layer, exportW, exportH);
-  const widthPx = Math.round(layer.layoutBoxWidthPx && layer.layoutBoxWidthPx > 0 ? layer.layoutBoxWidthPx : pos.w);
+  const posterWEm = extras.posterWidthEm ?? IMAGE_EDITOR_POSTER_EM;
+  const posterHEm = extras.posterHeightEm ?? IMAGE_EDITOR_POSTER_EM;
+  const stickerW = Math.round(layer.fontSize * posterWEm);
+  const stickerH = Math.round(layer.fontSize * posterHEm);
+  const widthPx = stickerAsset
+    ? stickerW
+    : Math.round(layer.layoutBoxWidthPx && layer.layoutBoxWidthPx > 0 ? layer.layoutBoxWidthPx : pos.w);
+  const heightPx = stickerAsset ? stickerH : pos.h;
 
   const patchLayer = (patch: Partial<EcomCopyOverlayLayer>) => {
     let next = doc;
@@ -209,8 +268,26 @@ function InspectorBody({
     onChange(updated);
   };
 
+  const patchStickerSize = (nextW: number) => {
+    const scale = nextW / Math.max(1, stickerW);
+    if (aspectLock) {
+      patchLayer({ fontSize: clamp(Math.round(layer.fontSize * scale), 10, 480) });
+      return;
+    }
+    patchExtras({ posterWidthEm: posterWEm * scale });
+  };
+  const patchStickerHeight = (nextH: number) => {
+    const scale = nextH / Math.max(1, stickerH);
+    if (aspectLock) {
+      patchLayer({ fontSize: clamp(Math.round(layer.fontSize * scale), 10, 480) });
+      return;
+    }
+    patchExtras({ posterHeightEm: posterHEm * scale });
+  };
+
   return (
     <div className="mt-3 space-y-3">
+      {!stickerAsset ? (
       <div className="flex gap-2">
         <button
           type="button"
@@ -282,6 +359,9 @@ function InspectorBody({
           合并图层
         </button>
       </div>
+      ) : null}
+      {!stickerAsset ? (
+      <>
       <Field label="字体">
         <FontMenu
           disabled={disabled}
@@ -418,6 +498,44 @@ function InspectorBody({
           }}
         />
       </div>
+      </>
+      ) : null}
+
+      {stickerAsset ? (
+        <>
+          <div className="grid grid-cols-4 gap-2">
+            {IMAGE_EDITOR_STICKER_INSPECTOR_SHORTCUTS.map(({ label, icon: Icon }) => (
+              <button
+                key={label}
+                type="button"
+                disabled
+                title="即将上线"
+                className="relative aspect-square w-full overflow-hidden rounded-xl border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] text-[var(--ie-subtle)]"
+              >
+                <span className="absolute inset-0 flex items-center justify-center pb-3 text-[var(--ie-ink)]">
+                  <Icon className="h-[22px] w-[22px] shrink-0 stroke-[1.5]" aria-hidden />
+                </span>
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-[10px] bg-[var(--ie-cream-muted)] py-1 text-center text-[10px] leading-tight">
+                  {label}
+                </span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            disabled
+            className="flex w-full items-center justify-between rounded-xl border border-[var(--ie-border-soft)] bg-[var(--ie-cream-muted)] px-3 py-2.5 text-[12px] text-[var(--ie-subtle)]"
+          >
+            <span className="flex items-center gap-2">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-dashed border-[var(--ie-border-soft)] bg-[var(--ie-cream)]">
+                +
+              </span>
+              特效
+            </span>
+            <span className="text-[11px]">▼</span>
+          </button>
+        </>
+      ) : null}
 
       <Field label="透明度">
         <div className="flex items-center gap-2">
@@ -430,7 +548,14 @@ function InspectorBody({
             className="h-1 min-w-0 flex-1 accent-[var(--ie-border)]"
             onChange={(e) => patchExtras({ opacity: Number(e.target.value) })}
           />
-          <span className="w-8 text-right text-[11px] text-[var(--ie-subtle)]">{extras.opacity ?? 100}</span>
+          <NumberChip
+            label=""
+            value={extras.opacity ?? 100}
+            min={0}
+            max={100}
+            disabled={disabled}
+            onChange={(opacity) => patchExtras({ opacity })}
+          />
         </div>
       </Field>
 
@@ -443,23 +568,39 @@ function InspectorBody({
             max={8192}
             disabled={disabled}
             onChange={(w) =>
-              patchLayer({
-                layoutBoxWidthPx: w,
-                maxWidthNorm: clamp(w / Math.max(1, exportW), 0.05, 1),
-              })
+              stickerAsset
+                ? patchStickerSize(w)
+                : patchLayer({
+                    layoutBoxWidthPx: w,
+                    maxWidthNorm: clamp(w / Math.max(1, exportW), 0.05, 1),
+                  })
             }
           />
-          <Link2 className="h-3.5 w-3.5 text-[var(--ie-subtle)]" aria-hidden />
+          <button
+            type="button"
+            disabled={disabled || !stickerAsset}
+            title={aspectLock ? "解锁宽高比" : "锁定宽高比"}
+            className={cn(
+              "inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--ie-border-soft)]",
+              aspectLock && stickerAsset
+                ? "bg-[var(--ie-cream-muted)] text-[var(--ie-ink)]"
+                : "text-[var(--ie-subtle)]",
+              !stickerAsset && "opacity-30",
+            )}
+            onClick={() => stickerAsset && setAspectLock((v) => !v)}
+          >
+            <Link2 className="h-3.5 w-3.5" />
+          </button>
           <NumberChip
             label="高"
-            value={pos.h}
+            value={heightPx}
             min={8}
             max={8192}
             disabled={disabled}
             onChange={(h) =>
-              onChange(
-                patchLayerPositionFromPx(doc, layer.id, exportW, exportH, { h }),
-              )
+              stickerAsset
+                ? patchStickerHeight(h)
+                : onChange(patchLayerPositionFromPx(doc, layer.id, exportW, exportH, { h }))
             }
           />
         </div>
@@ -467,38 +608,85 @@ function InspectorBody({
 
       <Field label="位置">
         <div className="grid grid-cols-2 gap-2">
-          <NumberChip label="X" value={pos.x} min={0} max={exportW} disabled={disabled} onChange={(x) => patchPos({ x })} />
-          <NumberChip label="Y" value={pos.y} min={0} max={exportH} disabled={disabled} onChange={(y) => patchPos({ y })} />
+          <NumberChip
+            label="X"
+            value={stickerAsset ? Math.round(layer.nx * exportW) : pos.x}
+            min={0}
+            max={exportW}
+            disabled={disabled}
+            onChange={(x) =>
+              stickerAsset
+                ? onChange(patchLayerPositionFromPx(doc, layer.id, exportW, exportH, { x }))
+                : patchPos({ x })
+            }
+          />
+          <NumberChip
+            label="Y"
+            value={stickerAsset ? Math.round(layer.ny * exportH) : pos.y}
+            min={0}
+            max={exportH}
+            disabled={disabled}
+            onChange={(y) =>
+              stickerAsset
+                ? onChange(patchLayerPositionFromPx(doc, layer.id, exportW, exportH, { y }))
+                : patchPos({ y })
+            }
+          />
         </div>
       </Field>
 
       <Field label="排版">
         <div className="flex gap-0.5 rounded-lg bg-[var(--ie-cream-muted)] p-0.5">
-          {(
-            [
-              ["h-left", "横排左对齐"],
-              ["h-center", "横排居中"],
-              ["h-right", "横排右对齐"],
-              ["v-top", "竖排靠上"],
-              ["v-center", "竖排居中"],
-              ["v-bottom", "竖排靠下"],
-            ] as const
-          ).map(([id, title]) => (
-            <button
-              key={id}
-              type="button"
-              disabled={disabled}
-              title={title}
-              aria-label={title}
-              className={cn(
-                "flex h-8 flex-1 items-center justify-center rounded-md",
-                layout === id ? "bg-[var(--ie-cream)] text-[var(--ie-ink)] shadow-sm" : "text-[var(--ie-muted)]",
-              )}
-              onClick={() => setLayout(id)}
-            >
-              <LayoutLines mode={id} />
-            </button>
-          ))}
+          {stickerAsset
+            ? (
+                [
+                  ["left", "h-left", "左对齐"],
+                  ["center", "h-center", "水平居中"],
+                  ["right", "h-right", "右对齐"],
+                  ["top", "v-top", "顶对齐"],
+                  ["middle", "v-center", "垂直居中"],
+                  ["bottom", "v-bottom", "底对齐"],
+                ] as const
+              ).map(([align, glyph, title]) => (
+                <button
+                  key={align}
+                  type="button"
+                  disabled={disabled}
+                  title={title}
+                  aria-label={title}
+                  className="flex h-8 flex-1 items-center justify-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream)] hover:text-[var(--ie-ink)]"
+                  onClick={() =>
+                    onChange(applyStickerCanvasAlign(doc, layer.id, align, exportW, exportH))
+                  }
+                >
+                  <LayoutLines mode={glyph} />
+                </button>
+              ))
+            : (
+                [
+                  ["h-left", "横排左对齐"],
+                  ["h-center", "横排居中"],
+                  ["h-right", "横排右对齐"],
+                  ["v-top", "竖排靠上"],
+                  ["v-center", "竖排居中"],
+                  ["v-bottom", "竖排靠下"],
+                ] as const
+              ).map(([id, title]) => (
+                <button
+                  key={id}
+                  type="button"
+                  disabled={disabled}
+                  title={title}
+                  aria-label={title}
+                  className={cn(
+                    "flex h-8 flex-1 items-center justify-center rounded-md",
+                    layout === id ? "bg-[var(--ie-cream)] text-[var(--ie-ink)] shadow-sm" : "text-[var(--ie-muted)]",
+                  )}
+                  onClick={() => setLayout(id)}
+                >
+                  <LayoutLines mode={id} />
+                </button>
+              ))}
         </div>
       </Field>
 
@@ -514,6 +702,20 @@ function InspectorBody({
             onChange={(e) => patchExtras({ rotateDeg: clamp(Number(e.target.value) || 0, -180, 180) })}
           />
           <span className="text-[11px] text-[var(--ie-subtle)]">°</span>
+          <button
+            type="button"
+            disabled={disabled}
+            title="顺时针旋转 90°"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--ie-border-soft)] text-[var(--ie-ink)]"
+            onClick={() => {
+              let next = (extras.rotateDeg ?? 0) + 90;
+              while (next > 180) next -= 360;
+              while (next < -180) next += 360;
+              patchExtras({ rotateDeg: next });
+            }}
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+          </button>
           <button
             type="button"
             disabled={disabled}
@@ -555,42 +757,102 @@ function InspectorBody({
 
 function Header({
   title,
+  icon = "text",
+  previewSrc,
   disabled,
+  sticker,
+  locked,
+  onToggleLock,
+  onLayerUp,
+  onLayerDown,
   onDuplicate,
   onDelete,
 }: {
   title: string;
+  icon?: "text" | "image";
+  previewSrc?: string;
   disabled?: boolean;
+  sticker?: boolean;
+  locked?: boolean;
+  onToggleLock?: () => void;
+  onLayerUp?: () => void;
+  onLayerDown?: () => void;
   onDuplicate?: () => void;
   onDelete: () => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-[var(--ie-divider)] pb-2">
-      <div className="flex items-center gap-2">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--ie-border-soft)] bg-[var(--ie-cream-muted)] text-[var(--ie-ink)]">
-          <Type className="h-4 w-4" />
-        </span>
-        <span className="text-[13px] font-semibold text-[var(--ie-ink)]">{title}</span>
-      </div>
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          disabled={disabled || !onDuplicate}
-          title="创建副本"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)] disabled:opacity-40"
-          onClick={onDuplicate}
-        >
-          <Copy className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          disabled={disabled}
-          title="删除文字"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)] disabled:opacity-40"
-          onClick={onDelete}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+    <div className="space-y-2 border-b border-[var(--ie-divider)] pb-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          {previewSrc ? (
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--ie-border-soft)] bg-[var(--ie-cream-muted)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={previewSrc} alt="" className="h-full w-full object-contain" />
+            </span>
+          ) : (
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--ie-border-soft)] bg-[var(--ie-cream-muted)] text-[var(--ie-ink)]">
+              {icon === "image" ? <ImageIcon className="h-4 w-4" /> : <Type className="h-4 w-4" />}
+            </span>
+          )}
+          <span className="text-[13px] font-semibold text-[var(--ie-ink)]">{title}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {sticker ? (
+            <button
+              type="button"
+              disabled
+              title="替换素材（即将上线）"
+              className="rounded-lg bg-[#3d7eff] px-2.5 py-1 text-[11px] font-medium text-white opacity-60"
+            >
+              替换
+            </button>
+          ) : null}
+          <button
+            type="button"
+            disabled={disabled || !onToggleLock}
+            title={locked ? "解锁图层" : "锁定图层"}
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)] disabled:opacity-40"
+            onClick={onToggleLock}
+          >
+            {locked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
+          </button>
+          <button
+            type="button"
+            disabled={disabled || !onLayerUp}
+            title="上移一层"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)] disabled:opacity-40"
+            onClick={onLayerUp}
+          >
+            <ArrowUp className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled || !onLayerDown}
+            title="下移一层"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)] disabled:opacity-40"
+            onClick={onLayerDown}
+          >
+            <ArrowDown className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled || !onDuplicate}
+            title="创建副本"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)] disabled:opacity-40"
+            onClick={onDuplicate}
+          >
+            <Copy className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            disabled={disabled}
+            title="删除"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--ie-muted)] hover:bg-[var(--ie-cream-muted)] hover:text-[var(--ie-ink)] disabled:opacity-40"
+            onClick={onDelete}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
     </div>
   );

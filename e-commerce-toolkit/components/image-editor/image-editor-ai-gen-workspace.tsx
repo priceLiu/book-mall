@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { ImageEditorAiGenDisclaimer } from "@/components/image-editor/image-editor-ai-gen-disclaimer";
+import { ImageEditorTaskProgressBar } from "@/components/image-editor/image-editor-task-progress-bar";
 import { ImageEditorAiGenStyleModal } from "@/components/image-editor/image-editor-ai-gen-style-modal";
 import { ImageEditorAiGenStyleQuickTile } from "@/components/image-editor/image-editor-ai-gen-style-quick-tile";
 import { useDialogs } from "@/components/dialogs/dialog-provider";
@@ -30,12 +31,14 @@ import {
   resolveAiGenStylePrompt,
   type AiGenStyleModel,
 } from "@/lib/image-editor-ai-gen-style-models";
-import { fetchImageProcessingModels, submitImageProcessingEdit } from "@/lib/ecom-image-processing-api";
+import { submitImageProcessingEdit } from "@/lib/ecom-image-processing-api";
 import { isEcomUnauthorizedError } from "@/lib/ecom-auth";
 import { ecomMediaFetchUrl } from "@/lib/ecom-media-download";
+import { messageFromImageProcessingError } from "@/lib/ecom-image-processing-client-error";
+import { useImageEditorSimulatedProgress } from "@/lib/use-image-editor-simulated-progress";
 import { cn } from "@/lib/utils";
 
-const FALLBACK_MODEL = "doubao-seedream-5-0-lite";
+const IMAGE_EDITOR_GEN_MODEL = "doubao-seedream-5-5";
 
 type Props = {
   /** 画布当前图，可选作参考图 */
@@ -71,7 +74,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
   const { alert } = useDialogs();
   const refInputRef = useRef<HTMLInputElement>(null);
 
-  const [model, setModel] = useState(FALLBACK_MODEL);
+  const model = IMAGE_EDITOR_GEN_MODEL;
   const [prompt, setPrompt] = useState("");
   const [styleKey, setStyleKey] = useState<string>(IMAGE_EDITOR_AI_GEN_FEATURED_IDS[0]);
   const [quickStyleIds, setQuickStyleIds] = useState<string[]>(() => [...IMAGE_EDITOR_AI_GEN_FEATURED_IDS]);
@@ -80,23 +83,10 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
   const [refDataUrl, setRefDataUrl] = useState<string | null>(null);
   const [refPreview, setRefPreview] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const { progress, markComplete } = useImageEditorSimulatedProgress(running);
   const [results, setResults] = useState<string[]>([]);
   const [selected, setSelected] = useState(0);
   const [stylesOpen, setStylesOpen] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetchImageProcessingModels()
-      .then((data) => {
-        if (cancelled) return;
-        const key = data.defaults?.imageGenerator?.trim();
-        if (key) setModel(key);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const pickRefFile = () => refInputRef.current?.click();
 
@@ -167,6 +157,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
       });
       const urls = res.imageUrls.filter(Boolean);
       if (urls.length === 0) throw new Error("未获得生成结果");
+      markComplete();
       setResults(urls);
       setSelected(0);
     } catch (e) {
@@ -182,7 +173,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
     } finally {
       setRunning(false);
     }
-  }, [alert, aspect, imageCount, model, prompt, refDataUrl, styleKey]);
+  }, [alert, aspect, imageCount, markComplete, model, prompt, refDataUrl, styleKey]);
 
   const currentUrl = results[selected] ?? null;
 
@@ -305,12 +296,12 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
               className="flex w-full items-center gap-3 rounded-xl border border-[var(--ie-border-soft)] bg-white px-3 py-2.5 text-left disabled:opacity-50"
               onClick={pickRefFile}
             >
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-dashed border-[#93c5fd] bg-[#eff6ff]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-dashed border-[#1d1d1f]/25 bg-[var(--ie-cream)]">
                 {refPreview ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={refPreview} alt="" className="h-full w-full rounded-lg object-cover" />
                 ) : (
-                  <Plus className="h-5 w-5 rounded-full border border-[#93c5fd] p-0.5 text-[#3b82f6]" aria-hidden />
+                  <Plus className="h-5 w-5 rounded-full border border-[#1d1d1f]/40 p-0.5 text-[#1d1d1f]" aria-hidden />
                 )}
               </span>
               <span className="min-w-0 flex-1 text-[13px] text-[var(--ie-ink)]">选择参考图</span>
@@ -320,7 +311,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
               <button
                 type="button"
                 disabled={running}
-                className="mt-1.5 w-full text-left text-[11px] text-[#0071e3] hover:underline disabled:opacity-40"
+                className="mt-1.5 w-full text-left text-[11px] text-[#1d1d1f] hover:underline disabled:opacity-40"
                 onClick={() => void useCanvasAsRef()}
               >
                 使用当前画布图片作参考
@@ -344,7 +335,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
               <span className="text-[13px] font-medium text-[var(--ie-ink)]">选择风格</span>
               <button
                 type="button"
-                className="text-[12px] text-[#0071e3]"
+                className="text-[12px] text-[#1d1d1f]"
                 onClick={() => setStylesOpen(true)}
               >
                 查看更多
@@ -380,7 +371,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
                     className={cn(
                       "flex flex-col items-center gap-1 rounded-lg border px-1 py-2 text-[11px] disabled:opacity-50",
                       on
-                        ? "border-[#0071e3] bg-white text-[#0071e3]"
+                        ? "border-[#1d1d1f] bg-white text-[#1d1d1f]"
                         : "border-transparent bg-[var(--ie-cream-muted)] text-[var(--ie-ink)]",
                     )}
                     onClick={() => setAspect(item.id)}
@@ -406,7 +397,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
                     className={cn(
                       "h-9 rounded-lg border text-[13px] disabled:opacity-50",
                       on
-                        ? "border-[#0071e3] bg-white font-medium text-[#0071e3]"
+                        ? "border-[#1d1d1f] bg-white font-medium text-[#1d1d1f]"
                         : "border-transparent bg-[var(--ie-cream-muted)] text-[var(--ie-ink)]",
                     )}
                     onClick={() => setImageCount(n)}
@@ -432,10 +423,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
               onClick={() => void generate()}
             >
               {running ? (
-                <>
-                  <Loader2 className="mr-1.5 h-4 w-4 shrink-0 animate-spin" aria-hidden />
-                  生成中…
-                </>
+                "生成中…"
               ) : (
                 <>
                   <Sparkles className="mr-1.5 h-4 w-4 shrink-0" aria-hidden />
@@ -448,7 +436,9 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
         </div>
       </aside>
 
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--ie-cream-deep)] p-4">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-[var(--ie-cream-deep)]">
+        {running ? <ImageEditorTaskProgressBar label="正在生成" progress={progress} /> : null}
+        <div className="relative flex min-h-0 flex-1 flex-col p-4">
         {currentUrl ? (
           <>
             <div className="relative mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col items-center justify-center">
@@ -497,7 +487,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
                     type="button"
                     className={cn(
                       "h-16 w-16 overflow-hidden rounded-lg border-2",
-                      idx === selected ? "border-[#0071e3]" : "border-transparent opacity-70 hover:opacity-100",
+                      idx === selected ? "border-[#1d1d1f]" : "border-transparent opacity-70 hover:opacity-100",
                     )}
                     onClick={() => setSelected(idx)}
                   >
@@ -509,17 +499,13 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
             ) : null}
           </>
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-[var(--ie-muted)]">
-            {running ? (
-              <>
-                <Loader2 className="h-8 w-8 animate-spin text-[#0071e3]" aria-hidden />
-                <p className="text-sm">正在生成…</p>
-              </>
-            ) : (
-              <p className="text-sm">填写提示词并点击「立即生成」，结果将显示在右侧</p>
-            )}
+          <div className="flex flex-1 flex-col items-center justify-center text-center text-[var(--ie-muted)]">
+            <p className="text-sm">
+              {running ? "生成完成后将在此展示" : "填写提示词并点击「立即生成」，结果将显示在右侧"}
+            </p>
           </div>
         )}
+        </div>
       </div>
 
       <ImageEditorAiGenStyleModal
