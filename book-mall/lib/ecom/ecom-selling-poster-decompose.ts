@@ -14,21 +14,32 @@ import {
 import { prisma } from "@/lib/prisma";
 
 /** 改提示词后递增，旧拆层结果视为过期并重拆。 */
-export const SELLING_DECOMPOSE_PROMPT_REV = 2;
+export const SELLING_DECOMPOSE_PROMPT_REV = 3;
 
 export const SELLING_DECOMPOSE_PROMPT =
-  "这是商品海报的像素分层，只分离画面里已经有的内容，不要根据文案新画人物、身体或场景。将图片进行精确图层分离。按图里实际有的元素拆开，没有的不要造。每个图层的名称必须以类型开头，类型只能是「文字」「图片」「背景」。画面上每一行可见文字都必须单独一层，名称写成「文字:」加上这一行的原字，不要改字、不要翻译、不要写成说明。包括大标题、副标题、英文口号、底部卖点、小字说明，以及圆章、胶囊、角标、色块里面的字。字和托底分开：圆、胶囊、色块、描边只写成「图片:」并只保留形状，字不要画进色块或图片。产品、装饰写成「图片:」。底图只写「背景」，背景里不得残留任何文字、角标或卖点句。禁止把多行文案合成一张图片，禁止因为字小或贴在底部就留在背景里。每个色块单独一层。每个标记单独一层（勾、圆点、圆环、星、编号），不要画进色块。";
+  "这是商品海报的像素分层，只分离画面里已经有的内容，不要新画人物或场景。每一层必须先判定类型，类型只能是「文字」「图片」「背景」，并且写在名称最前面。文字层是画面上能读到的一行字，名称写成「文字:」加上原字，不要改字、不要写成说明。图片层是照片、产品、色块、圆章、装饰，名称写成「图片:」加上这层是什么；给照片起的说明也属于图片，例如「图片:西瓜实拍」，不能写成「文字:」。背景层名称只写「背景」，里面不要留文字和产品。字和托底分开，每一行字单独一层。";
 
-/** 输出被内容安全误判时换用的短提示，仍要求文字单独成层。 */
+/** 输出被内容安全误判时换用的短提示，类型规则与主提示相同。 */
 const SELLING_DECOMPOSE_PROMPT_SAFE =
-  "商品海报像素分层，只分离已有像素，文案是商品口号，不要新画人物或身体。每一行原有文字单独一层，名称用「文字:」加原字，含标题、英文、角标和底部卖点。色块、圆章、产品为「图片:」，字不要画进图片。底图为「背景」，背景里不要留字。";
+  "商品海报像素分层，不要新画人物。每一层名称必须以类型开头：画面上的一行字写成「文字:原字」；照片、产品、色块、圆章写成「图片:说明」，照片说明不能写成文字；底图只写「背景」。";
 
 const PENDING_MS = 8 * 60 * 1000;
 
 export type SellingDecomposeRole = "background" | "block" | "mark" | "text";
 
+/** 模型在图层名里声明的类型。右栏只读这个字段，不再按图层名猜。 */
+export type SellingDecomposeKind = "text" | "image" | "background";
+
+export function sellingDecomposeKindOf(role: SellingDecomposeRole): SellingDecomposeKind {
+  if (role === "text") return "text";
+  if (role === "background") return "background";
+  return "image";
+}
+
 export type SellingDecomposeLayer = {
   role: SellingDecomposeRole;
+  /** 与 role 对应的对外类型：文字 / 图片 / 背景 */
+  kind: SellingDecomposeKind;
   url: string;
   name: string;
   text: string;
@@ -81,8 +92,13 @@ function asPack(raw: unknown): SellingDecomposePack | null {
     const url = typeof layer.url === "string" ? layer.url : "";
     if (role !== "background" && role !== "block" && role !== "mark" && role !== "text") continue;
     if (!url && role !== "mark" && role !== "text") continue;
+    const kind =
+      layer.kind === "text" || layer.kind === "image" || layer.kind === "background"
+        ? layer.kind
+        : sellingDecomposeKindOf(role);
     layers.push({
       role,
+      kind,
       url,
       name: typeof layer.name === "string" ? layer.name : "",
       text: typeof layer.text === "string" ? layer.text : "",
@@ -231,7 +247,7 @@ function markText(name: string): string {
   return "✓";
 }
 
-/** 模型按约定在名称前标明类型。有标记就直接用，不再用关键词改判。 */
+/** 只认模型写在名称最前面的类型。有标记就直接用，不再按正文改判。 */
 function readModelLayerKind(name: string): { role: SellingDecomposeRole; text: string; name: string } | null {
   const text = name.match(/^(?:文字|文本)\s*[:：]\s*(.*)$/);
   if (text) {
@@ -265,26 +281,23 @@ function classifySellingLayer(
   const trimmed = name.trim();
   const marked = readModelLayerKind(trimmed);
   if (marked) return marked;
-  if (!trimmed) {
-    if (fallback === "text" || fallback === "mark") return { role: "block", text: "", name: trimmed };
-    return { role: fallback, text: "", name: trimmed };
-  }
-  if (/背景/.test(trimmed)) return { role: "background", text: "", name: trimmed };
-  if (unlabeledLayerIsPicture(trimmed)) return { role: "block", text: "", name: trimmed };
-  if (/圆环|空心圆/.test(trimmed) && !/勾|对号|对勾/.test(trimmed)) return { role: "mark", text: "○", name: trimmed };
-  if (/勾|对号|对勾|标记|圆点|星|编号/.test(trimmed) && trimmed.length <= 8) {
-    return { role: "mark", text: markText(trimmed), name: trimmed };
-  }
-  if (trimmed.length <= 48 && /[\u4e00-\u9fffA-Za-z0-9]/.test(trimmed) && !/图层|元素|分离|拆分/.test(trimmed)) {
-    return { role: "text", text: trimmed, name: trimmed };
-  }
-  return { role: "block", text: "", name: trimmed };
+  if (fallback === "text") return { role: "text", text: trimmed, name: trimmed };
+  if (fallback === "background") return { role: "background", text: "", name: trimmed || "背景" };
+  if (fallback === "mark") return { role: "mark", text: trimmed || markText(trimmed), name: trimmed };
+  return { role: "block", text: "", name: trimmed || "图片" };
 }
 
 function normalizePack(pack: SellingDecomposePack): SellingDecomposePack {
   const classified = pack.layers.map((layer) => {
     const next = classifySellingLayer(layer.name, layer.role);
-    return { ...layer, role: next.role, text: next.text, name: next.name || layer.name };
+    const role = next.role;
+    return {
+      ...layer,
+      role,
+      kind: sellingDecomposeKindOf(role),
+      text: next.text,
+      name: next.name || layer.name,
+    };
   });
   const hasNamedBackground = classified.some((layer) => layer.name.trim() && layer.role === "background");
   const layers = classified.filter((layer) => {
@@ -365,6 +378,7 @@ async function liftChecks(pack: SellingDecomposePack, posterId: string): Promise
       layers.push({ ...layer, url, name: layer.name.replace(/对勾|勾/g, "") || "色块" });
       layers.push({
         role: "mark",
+        kind: "image",
         url: "",
         name: "勾",
         text: "✓",
@@ -692,6 +706,7 @@ function toPack(
     return [
       {
         role: role.role,
+        kind: sellingDecomposeKindOf(role.role),
         url: layer.url,
         name: role.name || name,
         text: role.text,
@@ -948,6 +963,7 @@ async function packFromLocalPieces(posterId: string, file: Buffer): Promise<Sell
       : "";
     layers.push({
       role: piece.role,
+      kind: sellingDecomposeKindOf(piece.role),
       url,
       name: piece.name,
       text: piece.text,

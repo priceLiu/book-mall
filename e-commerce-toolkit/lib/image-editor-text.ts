@@ -77,6 +77,8 @@ export type ImageEditorTextLayerExtras = {
   decomposePaintIndex?: number;
   /** 拆层模型经归类后的类型。文字进文字属性，其余进图片属性 */
   decomposeRole?: "background" | "block" | "mark" | "text";
+  /** 模型在拆层时声明的类型。右栏只认这个字段。 */
+  decomposeKind?: "text" | "image" | "background";
   /** 拆层时模型给出的图层名 */
   decomposeName?: string;
   /** 拆层记下的正文。未双击前仍显示原图切图 */
@@ -751,6 +753,9 @@ export function isImageEditorStickerAsset(extras: ImageEditorTextLayerExtras | u
 const POSTER_IMAGE_LAYER_NAME =
   /人物|人像|肖像|照片|图片|模特|主体|产品|商品|女生|男生|女孩|男孩|女性|男性|美女|女子|男子|宠物|动物|背景|装饰|贴纸|图标|色块|手势|半身|全身|主视觉|封面|衣服|服装|上衣|卫衣|外套|裙子|裤子|鞋子|头发|脸部|面部|室内|室外|场景|房间|墙面|手表|手臂|手部/;
 
+/** 模型给照片起的说明，例如「西瓜实拍群像」，不是海报上的那句字。 */
+const POSTER_PHOTO_DESCRIPTION = /实拍|群像|特写|俯拍|仰拍|静物|主图|产品图|实物|近景|远景|堆叠|平铺/;
+
 /** 模型给图层起的说明，不是画面上的那句字。 */
 export function posterStoredCopyLooksLikeDescription(text: string | undefined): boolean {
   const value = text?.trim() ?? "";
@@ -778,6 +783,7 @@ export function posterLayerNameIsPicture(name: string | undefined): boolean {
   if (!value) return false;
   if (/^(?:文字|文本)\s*[:：]/.test(value)) return false;
   if (/^(?:图片|图像|照片)\s*[:：]/.test(value)) return true;
+  if (POSTER_PHOTO_DESCRIPTION.test(value)) return true;
   if (/(主体|手持|人像|照片|半身|全身)/.test(value)) return true;
   if (/的/.test(value) && POSTER_IMAGE_LAYER_NAME.test(value)) return true;
   if (!POSTER_IMAGE_LAYER_NAME.test(value)) return false;
@@ -788,11 +794,13 @@ export function posterLayerNameIsPicture(name: string | undefined): boolean {
   return /^[白红粉黑蓝黄绿紫橙灰金银亮暗深浅大小新旧色]+$/.test(rest);
 }
 
-/** 右栏：人物、照片、衣服、背景走图片栏；「艺考生」这类正文走文字栏。 */
+/** 右栏只看模型声明的类型：文字进文字栏，图片和背景进图片栏。 */
 export function imageEditorLayerInspectorKind(
   extras: ImageEditorTextLayerExtras | undefined,
 ): "text" | "image" {
   if (!extras) return "text";
+  if (extras.decomposeKind === "image" || extras.decomposeKind === "background") return "image";
+  if (extras.decomposeKind === "text") return "text";
   const pictureName =
     posterLayerNameIsPicture(extras.decomposeName) || posterLayerNameIsPicture(extras.decomposeText);
   if (extras.decomposeRole === "background" || extras.assetKind === "sticker" || pictureName) return "image";

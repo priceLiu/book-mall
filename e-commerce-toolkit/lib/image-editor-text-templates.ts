@@ -407,6 +407,7 @@ export function placeOriginalSellingPoster(
 
 export type SellingPosterDecomposeLayer = {
   role: "background" | "block" | "mark" | "text";
+  kind?: "text" | "image" | "background";
   url: string;
   name?: string;
   text: string;
@@ -501,6 +502,7 @@ export function replaceSellingGroupWithDecompose(
         ...(posterId ? { sellingPosterId: posterId } : {}),
         sellingDecomposed: true,
         decomposeRole: piece.role,
+        decomposeKind: piece.kind ?? (piece.role === "text" ? "text" : piece.role === "background" ? "background" : "image"),
         ...(piece.name ? { decomposeName: piece.name } : {}),
         ...(piece.role === "text" && piece.text.trim() ? { decomposeText: piece.text.trim() } : {}),
         posterPlaceNx: originNx,
@@ -684,6 +686,7 @@ export function placePosterTemplateFromDecompose(
         sellingPosterId: input.posterId,
         sellingDecomposed: true,
         decomposeRole: piece.role,
+        decomposeKind: piece.kind ?? (piece.role === "text" ? "text" : piece.role === "background" ? "background" : "image"),
         ...(piece.name ? { decomposeName: piece.name } : {}),
         ...(piece.role === "text" && piece.text.trim() ? { decomposeText: piece.text.trim() } : {}),
         decomposePaintIndex: paintIndex,

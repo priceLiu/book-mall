@@ -8,6 +8,7 @@ export type SellingPosterDecomposePack = {
   promptRev?: number;
   layers: Array<{
     role: "background" | "block" | "mark" | "text";
+    kind?: "text" | "image" | "background";
     url: string;
     name: string;
     text: string;
@@ -143,7 +144,7 @@ async function pollPack(posterId: string): Promise<SellingPosterDecomposePack> {
   throw new Error("拆分仍在进行，请稍后再点取消组合");
 }
 
-const SELLING_DECOMPOSE_PROMPT_REV = 2;
+const SELLING_DECOMPOSE_PROMPT_REV = 3;
 
 function packNeedsFreshSplit(pack: SellingPosterDecomposePack): boolean {
   if (pack.promptRev !== SELLING_DECOMPOSE_PROMPT_REV) return true;
