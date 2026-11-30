@@ -64,6 +64,8 @@ type Props = {
   correctionCss?: string;
   /** 按住对比时显示的原图。和当前图不同才切换。 */
   compareUrl?: string | null;
+  /** 未合并叠层等场景下禁用对比 */
+  compareDisabled?: boolean;
   naturalWidth: number;
   naturalHeight: number;
   canvasWidth: number;
@@ -199,6 +201,7 @@ export function ImageEditorCanvasStage({
   filterStyle,
   correctionCss,
   compareUrl,
+  compareDisabled = false,
   naturalWidth,
   naturalHeight,
   canvasWidth,
@@ -270,6 +273,7 @@ export function ImageEditorCanvasStage({
   };
 
   const startCompare = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (compareDisabled || !compareUrl) return;
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -1446,17 +1450,23 @@ export function ImageEditorCanvasStage({
           >
             {compareHint || comparing ? (
               <div className="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 z-[80] -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--ie-ink)] px-2.5 py-1 text-[11px] text-[var(--ie-cream)] shadow-md">
-                长按查看原图
+                {compareDisabled
+                  ? "请先合并图层后再对比"
+                  : !compareUrl
+                    ? "暂无可对比的原图"
+                    : "长按查看原图"}
                 <span className="absolute left-1/2 top-full -translate-x-1/2 border-x-[5px] border-t-[5px] border-x-transparent border-t-[var(--ie-ink)]" />
               </div>
             ) : null}
             <button
               type="button"
+              disabled={compareDisabled || !compareUrl}
               className={cn(
                 "inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] text-[var(--ie-ink)] shadow-sm",
                 comparing
                   ? "border-[var(--ie-border)] bg-[var(--ie-cream-muted)]"
                   : "border-[var(--ie-border-soft)] bg-[var(--ie-cream)]",
+                (compareDisabled || !compareUrl) && "cursor-not-allowed opacity-40",
               )}
               onPointerDown={startCompare}
               onPointerUp={endCompare}

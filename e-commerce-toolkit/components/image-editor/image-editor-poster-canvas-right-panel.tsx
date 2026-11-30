@@ -20,6 +20,7 @@ type Props = {
   onHeight: (v: number) => void;
   onToggleLock: () => void;
   onRequestResizeTool?: () => void;
+  onOpenBackgroundLibrary?: () => void;
 };
 
 export function ImageEditorPosterCanvasRightPanel({
@@ -32,6 +33,7 @@ export function ImageEditorPosterCanvasRightPanel({
   onHeight,
   onToggleLock,
   onRequestResizeTool,
+  onOpenBackgroundLibrary,
 }: Props) {
   const { toast } = useDialogs();
   const [bgTab, setBgTab] = useState<BgTab>("image");
@@ -212,9 +214,7 @@ export function ImageEditorPosterCanvasRightPanel({
               type="button"
               disabled={disabled}
               className="w-full rounded-lg border border-[var(--ie-border-soft)] bg-white py-1.5 text-[11px] text-[var(--ie-ink)] hover:bg-[var(--ie-cream-muted)] disabled:opacity-40"
-              onClick={() =>
-                toast({ title: "即将上线", message: "背景库接入中。", variant: "default" })
-              }
+              onClick={() => onOpenBackgroundLibrary?.()}
             >
               从背景库选择
             </button>

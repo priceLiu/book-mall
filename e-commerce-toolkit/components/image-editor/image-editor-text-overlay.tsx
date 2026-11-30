@@ -679,20 +679,18 @@ export function ImageEditorTextOverlay({
             markLayerId == null &&
             !editingLayerId;
           const markActive = markLayerId === layer.id && !editing;
-          const showHoverChrome = hovered && !editing && !inSelectedGroup;
-          const showHoverTip = showHoverChrome && !layerExtras?.posterSrc;
           const showSelectedChrome =
             (selected || editing) && !inSelectedGroup && !markActive;
-          const showLayerRing = showHoverChrome || showSelectedChrome;
+          const showHoverChrome = hovered && !editing && !inSelectedGroup && !selected;
+          const showHoverTip = showHoverChrome && !layerExtras?.posterSrc;
           const primary = selectedLayerId === layer.id;
           const showToolbar =
             !inSelectedGroup &&
             !markActive &&
             !editing &&
             !disabled &&
-            (coordinatesFillFrame
-              ? hovered
-              : primary && (hovered || selected));
+            primary &&
+            (hovered || selected);
           const layerLocked = Boolean(layerExtras?.locked);
           const showHandles =
             primary &&
@@ -700,7 +698,7 @@ export function ImageEditorTextOverlay({
             !inSelectedGroup &&
             !markActive &&
             !layerLocked &&
-            (!coordinatesFillFrame || hovered);
+            (selected || hovered);
           const flower = imageEditorFlowerStyle(layerExtras?.flowerId, fontPx);
           const effect = flower ? null : imageEditorTextEffectStyle(layerExtras?.effectId, fontPx);
           const adjust = imageEditorTextAdjustStyle(layer, layerExtras, scaleToExport);
@@ -756,7 +754,8 @@ export function ImageEditorTextOverlay({
               data-group-id={layerExtras?.groupId}
               className={cn(
                 "absolute",
-                showLayerRing && "ring-2 ring-[#3d7eff]/85",
+                showSelectedChrome && "ring-2 ring-[var(--ie-ink)]",
+                showHoverChrome && "ring-2 ring-[#3d7eff]/85",
               )}
               style={{
                 left: 0,
@@ -778,9 +777,6 @@ export function ImageEditorTextOverlay({
               }}
               onMouseEnter={() => {
                 setHoveredLayerId(layer.id);
-                if (coordinatesFillFrame && !disabled && selectedLayerId !== layer.id) {
-                  onSelectLayer(layer.id);
-                }
               }}
               onMouseLeave={(e) => {
                 const next = e.relatedTarget;

@@ -2,7 +2,20 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronDown, Cloud, Download, PanelLeft, PanelRight, Redo2, Undo2, Upload } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  Cloud,
+  Combine,
+  Download,
+  PanelLeft,
+  PanelRight,
+  Redo2,
+  Save,
+  Undo2,
+  Upload,
+} from "lucide-react";
+import type { ImageEditorExportFormat } from "@/lib/image-editor-export";
 import { useState, type ReactNode } from "react";
 
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
@@ -17,6 +30,9 @@ type Props = {
   onOpenFile: () => void;
   onDownload: () => void;
   onOpenNewTab: () => void;
+  onMergeLayers?: () => void | Promise<void>;
+  onExport?: (format: ImageEditorExportFormat, intent: "save" | "download") => void | Promise<void>;
+  hasOverlayLayers?: boolean;
   leftCollapsed: boolean;
   rightCollapsed: boolean;
   panelsDisabled?: boolean;
@@ -37,6 +53,9 @@ export function ImageEditorHeader({
   onOpenFile,
   onDownload,
   onOpenNewTab,
+  onMergeLayers,
+  onExport,
+  hasOverlayLayers = false,
   leftCollapsed,
   rightCollapsed,
   onToggleLeft,
@@ -51,14 +70,7 @@ export function ImageEditorHeader({
 
   return (
     <header className="relative flex shrink-0 flex-wrap items-center gap-3 border-b border-[var(--ie-border-soft)] bg-[var(--ie-cream)] px-3 py-2 lg:px-4">
-      <PanelSideSwitch
-        leftCollapsed={leftCollapsed}
-        rightCollapsed={rightCollapsed}
-        onToggleLeft={onToggleLeft}
-        onToggleRight={onToggleRight}
-        disabled={panelsDisabled}
-      />
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
         <span className="text-[13px] font-semibold text-[var(--ie-ink)]">电商设计室</span>
         <div className="hidden items-center gap-1 md:flex">
           <WorkspaceSwitchLink
@@ -80,6 +92,13 @@ export function ImageEditorHeader({
             海报设计
           </WorkspaceSwitchLink>
         </div>
+        <PanelSideSwitch
+          leftCollapsed={leftCollapsed}
+          rightCollapsed={rightCollapsed}
+          onToggleLeft={onToggleLeft}
+          onToggleRight={onToggleRight}
+          disabled={panelsDisabled}
+        />
       </div>
 
       <div className="min-w-2 flex-1" aria-hidden />
@@ -93,6 +112,27 @@ export function ImageEditorHeader({
           {savedLabel}
         </span>
       ) : null}
+
+      <div className="flex shrink-0 items-center gap-1">
+        <HeaderToolBtn
+          label="合并"
+          icon={Combine}
+          disabled={panelsDisabled || !hasOverlayLayers || !onMergeLayers}
+          onClick={() => void onMergeLayers?.()}
+        />
+        <ExportFormatMenu
+          label="保存"
+          icon={Save}
+          disabled={!canDownload || !onExport}
+          onPick={(format) => void onExport?.(format, "save")}
+        />
+        <ExportFormatMenu
+          label="下载"
+          icon={Download}
+          disabled={!canDownload || !onExport}
+          onPick={(format) => void onExport?.(format, "download")}
+        />
+      </div>
 
       <div className="relative">
         <button
@@ -160,7 +200,7 @@ function PanelSideSwitch({
     <div
       role="group"
       aria-label="侧栏开关"
-      className="absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-lg border border-[var(--ie-border)] bg-[var(--ie-cream)] shadow-[0_1px_0_#fff,0_1px_2px_rgba(42,36,32,0.12)]"
+      className="flex shrink-0 overflow-hidden rounded-lg border border-[var(--ie-border)] bg-[var(--ie-cream)] shadow-[0_1px_0_#fff,0_1px_2px_rgba(42,36,32,0.12)]"
     >
       <SideSwitchButton
         pressed={leftCollapsed}
@@ -252,6 +292,94 @@ function WorkspaceSwitchLink({
     >
       {children}
     </Link>
+  );
+}
+
+function HeaderToolBtn({
+  label,
+  icon: Icon,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  icon: typeof Combine;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-lg border border-[var(--ie-border-soft)] px-2 py-1 text-[12px] text-[var(--ie-ink)] hover:bg-[var(--ie-cream-muted)] disabled:opacity-40",
+      )}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      {label}
+    </button>
+  );
+}
+
+function ExportFormatMenu({
+  label,
+  icon: Icon,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  icon: typeof Save;
+  disabled?: boolean;
+  onPick: (format: ImageEditorExportFormat) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const items: { format: ImageEditorExportFormat; title: string; hint?: string }[] = [
+    { format: "jpg", title: "JPG", hint: "白底实底，适合传稿" },
+    { format: "png", title: "PNG", hint: "透明与清晰边缘" },
+    { format: "psd", title: "PSD", hint: "分层，可导入 Photoshop" },
+  ];
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        disabled={disabled}
+        className="inline-flex items-center gap-1 rounded-lg border border-[var(--ie-border-soft)] px-2 py-1 text-[12px] text-[var(--ie-ink)] hover:bg-[var(--ie-cream-muted)] disabled:opacity-40"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        {label}
+        <ChevronDown className="h-3 w-3 text-[var(--ie-subtle)]" aria-hidden />
+      </button>
+      {open ? (
+        <>
+          <button
+            type="button"
+            className="fixed inset-0 z-[80] cursor-default"
+            aria-label="关闭菜单"
+            onClick={() => setOpen(false)}
+          />
+          <div className="absolute right-0 top-full z-[90] mt-1 min-w-[11.5rem] rounded-xl border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] py-1 shadow-lg">
+            {items.map((item) => (
+              <button
+                key={item.format}
+                type="button"
+                className="flex w-full flex-col items-start px-3 py-2 text-left hover:bg-[var(--ie-cream-muted)]"
+                onClick={() => {
+                  setOpen(false);
+                  onPick(item.format);
+                }}
+              >
+                <span className="text-[12px] font-medium text-[var(--ie-ink)]">{item.title}</span>
+                {item.hint ? (
+                  <span className="text-[10px] text-[var(--ie-subtle)]">{item.hint}</span>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 

@@ -17,6 +17,11 @@ export type PsdRgbaLayer = {
   rgba: Uint8ClampedArray;
 };
 
+export type PsdRgbaLayerPlacement = PsdRgbaLayer & {
+  left: number;
+  top: number;
+};
+
 class Bin {
   private readonly parts: Uint8Array[] = [];
   private length = 0;
@@ -177,12 +182,13 @@ function rawChannel(pixels: Uint8Array): { bytes: Uint8Array; length: number } {
   return { bytes, length: bytes.length };
 }
 
-export function encodeCutoutPsd(layer: PsdRgbaLayer): Uint8Array {
-  const { width, height, rgba } = layer;
-  if (width < 1 || height < 1 || width > 30000 || height > 30000) {
-    throw new Error("图片尺寸超出 PSD 上限");
-  }
-  if (rgba.length < width * height * 4) throw new Error("抠图像素不完整");
+function buildPsdLayerSlice(layer: PsdRgbaLayerPlacement, layerIndex: number): {
+  record: Uint8Array;
+  channelData: Uint8Array;
+} {
+  const { width, height, rgba, left, top, name } = layer;
+  if (width < 1 || height < 1) throw new Error("图层尺寸无效");
+  if (rgba.length < width * height * 4) throw new Error("图层的像素不完整");
 
   const channels = [
     { id: 0, pixels: plane(rgba, width, height, 0) },
@@ -191,27 +197,28 @@ export function encodeCutoutPsd(layer: PsdRgbaLayer): Uint8Array {
     { id: -1, pixels: plane(rgba, width, height, 3) },
   ].map((item) => ({ id: item.id, ...rawChannel(item.pixels) }));
 
-  const luni = tagged("luni", unicodeString(layer.name || "抠图"));
+  const displayName = name || `Layer ${layerIndex + 1}`;
+  const luni = tagged("luni", unicodeString(displayName));
   const lyid = tagged("lyid", (() => {
     const id = new Uint8Array(4);
-    new DataView(id.buffer).setUint32(0, 1);
+    new DataView(id.buffer).setUint32(0, layerIndex + 1);
     return id;
   })());
-  const name = pascalName("cutout");
+  const pascal = pascalName(displayName.slice(0, 32));
   const mask = new Uint8Array(4);
   const blend = blendRanges();
   const extra = new Bin();
   extra.bytes(mask);
   extra.bytes(blend);
-  extra.bytes(name);
+  extra.bytes(pascal);
   extra.bytes(luni);
   extra.bytes(lyid);
 
   const record = new Bin();
-  record.i32(0);
-  record.i32(0);
-  record.i32(height);
-  record.i32(width);
+  record.i32(top);
+  record.i32(left);
+  record.i32(top + height);
+  record.i32(left + width);
   record.u16(channels.length);
   for (const channel of channels) {
     record.u16(channel.id < 0 ? 65536 + channel.id : channel.id);
@@ -221,7 +228,6 @@ export function encodeCutoutPsd(layer: PsdRgbaLayer): Uint8Array {
   record.ascii("norm");
   record.u8(255);
   record.u8(0);
-  // 规范写 bit 1 为可见。Photoshop 实际把 bit 1 当成隐藏，可见图层置 bit 3（Photoshop 5 及以后）。
   record.u8(0x08);
   record.u8(0);
   record.u32(extra.size());
@@ -230,10 +236,33 @@ export function encodeCutoutPsd(layer: PsdRgbaLayer): Uint8Array {
   const channelData = new Bin();
   for (const channel of channels) channelData.bytes(channel.bytes);
 
+  return { record: record.toUint8Array(), channelData: channelData.toUint8Array() };
+}
+
+export function encodeImageEditorPsd(opts: {
+  docWidth: number;
+  docHeight: number;
+  layers: PsdRgbaLayerPlacement[];
+  mergedCompositeRgba: Uint8ClampedArray;
+}): Uint8Array {
+  const { docWidth: width, docHeight: height, layers, mergedCompositeRgba } = opts;
+  if (width < 1 || height < 1 || width > 30000 || height > 30000) {
+    throw new Error("图片尺寸超出 PSD 上限");
+  }
+  if (!layers.length) throw new Error("缺少 PSD 图层");
+
+  const records = new Bin();
+  const allChannelData = new Bin();
+  for (let i = 0; i < layers.length; i += 1) {
+    const slice = buildPsdLayerSlice(layers[i]!, i);
+    records.bytes(slice.record);
+    allChannelData.bytes(slice.channelData);
+  }
+
   const layerBody = new Bin();
-  layerBody.u16(1);
-  layerBody.bytes(record.toUint8Array());
-  layerBody.bytes(channelData.toUint8Array());
+  layerBody.u16(layers.length);
+  layerBody.bytes(records.toUint8Array());
+  layerBody.bytes(allChannelData.toUint8Array());
   if (layerBody.size() % 2) layerBody.u8(0);
 
   const layerInfo = new Bin();
@@ -245,7 +274,7 @@ export function encodeCutoutPsd(layer: PsdRgbaLayer): Uint8Array {
   layerAndMask.u32(0);
 
   const resources = resolutionResource();
-  const merged = compositeRgb(rgba, width, height);
+  const merged = compositeRgb(mergedCompositeRgba, width, height);
 
   const file = new Bin();
   file.bytes(SIG_8BPS);
@@ -264,4 +293,14 @@ export function encodeCutoutPsd(layer: PsdRgbaLayer): Uint8Array {
   file.u16(0);
   for (const item of merged) file.bytes(item);
   return file.toUint8Array();
+}
+
+export function encodeCutoutPsd(layer: PsdRgbaLayer): Uint8Array {
+  const { width, height, rgba } = layer;
+  return encodeImageEditorPsd({
+    docWidth: width,
+    docHeight: height,
+    layers: [{ ...layer, left: 0, top: 0, name: layer.name || "抠图" }],
+    mergedCompositeRgba: rgba,
+  });
 }

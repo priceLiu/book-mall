@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 
 import { StoryboardTaskStatus } from "@/components/storyboard/storyboard-task-status";
-import { EcomButtonPrimary } from "@/components/ui/ecom-button";
+import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
 import {
   imageEditorLayerPanelRowSelected,
   type ImageEditorLayerPanelRow,
@@ -13,11 +13,16 @@ import type { ImageEditorTextLayerExtras } from "@/lib/image-editor-text";
 import type { EcomCopyOverlayLayer } from "@private/ecom-copy-overlay";
 import { cn } from "@/lib/utils";
 
+const POSTER_LAYER_PICK_BTN_CLASS =
+  "w-full rounded-lg border border-[var(--ie-border-soft)] bg-white py-1.5 text-[11px] font-medium text-[var(--ie-ink)] transition-colors hover:bg-[var(--ie-cream-muted)] disabled:opacity-40";
+
 export type ImageEditorPosterLayerEntry = {
   row: ImageEditorLayerPanelRow;
   prompt: string;
   editable: boolean;
   isBackground: boolean;
+  canPickFromAssets: boolean;
+  canPickFromBackgrounds: boolean;
 };
 
 type Props = {
@@ -34,6 +39,11 @@ type Props = {
   submitCount: number;
   layers: EcomCopyOverlayLayer[];
   extras: Record<string, ImageEditorTextLayerExtras>;
+  replacePending: Record<string, string>;
+  onOpenAssetPicker: (layerId: string) => void;
+  onOpenBackgroundPicker: (layerId: string) => void;
+  onClearReplacePending: (layerId: string) => void;
+  onApplyReplace: (layerId: string) => void;
 };
 
 export function ImageEditorPosterLayersSection({
@@ -50,6 +60,11 @@ export function ImageEditorPosterLayersSection({
   submitCount,
   layers,
   extras,
+  replacePending,
+  onOpenAssetPicker,
+  onOpenBackgroundPicker,
+  onClearReplacePending,
+  onApplyReplace,
 }: Props) {
   useEffect(() => {
     const activeEntry = entries.find((entry) =>
@@ -64,7 +79,10 @@ export function ImageEditorPosterLayersSection({
     const scrollId = activeEntry?.row.selectId ?? selectedLayerId;
     if (!scrollId) return;
     const el = document.querySelector<HTMLElement>(`[data-poster-layer-card="${scrollId}"]`);
-    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (!el) return;
+    const scrollParent = findVerticalScrollParent(el);
+    if (scrollParent && isElementVisibleInScrollContainer(el, scrollParent)) return;
+    el.scrollIntoView({ block: "nearest", behavior: "instant" });
   }, [entries, extras, layers, selectedLayerId, selectedLayerIds]);
 
   const list = entries.filter((e) => e.row.selectId);
@@ -94,7 +112,7 @@ export function ImageEditorPosterLayersSection({
           </div>
         ) : (
           <div className="space-y-2.5">
-            {list.map(({ row, prompt, editable, isBackground }) => {
+            {list.map(({ row, prompt, editable, isBackground, canPickFromAssets, canPickFromBackgrounds }) => {
               const id = row.selectId!;
               const selected = imageEditorLayerPanelRowSelected(
                 row,
@@ -104,6 +122,7 @@ export function ImageEditorPosterLayersSection({
                 selectedLayerIds,
               );
               const rowBusy = busy && editingLayerId === id;
+              const pendingSrc = replacePending[id]?.trim();
               return (
                 <div
                   key={row.key}
@@ -118,11 +137,11 @@ export function ImageEditorPosterLayersSection({
                     }
                   }}
                   className={cn(
-                    "rounded-xl border bg-white p-2.5 shadow-sm outline-none transition",
+                    "rounded-xl bg-white p-2.5 shadow-sm outline-none",
                     "focus-visible:ring-2 focus-visible:ring-[var(--ie-ink)]/15",
                     selected
                       ? "border-2 border-[var(--ie-ink)]"
-                      : "border-[var(--ie-border-soft)] hover:border-[var(--ie-border)]",
+                      : "border border-[var(--ie-border-soft)] transition-colors hover:border-[var(--ie-border)]",
                     disabled && "pointer-events-none opacity-50",
                   )}
                 >
@@ -156,9 +175,48 @@ export function ImageEditorPosterLayersSection({
                     </div>
                   </div>
 
-                  {isBackground ? (
-                    <p className="mt-2 text-[11px] text-[var(--ie-subtle)]">底图不可 AI 改层。</p>
-                  ) : editable ? (
+                  {canPickFromBackgrounds ? (
+                    <div className="mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
+                      <p className="text-[11px] text-[var(--ie-subtle)]">底图不可 AI 改层，可从背景库替换。</p>
+                      <button
+                        type="button"
+                        className={POSTER_LAYER_PICK_BTN_CLASS}
+                        disabled={busy || disabled}
+                        onClick={() => onOpenBackgroundPicker(id)}
+                      >
+                        从背景库选择
+                      </button>
+                      {pendingSrc ? (
+                        <PosterLayerReplacePending
+                          previewSrc={pendingSrc}
+                          disabled={busy || disabled}
+                          onCancel={() => onClearReplacePending(id)}
+                          onApply={() => onApplyReplace(id)}
+                        />
+                      ) : null}
+                    </div>
+                  ) : canPickFromAssets ? (
+                    <div className="mt-2 space-y-2" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className={POSTER_LAYER_PICK_BTN_CLASS}
+                        disabled={busy || disabled}
+                        onClick={() => onOpenAssetPicker(id)}
+                      >
+                        从资产库选择
+                      </button>
+                      {pendingSrc ? (
+                        <PosterLayerReplacePending
+                          previewSrc={pendingSrc}
+                          disabled={busy || disabled}
+                          onCancel={() => onClearReplacePending(id)}
+                          onApply={() => onApplyReplace(id)}
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {isBackground ? null : editable ? (
                     <div className="mt-2">
                       <label className="mb-1 block text-[10px] font-medium text-[var(--ie-muted)]">
                         修改描述
@@ -212,5 +270,62 @@ export function ImageEditorPosterLayersSection({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function findVerticalScrollParent(el: HTMLElement): HTMLElement | null {
+  let node: HTMLElement | null = el.parentElement;
+  while (node) {
+    const { overflowY } = getComputedStyle(node);
+    if (/(auto|scroll|overlay)/.test(overflowY) && node.scrollHeight > node.clientHeight) return node;
+    node = node.parentElement;
+  }
+  return null;
+}
+
+function isElementVisibleInScrollContainer(el: HTMLElement, container: HTMLElement): boolean {
+  const er = el.getBoundingClientRect();
+  const cr = container.getBoundingClientRect();
+  return er.top >= cr.top && er.bottom <= cr.bottom;
+}
+
+function PosterLayerReplacePending({
+  previewSrc,
+  disabled,
+  onCancel,
+  onApply,
+}: {
+  previewSrc: string;
+  disabled?: boolean;
+  onCancel: () => void;
+  onApply: () => void;
+}) {
+  return (
+    <div className="rounded-lg border border-dashed border-[var(--ie-border)] bg-[var(--ie-cream-muted)] p-2">
+      <div className="flex items-center gap-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={previewSrc}
+          alt=""
+          className="h-12 w-12 shrink-0 rounded-md border border-[var(--ie-border-soft)] bg-white object-cover"
+          draggable={false}
+        />
+        <p className="min-w-0 flex-1 text-[10px] leading-snug text-[var(--ie-muted)]">已选择，点击下方「应用」替换本层（位置与大小不变）</p>
+      </div>
+      <div className="mt-2 flex gap-2">
+        <EcomButtonPrimary
+          type="button"
+          size="sm"
+          className="flex-1 text-[11px]"
+          disabled={disabled}
+          onClick={onApply}
+        >
+          应用
+        </EcomButtonPrimary>
+        <EcomButtonSecondary type="button" size="sm" className="shrink-0 text-[11px]" disabled={disabled} onClick={onCancel}>
+          取消
+        </EcomButtonSecondary>
+      </div>
+    </div>
   );
 }
