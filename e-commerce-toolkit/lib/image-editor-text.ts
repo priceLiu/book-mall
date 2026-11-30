@@ -379,6 +379,36 @@ function sortLayersByPaintIndex(doc: ImageEditorTextDocument): ImageEditorTextDo
   return { ...doc, overlay: { ...doc.overlay, layers } };
 }
 
+function maxLayerPaintIndex(doc: ImageEditorTextDocument): number {
+  let max = 0;
+  for (const layer of doc.overlay.layers) {
+    const z = doc.extras[layer.id]?.decomposePaintIndex;
+    if (typeof z === "number") max = Math.max(max, z);
+  }
+  return max;
+}
+
+/** 将图层（及同组）叠到最前，便于海报拆层后仍能看见新加素材。 */
+export function imageEditorLayerStackIds(doc: ImageEditorTextDocument, layerId: string): string[] {
+  const groupId = doc.extras[layerId]?.groupId;
+  if (!groupId) return [layerId];
+  return doc.overlay.layers.filter((layer) => doc.extras[layer.id]?.groupId === groupId).map((layer) => layer.id);
+}
+
+export function bringImageEditorLayerToFront(doc: ImageEditorTextDocument, id: string): ImageEditorTextDocument {
+  return setImageEditorLayerPaintIndex(doc, id, maxLayerPaintIndex(doc) + 1);
+}
+
+export function bringImageEditorLayersToFront(doc: ImageEditorTextDocument, ids: string[]): ImageEditorTextDocument {
+  let next = doc;
+  for (const id of ids) {
+    if (next.overlay.layers.some((layer) => layer.id === id)) {
+      next = bringImageEditorLayerToFront(next, id);
+    }
+  }
+  return next;
+}
+
 /** 设置图层叠放顺序。数值越大越靠前。 */
 export function setImageEditorLayerPaintIndex(
   doc: ImageEditorTextDocument,

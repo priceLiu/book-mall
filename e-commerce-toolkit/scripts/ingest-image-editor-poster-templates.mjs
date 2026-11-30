@@ -6,6 +6,8 @@
  *     --html-file "../docs/海报/小红书 竖版视频封面.html" \
  *     --category social --preset social-video-v --label "竖版视频封面" \
  *     --width 1242 --height 1656
+ *
+ * 再次入库其它 preset 时会 **合并** 已有 `image-editor-poster-template-catalog.ts`，不覆盖其它分类。
  */
 import fs from "fs";
 import path from "path";
@@ -88,7 +90,47 @@ async function pool(items, worker, limit) {
   return results;
 }
 
+function readExistingBuckets() {
+  if (!fs.existsSync(CATALOG)) return [];
+  const src = fs.readFileSync(CATALOG, "utf8");
+  const anchor = "export const IMAGE_EDITOR_POSTER_TEMPLATE_BUCKETS";
+  const start = src.indexOf(anchor);
+  if (start < 0) return [];
+  const arrStart = src.indexOf("[", src.indexOf("=", start));
+  const arrEnd = src.indexOf("];\n\nexport function", arrStart);
+  if (arrStart < 0 || arrEnd < 0) return [];
+  try {
+    return JSON.parse(src.slice(arrStart, arrEnd + 1));
+  } catch {
+    return [];
+  }
+}
+
+function readDefaultPresetId(fallback) {
+  if (!fs.existsSync(CATALOG)) return fallback;
+  const m = fs.readFileSync(CATALOG, "utf8").match(/IMAGE_EDITOR_POSTER_DEFAULT_PRESET_ID = "([^"]+)"/);
+  return m?.[1] ?? fallback;
+}
+
+function mergeBuckets(existing, bucket) {
+  const rest = existing.filter((b) => b.presetId !== bucket.presetId);
+  return [...rest, bucket].sort((a, b) => {
+    if (a.categoryId !== b.categoryId) return a.categoryId.localeCompare(b.categoryId);
+    return a.presetId.localeCompare(b.presetId);
+  });
+}
+
 function writeCatalog(items) {
+  const newBucket = {
+    categoryId: CATEGORY,
+    presetId: PRESET,
+    label: LABEL,
+    width: WIDTH,
+    height: HEIGHT,
+    items,
+  };
+  const buckets = mergeBuckets(readExistingBuckets(), newBucket);
+  const defaultPresetId = readDefaultPresetId(PRESET);
   const body = `/** 海报设计模板库 · 由 ingest-image-editor-poster-templates.mjs 生成，勿手改 */
 import type { ImageEditorPosterFilterCategoryId } from "@/lib/image-editor-poster-filter-presets";
 
@@ -113,16 +155,7 @@ export type ImageEditorPosterTemplateBucket = {
 };
 
 export const IMAGE_EDITOR_POSTER_TEMPLATE_BUCKETS: ImageEditorPosterTemplateBucket[] = ${JSON.stringify(
-    [
-      {
-        categoryId: CATEGORY,
-        presetId: PRESET,
-        label: LABEL,
-        width: WIDTH,
-        height: HEIGHT,
-        items,
-      },
-    ],
+    buckets,
     null,
     2,
   )};
@@ -132,11 +165,11 @@ export function imageEditorPosterTemplatesForPreset(presetId: string): ImageEdit
   return bucket?.items ?? [];
 }
 
-export const IMAGE_EDITOR_POSTER_DEFAULT_PRESET_ID = "${PRESET}";
+export const IMAGE_EDITOR_POSTER_DEFAULT_PRESET_ID = "${defaultPresetId}";
 `;
 
   fs.writeFileSync(CATALOG, body);
-  console.log(`已写入 catalog ${items.length} 条 → ${CATALOG}`);
+  console.log(`已写入 catalog：${PRESET} ${items.length} 条，共 ${buckets.length} 个分类 → ${CATALOG}`);
 }
 
 async function main() {

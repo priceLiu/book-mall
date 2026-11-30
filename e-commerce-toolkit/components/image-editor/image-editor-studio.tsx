@@ -117,7 +117,9 @@ import type {
 } from "@/lib/image-editor-types";
 import {
   beginPosterTextEdit,
+  bringImageEditorLayersToFront,
   imageEditorLayerInspectorKind,
+  imageEditorLayerStackIds,
   posterRasterApplyPrompt,
   rememberPosterTextBaseline,
   applyTextLayerStyle,
@@ -615,6 +617,23 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     if (url) blankCanvasUrlsRef.current.add(url);
   }, []);
 
+  const overlayPlacementReady =
+    Boolean(imageUrl) || (posterWorkspace && canvasW >= 200 && canvasH >= 200);
+
+  const ensureOverlayCanvasForPlacement = useCallback((): boolean => {
+    if (imageUrl) return true;
+    if (!posterWorkspace || canvasW < 200 || canvasH < 200) return false;
+    const white = createSolidCanvasDataUrl(canvasW, canvasH);
+    rememberBlankCanvas(white);
+    setImageUrl(white);
+    setDisplayUrl(white);
+    setNaturalW(canvasW);
+    setNaturalH(canvasH);
+    persistImageUrlRef.current = white;
+    setSessionPersistUrl(white);
+    return true;
+  }, [canvasH, canvasW, imageUrl, posterWorkspace, rememberBlankCanvas]);
+
   const applyUrl = useCallback(
     (url: string, w?: number, h?: number, opts?: { keepColorSource?: boolean; replaceSource?: boolean; keepLayer?: boolean }) => {
       const prev = imageUrlRef.current;
@@ -727,7 +746,12 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     (page: ImageEditorPosterPage) => {
       setCanvasW(page.width);
       setCanvasH(page.height);
-      const url = page.imageOmitted ? null : page.imageUrl;
+      let url = page.imageOmitted ? null : page.imageUrl;
+      if (!url && page.width >= 200 && page.height >= 200) {
+        const white = createSolidCanvasDataUrl(page.width, page.height);
+        rememberBlankCanvas(white);
+        url = white;
+      }
       setImageUrl(url);
       setDisplayUrl(url);
       setPosterBgPreviewUrl(page.bgPreviewUrl ?? url);
@@ -762,7 +786,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       }
       refitCanvasPreview();
     },
-    [refitCanvasPreview],
+    [refitCanvasPreview, rememberBlankCanvas],
   );
 
   useEffect(() => {
@@ -1013,7 +1037,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   ]);
 
   const textInteract =
-    Boolean(imageUrl) &&
+    overlayPlacementReady &&
     !canvasFrameInteract &&
     !resizeInteract &&
     (tool === "text" ||
@@ -1553,7 +1577,15 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
 
   const onPickTextTemplate = useCallback(
     (templateId: string) => {
-      if (!imageUrl) return;
+      if (!ensureOverlayCanvasForPlacement()) {
+        void alert({
+          title: "无法添加文字",
+          message: posterWorkspace ? "请先确认画布尺寸，或从「模板」套用一页。" : "请先打开或上传一张图片。",
+          variant: "error",
+        });
+        return;
+      }
+      setTool("text");
       setAiFlowerOpen(false);
       const template = imageEditorTextTemplateById(templateId);
       if (template?.poster) {
@@ -1575,11 +1607,12 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
             });
             primary = placed.layerId;
             ids = placed.layerIds;
-            return placed.doc;
+            return bringImageEditorLayersToFront(placed.doc, placed.layerIds);
           });
           setSelectedTextLayerId(primary || null);
           setSelectionIds(ids);
           setEditingTextLayerId(null);
+          toast({ title: "已添加文字", message: "可在中栏画布拖动与编辑。", variant: "success" });
         };
         img.onerror = () => {
           void alert({ title: "无法添加卖点", message: "这张卖点图没有加载成功。", variant: "error" });
@@ -1590,13 +1623,15 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       setTextDoc((prev) => {
         const synced = syncTextDocumentExportSize(prev, textExportW);
         const { doc, layerId } = createImageEditorTextFromTemplate(synced, templateId, textExportW, textExportH);
+        const stackIds = imageEditorLayerStackIds(doc, layerId);
         setSelectedTextLayerId(layerId);
-        setSelectionIds([layerId]);
+        setSelectionIds(stackIds);
         setEditingTextLayerId(null);
-        return doc;
+        return bringImageEditorLayersToFront(doc, stackIds);
       });
+      toast({ title: "已添加文字", message: "可在中栏画布拖动与编辑。", variant: "success" });
     },
-    [alert, imageUrl, textExportH, textExportW],
+    [alert, ensureOverlayCanvasForPlacement, posterWorkspace, textExportH, textExportW, toast],
   );
 
   const onUngroupSelling = useCallback(
@@ -1634,16 +1669,25 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
 
   const onAddQuickText = useCallback(
     (kind: ImageEditorTextQuickKind) => {
-      if (!imageUrl) return;
+      if (!ensureOverlayCanvasForPlacement()) {
+        void alert({
+          title: "无法添加文字",
+          message: posterWorkspace ? "请先确认画布尺寸，或从「模板」套用一页。" : "请先打开或上传一张图片。",
+          variant: "error",
+        });
+        return;
+      }
       setTextDoc((prev) => {
         const synced = syncTextDocumentExportSize(prev, textExportW);
         const { doc, layerId } = createQuickTextLayer(synced, kind, textExportW, textExportH);
+        const stackIds = imageEditorLayerStackIds(doc, layerId);
         setSelectedTextLayerId(layerId);
+        setSelectionIds(stackIds);
         setEditingTextLayerId(layerId);
-        return doc;
+        return bringImageEditorLayersToFront(doc, stackIds);
       });
     },
-    [imageUrl, textExportH, textExportW],
+    [alert, ensureOverlayCanvasForPlacement, posterWorkspace, textExportH, textExportW],
   );
 
   /** 裁切交互：底图固定在原图档（仅旋转/滤镜），不随裁切框缩放 */
@@ -3240,7 +3284,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       try {
         const synced = syncTextDocumentExportSize(textDoc, textExportW);
         const { doc, layerId } = await createImageEditorStickerLayer(synced, src, textExportW, textExportH);
-        setTextDoc(doc);
+        setTextDoc(bringImageEditorLayersToFront(doc, [layerId]));
         setSelectedTextLayerId(layerId);
         setSelectionIds([layerId]);
         setEditingTextLayerId(null);
@@ -3495,7 +3539,11 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         }
         return (
           <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] px-3 py-3 shadow-sm">
-            <ImageEditorTextPanel disabled={!imageUrl || busy} onAdd={onAddQuickText} onPickTemplate={onPickTextTemplate} />
+            <ImageEditorTextPanel
+              disabled={!overlayPlacementReady || busy}
+              onAdd={onAddQuickText}
+              onPickTemplate={onPickTextTemplate}
+            />
           </div>
         );
       case "erase":

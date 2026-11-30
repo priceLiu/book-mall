@@ -80,10 +80,13 @@ function contentType(file) {
 
 async function main() {
   const force = process.argv.includes("--force");
-  if (!fs.existsSync(PUBLIC_ROOT)) {
-    throw new Error(`目录不存在：${PUBLIC_ROOT}`);
+  const onlyIdx = process.argv.indexOf("--only");
+  const onlyRel = onlyIdx >= 0 ? process.argv[onlyIdx + 1]?.trim() : "";
+  const scanRoot = onlyRel ? path.join(PUBLIC_ROOT, onlyRel) : PUBLIC_ROOT;
+  if (!fs.existsSync(scanRoot)) {
+    throw new Error(`目录不存在：${scanRoot}`);
   }
-  const files = walkFiles(PUBLIC_ROOT);
+  const files = walkFiles(scanRoot);
   if (files.length === 0) throw new Error("无图片文件");
 
   loadEnvFile(ENV_FILE);

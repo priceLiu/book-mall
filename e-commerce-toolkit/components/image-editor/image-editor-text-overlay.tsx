@@ -675,7 +675,7 @@ export function ImageEditorTextOverlay({
           height: content.h,
         }}
       >
-        {overlay.layers.map((layer) => {
+        {overlay.layers.map((layer, layerIndex) => {
           const selected =
             selectedLayerId === layer.id || (selectedLayerIds?.includes(layer.id) ?? false);
           const editing = editingLayerId === layer.id;
@@ -805,7 +805,7 @@ export function ImageEditorTextOverlay({
                     ? 10_000
                     : typeof layerExtras?.decomposePaintIndex === "number"
                       ? layerExtras.decomposePaintIndex
-                      : undefined,
+                      : layerIndex + 1,
                 cursor: disabled ? "default" : editing ? "text" : selected ? "move" : "default",
                 backgroundColor: boxBackgroundColor,
                 padding: boxPadding,
