@@ -8,11 +8,11 @@ export function SiteHomeV2Motion() {
     const root = document.querySelector("[data-site-home-v2]");
     if (!root) return;
 
-    const nodes = root.querySelectorAll(".module-tile, .qr-showcase-tile, .store-bar");
+    const selector = ".module-tile, .qr-showcase-tile, .store-bar";
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     if (reduceMotion || !("IntersectionObserver" in window)) {
-      nodes.forEach((node) => node.classList.add("is-in"));
+      root.querySelectorAll(selector).forEach((node) => node.classList.add("is-in"));
       return;
     }
 
@@ -27,14 +27,27 @@ export function SiteHomeV2Motion() {
       { threshold: [0, 0.05, 0.12], rootMargin: "0px 0px -2% 0px" },
     );
 
-    nodes.forEach((node) => observer.observe(node));
+    const observed = new WeakSet<Element>();
+    const observeNew = () => {
+      root.querySelectorAll(selector).forEach((node) => {
+        if (node.classList.contains("is-in") || observed.has(node)) return;
+        observed.add(node);
+        observer.observe(node);
+      });
+    };
+
+    observeNew();
+
+    const mutationObserver = new MutationObserver(() => observeNew());
+    mutationObserver.observe(root, { childList: true, subtree: true });
 
     const fallback = window.setTimeout(() => {
-      nodes.forEach((node) => node.classList.add("is-in"));
+      root.querySelectorAll(selector).forEach((node) => node.classList.add("is-in"));
     }, 1500);
 
     return () => {
       observer.disconnect();
+      mutationObserver.disconnect();
       window.clearTimeout(fallback);
     };
   }, []);

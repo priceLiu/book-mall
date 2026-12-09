@@ -12,6 +12,7 @@ import { HOME_V2_MEDIA } from "@/lib/site-home-v2/media";
 import { SiteHomeV2HeroWorkbenchBody } from "./site-home-v2-hero-workbench";
 import { SiteHomeV2Motion } from "./site-home-v2-motion";
 import { SiteHomeV2Nav } from "./site-home-v2-nav";
+import { SiteHomeV2QrShowcaseGrid } from "./site-home-v2-qr-showcase-grid";
 import {
   HomeV2SkillIcon,
   HomeV2SkillsHeadIcon,
@@ -304,26 +305,7 @@ export function SiteHomeV2Content({
               </p>
             </div>
             {showcaseTemplates.length > 0 ? (
-              <div className="qr-showcase-grid">
-                {showcaseTemplates.map((t) => (
-                  <a
-                    key={t.id}
-                    className="qr-showcase-tile"
-                    href={homeV2QuickReplicaHref(t.id)}
-                    {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      className="qr-showcase-thumb"
-                      src={t.thumbnailUrl!}
-                      alt={t.title || "复刻模板"}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                    <p className="qr-showcase-title">{t.title || "未命名模板"}</p>
-                  </a>
-                ))}
-              </div>
+              <SiteHomeV2QrShowcaseGrid templates={showcaseTemplates} />
             ) : (
               <p className="text-center text-sm text-[var(--muted)]">
                 暂无广场作品，请稍后再来或{" "}

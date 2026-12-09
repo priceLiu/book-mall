@@ -101,6 +101,11 @@ html:has(.home-v2-chrome-shell) body {
   --hero-btn-height: 46px;
   --hero-stage-overlap: calc(var(--hero-btn-height) / 2);
   --hero-value-row-push: clamp(28px, 6vh, 56px);
+  /* 相对原字号曲线放大约 16.3%（约大 2 档）；中间项随视口同比缩放 */
+  --hero-title-scale: 1.163;
+  --hero-title-min: 36px;
+  --hero-title-max: 80px;
+  --hero-title-fluid: calc(2.85vw + 0.5rem);
   /* 文案下移增量 − 上拉舞台，保持大图与改版前同一文档流位置 */
   --hero-stage-pull: calc(
     var(--hero-copy-top) + max(0px, calc(var(--hero-actions-gap) - var(--space-5)))
@@ -671,10 +676,16 @@ html:has(.home-v2-chrome-shell) body {
   max-width: 100%;
   margin-inline: auto;
   margin-top: calc(-1 * var(--hero-title-lift));
+  margin-bottom: calc(
+    -1 * (var(--hero-title-scale) - 1) / var(--hero-title-scale) * 1.15 * 1em
+  );
   text-align: center;
   white-space: nowrap;
-  /* 基准约 14 寸屏（~1440px ≈ 49px）；大屏随视口继续放大，上限 72px */
-  font-size: clamp(28px, 2.85vw + 0.5rem, 72px);
+  font-size: clamp(
+    var(--hero-title-min),
+    calc(var(--hero-title-fluid) * var(--hero-title-scale)),
+    var(--hero-title-max)
+  );
   line-height: 1.15;
   color: var(--ink-on-dark);
   letter-spacing: -0.02em;
@@ -1306,12 +1317,86 @@ html:has(.home-v2-chrome-shell) body {
 [data-site-home-v2] .qr-showcase-tile:hover {
   box-shadow: var(--elev-raised);
 }
+[data-site-home-v2] .qr-showcase-media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: var(--surface);
+  container-type: inline-size;
+}
 [data-site-home-v2] .qr-showcase-thumb {
   aspect-ratio: 3 / 4;
   width: 100%;
+  height: 100%;
   object-fit: cover;
   display: block;
   background: var(--surface);
+}
+[data-site-home-v2] .qr-showcase-thumb--poster {
+  transition: opacity 0.22s ease;
+}
+[data-site-home-v2] .qr-showcase-thumb--poster.is-dimmed {
+  opacity: 0;
+}
+[data-site-home-v2] .qr-showcase-thumb--video {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: unset;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+[data-site-home-v2] .qr-showcase-thumb--video.is-active {
+  opacity: 1;
+}
+[data-site-home-v2] .qr-showcase-thumb--empty {
+  display: block;
+}
+[data-site-home-v2] .qr-showcase-video-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+[data-site-home-v2] .qr-showcase-tile--video:hover .qr-showcase-video-hint {
+  opacity: 0;
+}
+[data-site-home-v2] .qr-showcase-video-hint-glass {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: clamp(46px, 26cqw, 58px);
+  height: clamp(46px, 26cqw, 58px);
+  border-radius: 50%;
+  color: #ffffff;
+  background: color-mix(in oklab, white, transparent 58%);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, white, transparent 55%),
+    0 10px 28px rgba(0, 0, 0, 0.22);
+}
+/* 相对毛玻璃圆的比例；非 viewBox 空白（改 % 会明显变化） */
+[data-site-home-v2] .qr-showcase-video-hint-icon {
+  display: grid;
+  place-items: center;
+  width: 80%;
+  height: 80%;
+  margin: 0;
+  padding: 0;
+}
+[data-site-home-v2] .qr-showcase-video-hint-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
 }
 [data-site-home-v2] .qr-showcase-title {
   padding: 10px 12px;
@@ -1479,6 +1564,9 @@ html:has(.home-v2-chrome-shell) body {
     );
     --hero-actions-gap: clamp(24px, 5vh, 40px);
     --hero-title-lift: clamp(28px, 5.5vh, 52px);
+    --hero-title-min: 26px;
+    --hero-title-max: 37px;
+    --hero-title-fluid: 6.2vw;
   }
   [data-site-home-v2] .home-v2-hero .hero-copy {
     margin-bottom: var(--space-8);
@@ -1497,7 +1585,11 @@ html:has(.home-v2-chrome-shell) body {
     align-items: center;
     flex-wrap: wrap;
     white-space: normal;
-    font-size: clamp(22px, 6.2vw, 32px);
+    font-size: clamp(
+      var(--hero-title-min),
+      calc(var(--hero-title-fluid) * var(--hero-title-scale)),
+      var(--hero-title-max)
+    );
     gap: 0.35em;
   }
   [data-site-home-v2] #hero-title .hero-title-divider {

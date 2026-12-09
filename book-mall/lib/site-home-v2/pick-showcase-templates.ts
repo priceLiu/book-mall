@@ -14,26 +14,26 @@ function dedupeById(templates: QrTemplateJson[]): QrTemplateJson[] {
   return out;
 }
 
-/** 首页一键复刻 · 12 条（image / video 优先，按 sortOrder） */
+function shuffleTemplates<T>(items: T[]): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = out[i]!;
+    out[i] = out[j]!;
+    out[j] = tmp;
+  }
+  return out;
+}
+
+/** 首页广场精选 · 每次请求随机抽 12 条（含 video / image / character） */
 export function pickHomeV2QuickReplicaShowcase(
   payload: QuickReplicaGallerySnapshotPayload,
   limit = SHOWCASE_COUNT,
 ): QrTemplateJson[] {
-  const image = payload.templatesByCategory.image ?? [];
-  const video = payload.templatesByCategory.video ?? [];
-  const character = payload.templatesByCategory.character ?? [];
-
-  const merged = dedupeById([
-    ...[...image].sort(compareTemplate),
-    ...[...video].sort(compareTemplate),
-    ...[...character].sort(compareTemplate),
+  const pool = dedupeById([
+    ...(payload.templatesByCategory.video ?? []),
+    ...(payload.templatesByCategory.image ?? []),
+    ...(payload.templatesByCategory.character ?? []),
   ]);
-
-  return merged.slice(0, limit);
-}
-
-function compareTemplate(a: QrTemplateJson, b: QrTemplateJson): number {
-  const so = a.sortOrder - b.sortOrder;
-  if (so !== 0) return so;
-  return b.createdAt.localeCompare(a.createdAt);
+  return shuffleTemplates(pool).slice(0, limit);
 }
