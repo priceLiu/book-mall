@@ -652,7 +652,8 @@ html:has(.home-v2-chrome-shell) body {
   margin-inline: auto;
   text-align: center;
   white-space: nowrap;
-  font-size: clamp(28px, 2.85vw + 0.5rem, 52px);
+  /* 基准约 14 寸屏（~1440px ≈ 49px）；大屏随视口继续放大，上限 72px */
+  font-size: clamp(28px, 2.85vw + 0.5rem, 72px);
   line-height: 1.15;
   color: var(--ink-on-dark);
   letter-spacing: -0.02em;
