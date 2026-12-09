@@ -111,7 +111,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
     }
   };
 
-  const useCanvasAsRef = useCallback(async () => {
+  const applyCanvasAsRef = useCallback(async () => {
     if (!canvasImageUrl) {
       await alert({ title: "无画布图片", message: "请先在编辑器中打开一张图片。", variant: "error" });
       return;
@@ -312,7 +312,7 @@ export function ImageEditorAiGenWorkspace({ canvasImageUrl, onCancel, onApply }:
                 type="button"
                 disabled={running}
                 className="mt-1.5 w-full text-left text-[11px] text-[#1d1d1f] hover:underline disabled:opacity-40"
-                onClick={() => void useCanvasAsRef()}
+                onClick={() => void applyCanvasAsRef()}
               >
                 使用当前画布图片作参考
               </button>
