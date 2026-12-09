@@ -111,14 +111,33 @@ html:has(.home-v2-chrome-shell) body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* 营销长页正文链接色（不含个人中心 / 管理后台 / 顶栏） */
-[data-site-home-v2] :is(.home-v2-chapter, .home-v2-hero, .home-v2-rail) a {
+/* 营销长页正文链接色（不含实心 pill / 深色 CTA / 顶栏 Pre-order） */
+[data-site-home-v2]
+  :is(.home-v2-chapter, .home-v2-hero, .home-v2-rail)
+  a:not(:where(.btn-pill, .btn-dark, .apple-nav-link--cta)) {
   color: var(--accent-active);
   text-decoration: none;
 }
-[data-site-home-v2] :is(.home-v2-chapter, .home-v2-hero, .home-v2-rail) a:hover {
+[data-site-home-v2]
+  :is(.home-v2-chapter, .home-v2-hero, .home-v2-rail)
+  a:not(:where(.btn-pill, .btn-dark, .apple-nav-link--cta)):hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* 实心按钮：白字（避免被上文链接色或旧全局 a 覆盖） */
+[data-site-home-v2] a.btn-pill:not(.btn-pill-secondary),
+[data-site-home-v2] a.btn-dark,
+[data-site-home-v2] a.apple-nav-link--cta {
+  color: var(--accent-on) !important;
+}
+[data-site-home-v2] a.btn-pill:not(.btn-pill-secondary):hover,
+[data-site-home-v2] a.btn-dark:hover,
+[data-site-home-v2] a.apple-nav-link--cta:hover {
+  color: var(--accent-on) !important;
+}
+[data-site-home-v2] .band-dark .btn-pill-secondary:hover {
+  color: var(--accent-on) !important;
 }
 
 /* 个人中心 / 管理后台 · 蓝底 / 主按钮：白字（避免被旧全局 a 色覆盖） */
