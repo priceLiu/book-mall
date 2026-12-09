@@ -50,8 +50,8 @@ export function SeedVideoAssistantChoiceCards({
           const shellClass = cn(
             "flex w-full items-start gap-3 rounded-2xl border px-4 py-3 text-left transition",
             "border-[var(--ecom-divider)] bg-white",
-            selected && "border-[var(--ecom-ink)] bg-[#fafafa]",
-            !readOnly && !disabled && "hover:border-[var(--ecom-subtle)] hover:bg-[#fafafa]",
+            selected && "border-[var(--ecom-ink)] bg-[var(--ecom-cream-muted)]",
+            !readOnly && !disabled && "hover:border-[var(--ecom-subtle)] hover:bg-[var(--ecom-cream-muted)]",
             !readOnly && disabled && "cursor-not-allowed opacity-50",
             readOnly && "cursor-default",
           );

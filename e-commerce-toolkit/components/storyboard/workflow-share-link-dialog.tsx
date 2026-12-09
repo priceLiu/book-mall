@@ -82,7 +82,7 @@ export function WorkflowShareLinkDialog({
 
   return (
     <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/40 p-4">
-      <div className="relative w-full max-w-md rounded-xl border border-[var(--ecom-divider)] bg-white p-5 pr-12 shadow-xl">
+      <div className="relative w-full max-w-md rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-5 pr-12 shadow-xl">
         <EcomDialogCloseButton onClick={onClose} />
         <h2 className="flex items-center gap-2 text-base font-semibold text-[var(--ecom-ink)]">
           <EcomWechatShareIcon className="size-4" />

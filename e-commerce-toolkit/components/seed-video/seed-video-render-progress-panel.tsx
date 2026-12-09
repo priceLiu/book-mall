@@ -87,7 +87,7 @@ export function SeedVideoRenderProgressPanel({
   return createPortal(
     <div
       className={cn(
-        "fixed bottom-4 right-4 z-[90] w-[min(100vw-2rem,380px)] overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white shadow-lg transition-all ease-in-out",
+        "fixed bottom-4 right-4 z-[90] w-[min(100vw-2rem,380px)] overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] shadow-lg transition-all ease-in-out",
         dismissing && "pointer-events-none translate-y-8 opacity-0 duration-[1400ms]",
       )}
     >

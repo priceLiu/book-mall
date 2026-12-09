@@ -103,7 +103,7 @@ export function VtonTryonLibraryPanel() {
         ) : error ? (
           <p className="text-sm text-red-600">{error}</p>
         ) : assets.length < 1 ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--ecom-divider)] bg-[#fafafa] px-6 py-16 text-center">
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-6 py-16 text-center">
             <Shirt className="size-10 text-[var(--ecom-subtle)]" />
             <p className="text-sm text-[var(--ecom-muted)]">试衣库暂无成片</p>
             <Link

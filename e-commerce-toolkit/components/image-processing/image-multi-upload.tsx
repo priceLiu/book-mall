@@ -66,7 +66,7 @@ export function ImageMultiUpload({
           {images.map((src, idx) => (
             <div
               key={`${idx}-${src.slice(0, 24)}`}
-              className="relative overflow-hidden rounded-xl border border-[#e5e5ea] bg-[#fafafa]"
+              className="relative overflow-hidden rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)]"
             >
               <button
                 type="button"

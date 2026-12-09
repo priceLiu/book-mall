@@ -197,7 +197,7 @@ export function ImageDeblurPanel({
         </p>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
           {features.map((f) => (
-            <div key={f.title} className="rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+            <div key={f.title} className="rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
               <f.icon className="mb-2 h-5 w-5 text-emerald-600" />
               <p className="font-medium text-[var(--ecom-ink)]">{f.title}</p>
               <p className="mt-1 text-sm text-[var(--ecom-muted)]">{f.desc}</p>

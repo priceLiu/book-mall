@@ -871,7 +871,7 @@ export function ModelShotContentPanel({
   }, [generateRequestToken, openImagePicker, planConfirmed]);
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--ecom-workspace-bg)]">
       <div
         className={cn(
           "ecom-scrollbar-overlay h-full min-h-0 w-full overflow-x-hidden overflow-y-auto overscroll-y-contain [overflow-anchor:none]",
@@ -879,7 +879,7 @@ export function ModelShotContentPanel({
         )}
         aria-hidden={imagePickerOpen || undefined}
       >
-        <header className="sticky top-0 z-20 border-b border-[var(--ecom-divider)] bg-white px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+        <header className="sticky top-0 z-20 border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <EcomWorkspaceTitleHeading title={project.title?.trim() || "服装模特图"}>
               <p className="text-[11px] text-[var(--ecom-muted)]">阶段：{phase}</p>

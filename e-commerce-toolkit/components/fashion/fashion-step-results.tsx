@@ -33,7 +33,7 @@ import type { StoryboardProject } from "@/lib/storyboard-types";
 
 function StepSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-[var(--ecom-divider)] bg-white p-5">
+    <section className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-5">
       <h2 className="mb-4 text-lg font-semibold text-[var(--ecom-ink)]">{title}</h2>
       {children}
     </section>

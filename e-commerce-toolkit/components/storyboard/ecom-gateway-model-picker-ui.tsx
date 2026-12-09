@@ -126,7 +126,7 @@ export function EcomGatewayModelCard({
         "group relative flex w-full min-h-[4.75rem] flex-row items-stretch gap-4 rounded-xl border px-4 py-3 text-left transition",
         selected
           ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)] shadow-sm"
-          : "border-[var(--ecom-divider)] bg-white hover:border-[#c7c7cc] hover:bg-[#fafafa]",
+          : "border-[var(--ecom-divider)] bg-white hover:border-[#c7c7cc] hover:bg-[var(--ecom-cream-muted)]",
         disabled && "cursor-not-allowed opacity-50 hover:border-[var(--ecom-divider)] hover:bg-white",
       )}
     >
@@ -206,7 +206,7 @@ export function EcomGatewayModelMediaFilterBar({
               "rounded-full border px-3 py-1 text-[12px] font-medium transition",
               active
                 ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)] text-[var(--ecom-primary)]"
-                : "border-[var(--ecom-divider)] bg-white text-[var(--ecom-muted)] hover:border-[#c7c7cc] hover:bg-[#fafafa]",
+                : "border-[var(--ecom-divider)] bg-white text-[var(--ecom-muted)] hover:border-[#c7c7cc] hover:bg-[var(--ecom-cream-muted)]",
               tab.id !== "all" && count === 0 && "cursor-not-allowed opacity-40 hover:bg-white",
             )}
           >

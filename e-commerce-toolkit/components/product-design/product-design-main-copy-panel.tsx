@@ -59,9 +59,9 @@ export function ProductDesignMainCopyPanel({ items, onSaveItem }: Props) {
       {items.map((item) => (
         <article
           key={item.index}
-          className="overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white"
+          className="overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)]"
         >
-          <header className="border-b border-[#f0f0f2] bg-[#fafafa] px-4 py-2.5">
+          <header className="border-b border-[#f0f0f2] bg-[var(--ecom-cream-muted)] px-4 py-2.5">
             <div className="flex items-start gap-2">
               <p className="shrink-0 text-sm font-semibold text-[var(--ecom-ink)]">
                 主图 {item.index}
@@ -137,7 +137,7 @@ export function ProductDesignMainCopyPanel({ items, onSaveItem }: Props) {
           {onSaveItem ||
           item.emphasis.bold.length > 0 ||
           item.emphasis.color.length > 0 ? (
-            <footer className="space-y-2 border-t border-[#f0f0f2] bg-[#fafafa] px-4 py-2.5">
+            <footer className="space-y-2 border-t border-[#f0f0f2] bg-[var(--ecom-cream-muted)] px-4 py-2.5">
               {onSaveItem ? (
                 <>
                   <ProductDesignEditableField

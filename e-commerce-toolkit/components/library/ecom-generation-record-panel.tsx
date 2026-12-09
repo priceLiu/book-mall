@@ -179,7 +179,7 @@ export function EcomGenerationRecordPanel({ filter }: { filter?: EcomGenerationR
         ) : error ? (
           <p className="text-sm text-red-600">{error}</p>
         ) : items.length < 1 ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--ecom-divider)] bg-[#fafafa] px-6 py-16 text-center">
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-6 py-16 text-center">
             <History className="size-10 text-[var(--ecom-subtle)]" />
             <p className="text-sm text-[var(--ecom-muted)]">
               {projectId ? "本项目暂无生成记录" : "暂无生成记录"}

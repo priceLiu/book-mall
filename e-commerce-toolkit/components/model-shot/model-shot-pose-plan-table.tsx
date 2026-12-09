@@ -191,7 +191,7 @@ export function ModelShotPosePlanTable({
   const firstIndex = plan.items[0]?.index ?? 1;
 
   return (
-    <section className="space-y-4 rounded-xl border border-[var(--ecom-divider)] bg-white p-5">
+    <section className="space-y-4 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[var(--ecom-ink)]">

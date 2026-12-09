@@ -101,7 +101,7 @@ export function OutfitRefSetupPanel({
         onRemoveSceneRef={onRemoveGlobalSceneRef}
       />
 
-      <section className="space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+      <section className="space-y-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
         <div>
           <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">卖点与服装识别</h2>
           <p className="mt-1 text-xs text-[var(--ecom-muted)]">
@@ -156,13 +156,13 @@ export function OutfitRefSetupPanel({
         </div>
 
         {clothAnalyse?.status === "success" && clothAnalyse.structuredText ? (
-          <pre className="ecom-scrollbar-overlay max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3 text-[11px] leading-relaxed text-[var(--ecom-ink)]">
+          <pre className="ecom-scrollbar-overlay max-h-40 overflow-auto whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3 text-[11px] leading-relaxed text-[var(--ecom-ink)]">
             {clothAnalyse.structuredText}
           </pre>
         ) : null}
       </section>
 
-      <section className="space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+      <section className="space-y-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
         <div>
           <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">生成分镜制作表</h2>
           <p className="mt-1 text-xs text-[var(--ecom-muted)]">

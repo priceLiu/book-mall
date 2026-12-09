@@ -71,7 +71,7 @@ export function ImageLayerAssistantFooter({
 
   if (toolMode === "decompose-bbox") {
     return (
-      <div className="border-t border-[#e5e7eb] bg-[#fafafa] px-3 py-2.5">
+      <div className="border-t border-[#e5e7eb] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
         <p className="flex items-center gap-1.5 text-xs text-[#6b7280]">
           <Layers className="h-3.5 w-3.5 shrink-0" />
           框选完成后，点击顶栏拆层按钮

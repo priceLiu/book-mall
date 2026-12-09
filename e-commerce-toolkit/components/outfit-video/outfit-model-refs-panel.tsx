@@ -127,7 +127,7 @@ export function OutfitModelRefsPanel({
 
   return (
     <>
-      <section className="space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+      <section className="space-y-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
         <div>
           <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">穿搭参考</h2>
           <p className="mt-1 text-xs text-[var(--ecom-muted)]">
@@ -194,7 +194,7 @@ export function OutfitModelRefsPanel({
         />
 
         {sceneLibraryPreset?.entryName && !sceneCardItems.length ? (
-          <div className="flex items-center gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-2.5 py-2">
+          <div className="flex items-center gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-2.5 py-2">
             <BookOpen className="h-3.5 w-3.5 shrink-0 text-[var(--ecom-primary)]" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-[var(--ecom-ink)]">

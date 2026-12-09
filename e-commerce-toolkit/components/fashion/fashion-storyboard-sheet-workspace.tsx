@@ -104,7 +104,7 @@ export function FashionStoryboardSheetWorkspace({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+      <div className="rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
         <p className="text-xs font-semibold text-[var(--ecom-ink)]">成片设置（生图前必选）</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <EcomButtonSecondary
@@ -222,7 +222,7 @@ export function FashionStoryboardSheetWorkspace({
         </div>
       </div>
 
-      <div className="ecom-scrollbar-thin overflow-x-auto rounded-xl border border-[var(--ecom-divider)] bg-white p-2">
+      <div className="ecom-scrollbar-thin overflow-x-auto rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-2">
         <StoryboardProSheetView
           sheet={sheet}
           references={references}

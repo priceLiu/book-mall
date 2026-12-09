@@ -102,7 +102,7 @@ export function FilmPullProductionScriptEditDialog({
         </div>
       }
     >
-      <div className="shrink-0 border-b border-[var(--ecom-divider)] bg-[#fafafa] px-5 py-3">
+      <div className="shrink-0 border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-5 py-3">
         <FilmPullRefsGalleryStrip characterRefs={characterRefs} />
       </div>
 

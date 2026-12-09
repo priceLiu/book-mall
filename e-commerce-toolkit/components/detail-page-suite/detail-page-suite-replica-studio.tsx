@@ -1090,7 +1090,7 @@ function DetailPageSuiteReplicaStudioInner() {
           {...chromeProjectHandlers}
         />
         <div className="ecom-scrollbar-overlay min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain">
-        <div className="border-b border-[var(--ecom-divider)] bg-[#fafafa] px-5 py-4">
+        <div className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-5 py-4">
           <h1 className="mb-3 text-base font-semibold text-[var(--ecom-ink)]">上传与拆解</h1>
           <div className="mb-4 grid gap-4 lg:grid-cols-3">
             <EcomRefUploadCard
@@ -1218,7 +1218,7 @@ function DetailPageSuiteReplicaStudioInner() {
         </div>
 
         {inventorySegments?.length ? (
-          <div className="border-b border-[var(--ecom-divider)] bg-[#fafafa] px-5 py-3">
+          <div className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-5 py-3">
             <h2 className="text-sm font-semibold">
               画面清单（{inventorySegments.length} 条 · 自上而下）
             </h2>
@@ -1307,7 +1307,7 @@ function DetailPageSuiteReplicaStudioInner() {
         ) : null}
 
         {phaseA ? (
-          <div className="border-b border-[var(--ecom-divider)] bg-white px-5 py-3">
+          <div className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">按模块汇总（只读）</h2>
               <div className="flex flex-wrap items-center gap-2">

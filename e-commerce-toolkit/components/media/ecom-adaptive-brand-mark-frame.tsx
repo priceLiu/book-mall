@@ -55,7 +55,7 @@ export function EcomAdaptiveBrandMarkFrame({
       style={{ maxWidth: maxWidthPx }}
     >
       <div
-        className="relative w-full overflow-hidden rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa]"
+        className="relative w-full overflow-hidden rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]"
         style={{ aspectRatio: ASPECT_CSS[aspect] }}
       >
         {children}

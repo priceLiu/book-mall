@@ -156,7 +156,7 @@ export function OutfitShotSceneSetupDialog({
           </label>
 
           {fusion?.mode === "upload_ref" || globalSceneRef?.ossUrl ? (
-            <div className="rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+            <div className="rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
               <p className="mb-2 text-xs font-medium text-[var(--ecom-ink)]">场景参考图</p>
               <div className="flex flex-wrap items-center gap-2">
                 {(fusion?.sceneRefUrl || globalSceneRef?.ossUrl)?.trim() ? (
@@ -228,7 +228,7 @@ export function OutfitShotSceneSetupDialog({
           <div className="rounded-lg border border-[var(--ecom-divider)] bg-white p-3">
             <p className="mb-2 text-xs font-medium text-[var(--ecom-ink)]">融图结果</p>
             <div className="flex flex-wrap items-start gap-3">
-              <div className="relative aspect-[9/16] w-16 overflow-hidden rounded-md border border-[var(--ecom-divider)] bg-[#fafafa]">
+              <div className="relative aspect-[9/16] w-16 overflow-hidden rounded-md border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]">
                 {fusedUrl ? (
                   <>
                     {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -88,7 +88,7 @@ export function DetailPageSuiteExportTargetsBar({
   const presetCodes = new Set(targets.map((t) => t.platformCode));
 
   return (
-    <div className="mb-3 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2">
+    <div className="mb-3 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2">
       <p className="mb-2 text-[11px] font-medium text-[#424245]">
         出图平台规格（可多选，将对每个勾选点位按平台各出一版）
       </p>

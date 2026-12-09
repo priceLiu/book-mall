@@ -286,7 +286,7 @@ export function ImagePosterPanel({
         <h3 className="text-lg font-semibold text-[var(--ecom-ink)]">用例</h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {USE_CASES.map((c) => (
-            <div key={c.title} className="rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+            <div key={c.title} className="rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
               <c.icon className={cn("mb-2 h-5 w-5", c.color)} />
               <p className="font-medium text-[var(--ecom-ink)]">{c.title}</p>
               <p className="mt-1 text-sm text-[var(--ecom-muted)]">{c.desc}</p>

@@ -26,7 +26,7 @@ export function DetailPageSuiteHitParadigmPanel({ template, busy, onChange }: Pr
 
   return (
     <div className="mb-3 space-y-3">
-      <div className="rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+      <div className="rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
         <p className="text-xs font-semibold text-[var(--ecom-ink)]">爆款洞察（参考详情逻辑，非竞品原句）</p>
         <p className="mt-0.5 text-[10px] text-[var(--ecom-subtle)]">
           卖点维度与痛点来自拆解；可编辑后保存，将影响「生成原创文案与 Prompt」。
@@ -115,7 +115,7 @@ export function DetailPageSuiteHitParadigmPanel({ template, busy, onChange }: Pr
         </div>
       </div>
 
-      <div className="rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+      <div className="rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
         <p className="text-xs font-semibold text-[var(--ecom-ink)]">视觉场景氛围（七维，用于重写出图场景段）</p>
         <p className="mt-0.5 text-[10px] text-[var(--ecom-subtle)]">
           从竞品长图提炼的环境参数；生成 Prompt 时大模型会据此 + 新品重写全新场景描述。

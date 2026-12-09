@@ -80,7 +80,7 @@ export function ImageEnhancerGuideSections() {
           {problems.map((p) => (
             <div
               key={p.title}
-              className="rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4"
+              className="rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4"
             >
               <p.icon className={cn("mb-2 h-5 w-5", p.color)} />
               <p className="font-medium text-[var(--ecom-ink)]">{p.title}</p>
@@ -135,7 +135,7 @@ export function ImageOutpaintGuideSections() {
           {useCases.map((p) => (
             <div
               key={p.title}
-              className="rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4"
+              className="rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4"
             >
               <p.icon className={cn("mb-2 h-5 w-5", p.color)} />
               <p className="font-medium text-[var(--ecom-ink)]">{p.title}</p>

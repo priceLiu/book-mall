@@ -151,7 +151,7 @@ export function SeedVideoShotTable({
   return (
     <div className="overflow-x-auto rounded-xl border border-[var(--ecom-divider)]">
       {showRefsGallery ? (
-        <div className="border-b border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2.5">
+        <div className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
           <EcomPromptMentionRefBar
             refs={resolvedMentionRefs}
             refsEmptyHint="尚未上传参考图；请在上方上传，并在视频 Prompt 中用 @ 插入代号。"
@@ -353,7 +353,7 @@ export function SeedVideoShotTable({
         </tbody>
         {showGenerateActions || showRowActions || showVoiceoverDraftActions || onBatchTtsSelected || onBatchComposeSelected ? (
           <tfoot>
-            <tr className="border-t border-[var(--ecom-divider)] bg-[#fafafa]">
+            <tr className="border-t border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]">
               <td colSpan={columnCount} className="px-3 py-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   {showGenerateActions ? (

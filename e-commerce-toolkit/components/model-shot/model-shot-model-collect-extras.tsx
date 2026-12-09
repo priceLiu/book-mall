@@ -19,7 +19,7 @@ const archetypeBtn = (active: boolean) =>
     "rounded-lg border px-2 py-1.5 text-left text-[10px] transition",
     active
       ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)]"
-      : "border-[var(--ecom-divider)] hover:bg-[#fafafa]",
+      : "border-[var(--ecom-divider)] hover:bg-[var(--ecom-cream-muted)]",
   );
 
 /** 中栏 · 模特采集（虚拟人设 + 文字描述，无图参考） */
@@ -48,7 +48,7 @@ export function ModelShotModelCollectExtras({
   }, [draft, onSaveDescription]);
 
   return (
-    <div className="mt-2 space-y-2 rounded-lg border border-dashed border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2.5">
+    <div className="mt-2 space-y-2 rounded-lg border border-dashed border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
       <p className="text-[10px] font-medium text-[var(--ecom-muted)]">虚拟人设（文字参考，无需上传图）</p>
       <div className="grid gap-1.5 sm:grid-cols-3">
         {MODEL_SHOT_MODEL_ARCHETYPES.map((a) => (

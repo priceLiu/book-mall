@@ -10,7 +10,7 @@ type Props = {
 
 export function IpMasterImagePromptEditor({ value, onChange, disabled }: Props) {
   return (
-    <div className="space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-4">
+    <div className="space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-[var(--ecom-muted)]">
         生图提示词（生成基准图时使用）
       </p>

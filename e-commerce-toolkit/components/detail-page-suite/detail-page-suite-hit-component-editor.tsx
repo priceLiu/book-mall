@@ -86,7 +86,7 @@ export function DetailPageSuiteHitComponentEditor({
   }
 
   return (
-    <div className="border-b border-[var(--ecom-divider)] bg-white px-5 py-3">
+    <div className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">
@@ -142,7 +142,7 @@ export function DetailPageSuiteHitComponentEditor({
           return (
             <li
               key={comp.id}
-              className="rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-2 text-xs"
+              className="rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-2 text-xs"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-6 text-[var(--ecom-subtle)]">{index + 1}</span>

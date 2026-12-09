@@ -2787,9 +2787,9 @@ export function StoryboardContentPanel({
     ) : undefined;
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--ecom-workspace-bg)]">
       <div className="ecom-scrollbar-overlay h-full min-h-0 w-full overflow-x-hidden overflow-y-auto overscroll-y-contain [overflow-anchor:none]">
-        <header className="sticky top-0 z-30 border-b border-[var(--ecom-divider)] bg-white px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+        <header className="sticky top-0 z-30 border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <EcomWorkspaceTitleHeading
               guideModuleId="storyboard-micro-drama"
@@ -2951,7 +2951,7 @@ export function StoryboardContentPanel({
         detail="云端合成各镜头视频（含转场），通常需 1–5 分钟…"
       />
 
-      <div className="ecom-scrollbar-thin min-h-0 flex-1 overflow-y-auto bg-white p-4 sm:p-6">
+      <div className="ecom-scrollbar-thin min-h-0 flex-1 overflow-y-auto bg-[var(--ecom-workspace-bg)] p-4 sm:p-6">
         {streaming ? (
           <div className="mb-4 flex items-center gap-2 rounded-lg bg-[var(--ecom-primary)]/10 px-4 py-3 text-sm text-[var(--ecom-primary)]">
             <Loader2 className="h-4 w-4 animate-spin" />

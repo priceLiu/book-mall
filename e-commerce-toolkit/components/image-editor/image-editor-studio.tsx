@@ -3693,7 +3693,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
 
   return (
     <>
-      <EcomWorkspaceLayout fullWidth contentClassName="min-h-0 !bg-[#f5efe6]">
+      <EcomWorkspaceLayout fullWidth contentClassName="min-h-0">
       <div data-image-editor-theme className="flex h-full min-h-0 flex-col bg-[var(--ie-cream-deep)]">
         <ImageEditorHeader
           canUndo={viewDirty || historyIdx > 0 || (posterWorkspace && posterTextHistoryIdx > 0)}

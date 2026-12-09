@@ -2193,7 +2193,7 @@ function ImageLayerStudioInner() {
           />
         }
       >
-        <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white">
+        <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--ecom-workspace-bg)]">
           {sourcePreviewUrl ? (
             <>
               <div className="shrink-0">{toolbar}</div>

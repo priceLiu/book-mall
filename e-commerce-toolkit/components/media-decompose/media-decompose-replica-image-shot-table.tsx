@@ -44,7 +44,7 @@ export function MediaDecomposeReplicaImageShotTable({
   return (
     <div className="overflow-x-auto rounded-xl border border-[var(--ecom-divider)]">
       {mentionRefs && mentionRefs.length > 0 ? (
-        <div className="border-b border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2.5">
+        <div className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
           <EcomPromptMentionRefBar refs={mentionRefs} onPreviewImage={onPreviewImage} />
         </div>
       ) : null}

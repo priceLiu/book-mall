@@ -29,10 +29,10 @@ EcomAppShell（全屏）
 
 | 区域 | 宽度 / 样式 |
 |------|-------------|
-| 助手 `aside` | `w-[30%] min-w-[260px] max-w-[400px]`，`border-r border-[#e8e8ed]`，`bg-[#fafafa]` |
+| 助手 `aside` | `md:w-[380px]`，`border-[var(--ecom-assistant-border)]`，`bg-[var(--ecom-assistant-bg)]` |
 | 助手头 | `assistantHeader`，`border-b`，`px-4 py-3` |
 | 进度轨 | `progress`，窄竖条，夹在助手与内容之间 |
-| 主内容 `main` | `flex-1`，`bg-[#f5f5f7]`，`min-h-0 overflow-hidden` |
+| 主内容 `main` | `flex-1`，`bg-[var(--ecom-workspace-bg)]`（奶油深底 `#f5efe6`），`min-h-0 overflow-hidden` |
 
 `fullWidth` 时省略助手，内容占满。
 

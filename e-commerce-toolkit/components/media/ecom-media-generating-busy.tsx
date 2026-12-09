@@ -38,7 +38,7 @@ export function EcomMediaGeneratingBusy({
       className={cn(
         "absolute inset-0 z-10",
         solidBlack && "bg-black",
-        light && "bg-[#fafafa]",
+        light && "bg-[var(--ecom-cream-muted)]",
         className,
       )}
     >

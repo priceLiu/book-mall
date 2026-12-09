@@ -164,7 +164,7 @@ export function FilmPullProductionWorkspace({
   }
 
   return (
-    <div className="space-y-5 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+    <div className="space-y-5 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">制作工作台</h2>

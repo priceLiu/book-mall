@@ -328,7 +328,7 @@ export function OutfitVideoWorkspace({
   }
 
   const workspaceHeader = (
-    <header className="z-20 shrink-0 border-b border-[var(--ecom-divider)] bg-white px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+    <header className="z-20 shrink-0 border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <EcomWorkspaceTitleHeading title="穿搭动作迁移">
           <p className="text-[11px] text-[var(--ecom-muted)]">
@@ -395,7 +395,7 @@ export function OutfitVideoWorkspace({
           onClear={onClearReferenceVideo}
         />
 
-        <div className="space-y-2 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+        <div className="space-y-2 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
@@ -463,7 +463,7 @@ export function OutfitVideoWorkspace({
         <OutfitSplitProgressStrip active={Boolean(splitting)} progress={splitProgress} />
 
             {hasScenes ? (
-              <section className="space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+              <section className="space-y-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
                 <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">拆解分镜表</h2>
                 <p className="text-xs text-[var(--ecom-muted)]">
                   来自参考视频拉片；可删镜、调序、编辑运镜/动作/光影/场景描述，作为 AI 生成制作表的输入。
@@ -591,7 +591,7 @@ export function OutfitVideoWorkspace({
 
   return (
     <>
-      <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-white">
+      <div className="flex h-full min-h-0 min-w-0 max-w-full flex-col overflow-hidden bg-[var(--ecom-workspace-bg)]">
         {workspaceHeader}
         <div className="ecom-scrollbar-overlay min-h-0 min-w-0 w-full max-w-full flex-1 overflow-x-clip overflow-y-auto overscroll-y-contain [contain:inline-size] [overflow-anchor:none]">
           {mainScroll}

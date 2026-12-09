@@ -35,7 +35,7 @@ export function EcomWorkspaceResultFrame({
 
   return (
     <div
-      className={cn("relative w-full overflow-hidden bg-[#fafafa]", className)}
+      className={cn("relative w-full overflow-hidden bg-[var(--ecom-cream-muted)]", className)}
       style={style}
     >
       {children}

@@ -153,7 +153,7 @@ export function StoryboardWorkflowBar({
           <button
             key={q}
             type="button"
-            className="rounded-full border border-[var(--ecom-border-soft)] bg-[#fafafa] px-2.5 py-1 text-[11px] text-[var(--ecom-ink)] hover:border-[var(--ecom-outline-border)] hover:text-[var(--ecom-primary)]"
+            className="rounded-full border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream-muted)] px-2.5 py-1 text-[11px] text-[var(--ecom-ink)] hover:border-[var(--ecom-outline-border)] hover:text-[var(--ecom-primary)]"
             onClick={() => onQuickReply(q)}
           >
             {q}
@@ -161,7 +161,7 @@ export function StoryboardWorkflowBar({
         ))}
       </div>
 
-      <div className="space-y-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+      <div className="space-y-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
         <div className="flex items-center gap-2 text-xs text-[var(--ecom-muted)]">
           <span
             className={

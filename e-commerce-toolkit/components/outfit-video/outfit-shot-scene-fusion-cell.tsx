@@ -87,7 +87,7 @@ export function OutfitShotSceneFusionCell({
 
   return (
     <div className="relative flex min-w-[9rem] flex-col gap-1.5">
-      <div className="relative aspect-[9/16] w-14 overflow-hidden rounded-md border border-[var(--ecom-divider)] bg-[#fafafa]">
+      <div className="relative aspect-[9/16] w-14 overflow-hidden rounded-md border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]">
         {fusedUrl ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}

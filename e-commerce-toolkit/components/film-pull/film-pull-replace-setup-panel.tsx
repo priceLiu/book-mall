@@ -32,7 +32,7 @@ export function FilmPullReplaceSetupPanel({
   }));
 
   return (
-    <div className="space-y-4 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+    <div className="space-y-4 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
       <div>
         <h3 className="text-sm font-semibold text-[var(--ecom-ink)]">换角出镜 · 角色参考</h3>
         <p className="mt-1 text-[11px] leading-relaxed text-[var(--ecom-muted)]">
@@ -60,7 +60,7 @@ export function FilmPullReplaceSetupPanel({
         </label>
         <textarea
           id="film-pull-character-desc"
-          className="w-full resize-y rounded-lg border border-[var(--ecom-border-soft)] bg-[#fafafa] px-3 py-2.5 text-sm leading-relaxed outline-none placeholder:text-[var(--ecom-subtle)] focus:border-[var(--ecom-outline-border)] focus:bg-white focus:ring-2 focus:ring-[var(--ecom-ink)]/15 disabled:opacity-60"
+          className="w-full resize-y rounded-lg border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream-muted)] px-3 py-2.5 text-sm leading-relaxed outline-none placeholder:text-[var(--ecom-subtle)] focus:border-[var(--ecom-outline-border)] focus:bg-white focus:ring-2 focus:ring-[var(--ecom-ink)]/15 disabled:opacity-60"
           rows={4}
           placeholder="例如：25 岁亚裔女性，黑色短发，休闲白 T，气质阳光…"
           value={characterDescription}

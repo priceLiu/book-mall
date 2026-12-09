@@ -277,7 +277,7 @@ export function OutfitShotProductionPanel({
 
   if (!productionReady && !productionGenerating) {
     return (
-      <section className="space-y-2 rounded-xl border border-dashed border-[var(--ecom-divider)] bg-[#fafafa] p-4">
+      <section className="space-y-2 rounded-xl border border-dashed border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-4">
         <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">分镜制作表</h2>
         <p className="text-xs leading-relaxed text-[var(--ecom-muted)]">
           完成上方「拆解分镜表」调整、上传模特参考并完成「识别服装」后，点击「生成分镜制作表」，AI
@@ -289,7 +289,7 @@ export function OutfitShotProductionPanel({
 
   return (
     <section
-      className="min-w-0 max-w-full space-y-3 overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white p-4"
+      className="min-w-0 max-w-full space-y-3 overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4"
       aria-busy={anyGenerating || renderBusy || productionGenerating || undefined}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -325,7 +325,7 @@ export function OutfitShotProductionPanel({
       </p>
 
       {mentionRefs.length > 0 ? (
-        <div className="rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2.5">
+        <div className="rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
           <EcomPromptMentionRefBar
             refs={mentionRefs}
             hint="参考资产 · 分镜表内输入 @ 可插入代号（@图片1=全片模特/穿搭参考，场景参考在后）"
@@ -356,7 +356,7 @@ export function OutfitShotProductionPanel({
       </div>
 
       {refGallery.length > 0 ? (
-        <div className="rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2.5">
+        <div className="rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
           <p className="mb-1.5 text-[10px] font-medium uppercase tracking-wide text-[var(--ecom-muted)]">
             全片参考
           </p>
@@ -459,7 +459,7 @@ export function OutfitShotProductionPanel({
                         type="button"
                         disabled={tableBusy || productionBusy}
                         className={cn(
-                          "relative flex aspect-[9/16] w-14 items-center justify-center overflow-hidden rounded-md border border-[var(--ecom-divider)] bg-[#fafafa] transition-colors hover:border-[var(--ecom-outline-border)]",
+                          "relative flex aspect-[9/16] w-14 items-center justify-center overflow-hidden rounded-md border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] transition-colors hover:border-[var(--ecom-outline-border)]",
                           fusingIndices?.has(row.index) && "opacity-70",
                         )}
                         aria-label={`镜 ${row.index} 场景设置`}
@@ -520,7 +520,7 @@ export function OutfitShotProductionPanel({
                     </td>
                   </tr>
                   {getOutfitProductionField(row, "adjustLogic") ? (
-                    <tr className="border-0 bg-[#fafafa]">
+                    <tr className="border-0 bg-[var(--ecom-cream-muted)]">
                       <td colSpan={columnCount} className="px-3 py-1.5 text-[10px] leading-relaxed text-[var(--ecom-muted)]">
                         <span className="font-medium text-[var(--ecom-subtle)]">适配说明：</span>
                         {getOutfitProductionField(row, "adjustLogic")}
@@ -547,7 +547,7 @@ export function OutfitShotProductionPanel({
             })}
           </tbody>
           <tfoot>
-            <tr className="border-t border-[var(--ecom-divider)] bg-[#fafafa]">
+            <tr className="border-t border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]">
               <td colSpan={columnCount} className="px-3 py-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <EcomButtonSecondary

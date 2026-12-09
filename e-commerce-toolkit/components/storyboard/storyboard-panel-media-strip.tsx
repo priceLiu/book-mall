@@ -233,7 +233,7 @@ export function StoryboardPanelMediaStrip({
         </div>
       </section>
 
-      <section className="rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-4">
+      <section className="rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-medium text-[var(--ecom-ink)]">各镜头单镜视频</p>
@@ -289,7 +289,7 @@ export function StoryboardPanelMediaStrip({
         </div>
       </section>
 
-      <section className="rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+      <section className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-xs font-medium text-[var(--ecom-ink)]">合并成片</p>

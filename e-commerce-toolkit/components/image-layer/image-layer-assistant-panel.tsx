@@ -470,7 +470,7 @@ export function ImageLayerAssistantPanel({
           ) : null}
 
           {toolMode === "layer-view" && !hasStack ? (
-            <div className="rounded-lg border border-dashed border-[#e5e7eb] bg-[#fafafa] p-3 text-sm text-[#9ca3af]">
+            <div className="rounded-lg border border-dashed border-[#e5e7eb] bg-[var(--ecom-cream-muted)] p-3 text-sm text-[#9ca3af]">
               使用顶栏选择背景与主体、擦除、重绘或图片处理。每个功能独立使用。
             </div>
           ) : null}

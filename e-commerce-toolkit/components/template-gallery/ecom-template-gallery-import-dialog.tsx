@@ -264,7 +264,7 @@ export function EcomTemplateGalleryImportDialog({
                 "rounded-lg border border-dashed px-4 py-5 text-center transition",
                 dragOver
                   ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)]"
-                  : "border-[var(--ecom-divider)] bg-[#fafafa]",
+                  : "border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]",
               )}
             >
               <input

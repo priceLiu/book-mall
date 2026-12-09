@@ -217,10 +217,10 @@ export function ProductImageSetConfigSidebar({
               if (Object.keys(settings).length > 0) void persist({ settings });
             }}
           />
-          <section className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-3">
+          <section className="mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-3">
             <p className="mb-2 text-xs font-semibold">出图比例</p>
             <select
-              className="w-full rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-2 py-1.5 text-[11px]"
+              className="w-full rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-2 py-1.5 text-[11px]"
               value={project.settings.imageRatio ?? "1:1"}
               disabled={disabled || Boolean(busy)}
               onChange={(e) =>
@@ -241,7 +241,7 @@ export function ProductImageSetConfigSidebar({
 
           <section
             className={cn(
-              "mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-3",
+              "mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-3",
               aiBriefBusy && "ecom-media-generating-sweep border-[var(--ecom-outline-border)]",
             )}
           >
@@ -293,7 +293,7 @@ export function ProductImageSetConfigSidebar({
             />
           </section>
 
-          <section className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-3">
+          <section className="mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-3">
             <p className="mb-2 text-xs font-semibold">套图结构配置</p>
             {(
               [
@@ -338,7 +338,7 @@ export function ProductImageSetConfigSidebar({
                 {key === "sellpoint" && sellCount > 0 ? (
                   <button
                     type="button"
-                    className="mt-1.5 flex w-full items-center gap-2 rounded-lg border border-[var(--ecom-divider)] px-2.5 py-2 text-left text-[11px] hover:bg-[#fafafa]"
+                    className="mt-1.5 flex w-full items-center gap-2 rounded-lg border border-[var(--ecom-divider)] px-2.5 py-2 text-left text-[11px] hover:bg-[var(--ecom-cream-muted)]"
                     onClick={() => setLayoutOpen(true)}
                   >
                     <LayoutGrid className="h-4 w-4 shrink-0 text-[#007aff]" />
@@ -350,9 +350,9 @@ export function ProductImageSetConfigSidebar({
             ))}
           </section>
 
-          <section className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-3">
+          <section className="mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-3">
             <p className="mb-2 text-xs font-semibold">生图模型</p>
-            <div className="flex items-center gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-2.5 py-2">
+            <div className="flex items-center gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-2.5 py-2">
               <Cpu className="h-4 w-4 shrink-0 text-[#007aff]" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-medium text-[var(--ecom-ink)]">
@@ -372,7 +372,7 @@ export function ProductImageSetConfigSidebar({
             </div>
           </section>
 
-          <section className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-3">
+          <section className="mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold">附加功能</span>
             </div>
@@ -409,7 +409,7 @@ export function ProductImageSetConfigSidebar({
                         className={cn(
                           "rounded-lg border px-2 py-2 text-left text-[10px]",
                           selected
-                            ? "border-[var(--ecom-ink)] bg-[#fafafa] ring-2 ring-[var(--ecom-ink)]/15"
+                            ? "border-[var(--ecom-ink)] bg-[var(--ecom-cream-muted)] ring-2 ring-[var(--ecom-ink)]/15"
                             : "border-[var(--ecom-divider)]",
                         )}
                         onClick={() => {

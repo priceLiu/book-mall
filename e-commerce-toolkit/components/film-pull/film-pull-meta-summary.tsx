@@ -30,7 +30,7 @@ export function FilmPullMetaSummary({ meta }: Props) {
   ];
 
   return (
-    <section className="space-y-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+    <section className="space-y-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
       <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--ecom-muted)]">分镜总览</h3>
       <dl className="grid gap-2 sm:grid-cols-2">
         {rows.map((row) => (

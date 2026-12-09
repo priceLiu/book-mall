@@ -792,7 +792,7 @@ export function ReplicaSetupPanel({
     : productRefs.length > 0;
 
   return (
-    <div className="space-y-4 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+    <div className="space-y-4 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
       <div>
         <h3 className="text-sm font-semibold text-[var(--ecom-ink)]">
           {variant === "refs-only" ? copy.refSectionLabel : copy.panelTitle}

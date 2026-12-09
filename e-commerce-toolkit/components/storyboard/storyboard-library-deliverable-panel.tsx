@@ -77,7 +77,7 @@ export function StoryboardLibraryDeliverablePanel({
 
   if (mediaLoading && !snapshot) {
     return (
-      <div className="flex min-h-[240px] items-center justify-center rounded-xl border border-[var(--ecom-divider)] bg-white px-4 py-6">
+      <div className="flex min-h-[240px] items-center justify-center rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-4 py-6">
         <p className="text-xs text-[var(--ecom-subtle)]">加载完整故事版…</p>
       </div>
     );
@@ -112,7 +112,7 @@ export function StoryboardLibraryDeliverablePanel({
           <button
             type="button"
             disabled={!hasPanelImages}
-            className={`relative w-full overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white shadow-sm disabled:cursor-default ${STORYBOARD_PREVIEW_MIN_H} ${storyboardPreviewAspectClass("16:9")}`}
+            className={`relative w-full overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] shadow-sm disabled:cursor-default ${STORYBOARD_PREVIEW_MIN_H} ${storyboardPreviewAspectClass("16:9")}`}
             onClick={() => hasPanelImages && setSheetPreviewOpen(true)}
           >
             {mediaLoading ? (

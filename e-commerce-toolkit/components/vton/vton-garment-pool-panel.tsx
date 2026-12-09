@@ -211,7 +211,7 @@ export function VtonGarmentPoolPanel({
   const manualFullSets = filterFullSetGarmentsByMode(pool, "manual");
 
   return (
-    <section className="space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-4">
+    <section className="space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-4">
       <div>
         <h3 className="text-xs font-semibold text-[var(--ecom-ink)]">服装池</h3>
         <p className="text-[11px] text-[var(--ecom-muted)]">
@@ -317,7 +317,7 @@ function CompositeFullSetBusyPlaceholder({ label }: { label: string }) {
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa]",
+        "relative overflow-hidden rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]",
         POOL_CARD_CONTENT_MIN_H,
       )}
     >

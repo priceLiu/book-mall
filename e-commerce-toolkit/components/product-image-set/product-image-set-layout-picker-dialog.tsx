@@ -161,7 +161,7 @@ export function ProductImageSetLayoutPickerDialog({
             )}
             <ProductImageSetLayoutRefUpload projectId={projectId} disabled={loading} />
           </div>
-          <aside className="flex w-full shrink-0 flex-col border-t border-[var(--ecom-divider)] bg-[#fafafa] md:w-[280px] md:border-l md:border-t-0">
+          <aside className="flex w-full shrink-0 flex-col border-t border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] md:w-[280px] md:border-l md:border-t-0">
             <div className="border-b border-[var(--ecom-divider)] px-4 py-3">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="text-sm font-semibold text-[var(--ecom-ink)]">已选版式</p>

@@ -36,13 +36,13 @@ type Props = {
   onAlert: (opts: { title: string; message: string; variant?: "error" }) => Promise<void>;
 };
 
-const sectionClass = "mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-3";
+const sectionClass = "mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-3";
 const optionBtnClass = (active: boolean) =>
   cn(
     "w-full rounded-lg border px-2.5 py-2 text-left text-[11px] transition",
     active
       ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)]"
-      : "border-transparent hover:border-[var(--ecom-divider)] hover:bg-[#fafafa]",
+      : "border-transparent hover:border-[var(--ecom-divider)] hover:bg-[var(--ecom-cream-muted)]",
   );
 
 function ChoiceRow({
@@ -283,7 +283,7 @@ export function ModelShotConfigSidebar({
                   "flex-1 rounded-lg border px-2 py-2 text-[11px] font-medium",
                   brief.poseCount === c.poseCount
                     ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)] text-[var(--ecom-ink)]"
-                    : "border-[var(--ecom-divider)] text-[var(--ecom-muted)] hover:bg-[#fafafa]",
+                    : "border-[var(--ecom-divider)] text-[var(--ecom-muted)] hover:bg-[var(--ecom-cream-muted)]",
                 )}
                 onClick={() => void persistBrief({ poseCount: c.poseCount })}
               >

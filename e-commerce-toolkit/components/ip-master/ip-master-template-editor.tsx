@@ -150,7 +150,7 @@ export function IpMasterTemplateEditor({ template, onChange, disabled }: Props) 
             return (
               <li
                 key={def.featureName}
-                className="rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-3"
+                className="rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3"
               >
                 <p className="text-sm font-medium text-[var(--ecom-ink)]">{def.featureName}</p>
                 <p className="mt-1 text-[11px] leading-relaxed text-[var(--ecom-muted)]">

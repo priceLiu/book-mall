@@ -84,7 +84,7 @@ export function ModelShotPoseMediaStrip({
   return (
     <section
       id="model-shot-pose-media-strip"
-      className="rounded-xl border border-[var(--ecom-divider)] bg-white p-5"
+      className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-5"
     >
       <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div>

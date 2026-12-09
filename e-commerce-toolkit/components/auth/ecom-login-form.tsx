@@ -4,7 +4,7 @@ import { type FormEvent, useCallback, useState } from "react";
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
 
 const INPUT_CLASS =
-  "w-full rounded-xl border border-[var(--ecom-divider)] bg-white px-3.5 py-2.5 text-sm text-[var(--ecom-ink)] outline-none transition focus:border-[var(--ecom-outline-border)]";
+  "w-full rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3.5 py-2.5 text-sm text-[var(--ecom-ink)] outline-none transition focus:border-[var(--ecom-outline-border)]";
 
 function buildPortalSigninHref(
   bookOrigin: string,

@@ -170,7 +170,7 @@ export function BrandViSlotGrid({
   return (
     <section
       id={`brand-vi-step-${step.id}`}
-      className="scroll-mt-20 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] px-4 py-4"
+      className="scroll-mt-20 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-4 py-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -248,7 +248,7 @@ export function BrandViSlotGrid({
           return (
             <article
               key={row.index}
-              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white"
+              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)]"
             >
               <div className="flex items-center gap-1.5 border-b border-[#f0f0f2] px-2.5 py-1.5">
                 <input

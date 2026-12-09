@@ -10,6 +10,10 @@ import { EcomProjectListButton } from "@/components/layout/ecom-project-list-but
 import { StoryboardModelPickerDialog } from "@/components/storyboard/storyboard-model-picker-dialog";
 import { StoryboardTaskStatus } from "@/components/storyboard/storyboard-task-status";
 import { EcomIconButton, EcomShareIconButton } from "@/components/ui/ecom-icon-button";
+import {
+  EcomWorkspaceMainHeader,
+  EcomWorkspaceMainShell,
+} from "@/components/layout/ecom-workspace-main-shell";
 import { EcomWorkspaceTitleHeading } from "@/components/layout/ecom-workspace-title-heading";
 import { EcomIconToolbar, EcomIconToolbarGroup } from "@/components/ui/ecom-icon-toolbar";
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
@@ -1443,12 +1447,12 @@ export function ProductDesignContentPanel({
   ];
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white">
+    <EcomWorkspaceMainShell>
       <div
         ref={scrollRootRef}
         className="ecom-scrollbar-overlay h-full min-h-0 w-full overflow-x-hidden overflow-y-auto overscroll-y-contain [overflow-anchor:none]"
       >
-      <header className="sticky top-0 z-20 border-b border-[var(--ecom-divider)] bg-white px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+      <EcomWorkspaceMainHeader sticky>
         <div className="flex flex-wrap items-center justify-between gap-2">
         <EcomWorkspaceTitleHeading
           title={
@@ -1543,9 +1547,9 @@ export function ProductDesignContentPanel({
           ) : null}
         </EcomIconToolbar>
         </div>
-      </header>
+      </EcomWorkspaceMainHeader>
 
-      <section className="border-b border-[var(--ecom-divider)] px-5 py-4">
+      <section className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-4">
         <ProductDesignRefUploader
           role="product"
           required
@@ -1626,7 +1630,7 @@ export function ProductDesignContentPanel({
                     "rounded-lg border px-3 py-1.5 text-[11px] transition-colors",
                     project.platform === s.code
                       ? "border-[var(--ecom-chrome-accent)] bg-[var(--ecom-content-selected-bg)] text-[var(--ecom-ink)]"
-                      : "border-[var(--ecom-divider)] bg-white text-[var(--ecom-muted)] hover:border-[var(--ecom-chrome-accent)]",
+                      : "border-[var(--ecom-divider)] bg-[var(--ecom-cream)] text-[var(--ecom-muted)] hover:border-[var(--ecom-chrome-accent)]",
                   )}
                   onClick={() => void selectFastMainPlatform(s)}
                 >
@@ -2013,7 +2017,7 @@ export function ProductDesignContentPanel({
               id="pdt-step-main"
               title={`Step5 · 主图出图（${design.mainImages.filter((m) => m.imageUrl).length}/${design.mainImages.length}）`}
             >
-              <div className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+              <div className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
                 <p className="mb-2 text-[11px] font-semibold text-[var(--ecom-ink)]">主图出图模式</p>
                 <div className="mb-2 flex flex-wrap gap-2">
                   <button
@@ -2022,7 +2026,7 @@ export function ProductDesignContentPanel({
                       "rounded-lg border px-2.5 py-1 text-[11px]",
                       mainGenMode === "copy"
                         ? "border-[var(--ecom-chrome-accent)] bg-[var(--ecom-content-selected-bg)] text-[var(--ecom-ink)]"
-                        : "border-[var(--ecom-divider)] bg-white text-[var(--ecom-muted)]",
+                        : "border-[var(--ecom-divider)] bg-[var(--ecom-cream)] text-[var(--ecom-muted)]",
                     )}
                     onClick={() => {
                       setMainGenMode("copy");
@@ -2037,7 +2041,7 @@ export function ProductDesignContentPanel({
                       "rounded-lg border px-2.5 py-1 text-[11px]",
                       mainGenMode === "reference-prompt"
                         ? "border-[var(--ecom-chrome-accent)] bg-[var(--ecom-content-selected-bg)] text-[var(--ecom-ink)]"
-                        : "border-[var(--ecom-divider)] bg-white text-[var(--ecom-muted)]",
+                        : "border-[var(--ecom-divider)] bg-[var(--ecom-cream)] text-[var(--ecom-muted)]",
                     )}
                     onClick={() => {
                       setMainGenMode("reference-prompt");
@@ -2365,7 +2369,7 @@ export function ProductDesignContentPanel({
           />
         </DialogContent>
       </Dialog>
-    </div>
+    </EcomWorkspaceMainShell>
   );
 }
 
@@ -2401,7 +2405,7 @@ function EditableFactList({
   onSave: (items: string[]) => void | Promise<void>;
 }) {
   return (
-    <div className="rounded-xl border border-[var(--ecom-divider)] bg-white p-3">
+    <div className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-3">
       <ProductDesignEditableField
         label={title}
         value={items.join("\n")}
@@ -2423,7 +2427,7 @@ function EditableFactList({
 function FactList({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
-    <div className="rounded-xl border border-[var(--ecom-divider)] bg-white p-3">
+    <div className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-3">
       <p className="mb-1.5 text-[11px] font-semibold text-[var(--ecom-ink)]">{title}</p>
       <ul className="space-y-1 text-[11px] leading-relaxed text-[var(--ecom-muted)]">
         {items.map((item, i) => (
@@ -2556,7 +2560,7 @@ function MainImageCard({
   onViewPrompt: () => void;
 }) {
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white">
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)]">
       <ProductDesignCardImage
         ratio={ratio}
         src={item.imageUrl}
@@ -2633,7 +2637,7 @@ function DetailPageCard({
   onPatchBody: (body: string[]) => void | Promise<void>;
 }) {
   return (
-    <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white">
+    <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)]">
       <ProductDesignCardImage
         ratio={ratio}
         src={item.imageUrl}

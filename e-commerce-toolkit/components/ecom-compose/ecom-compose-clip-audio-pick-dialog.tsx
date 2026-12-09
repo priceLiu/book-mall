@@ -74,7 +74,7 @@ export function EcomComposeClipAudioPickDialog({
           </p>
 
           {options.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-6 text-center text-[12px] text-[var(--ecom-subtle)]">
+            <div className="rounded-xl border border-dashed border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-6 text-center text-[12px] text-[var(--ecom-subtle)]">
               暂无已生成口播。请先在上方工作区为各镜/套装生成 TTS，或选择本地上传。
             </div>
           ) : (
@@ -88,7 +88,7 @@ export function EcomComposeClipAudioPickDialog({
                       type="button"
                       disabled={busy}
                       className={cn(
-                        "flex w-full items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition hover:border-[var(--ecom-outline-border)]/50 hover:bg-[#fafafa] disabled:opacity-50",
+                        "flex w-full items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition hover:border-[var(--ecom-outline-border)]/50 hover:bg-[var(--ecom-cream-muted)] disabled:opacity-50",
                         suggested
                           ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-outline-hover-bg)]/60"
                           : "border-[var(--ecom-divider)] bg-white",

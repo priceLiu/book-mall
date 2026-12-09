@@ -35,7 +35,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
       <h3 className="mb-2 text-sm font-semibold text-[var(--ecom-ink)]">{title}</h3>
-      <div className="whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3 text-sm text-[#424245]">
+      <div className="whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3 text-sm text-[#424245]">
         {children}
       </div>
     </div>

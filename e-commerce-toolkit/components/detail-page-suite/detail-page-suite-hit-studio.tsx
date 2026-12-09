@@ -1215,7 +1215,7 @@ function DetailPageSuiteHitStudioInner() {
           <div className="border-b border-[var(--ecom-divider)] bg-[#fff8e8] px-5 py-2 text-[11px] text-[#6e4b00]">
             {HIT_COMPLIANCE_COPY}
           </div>
-          <div className="border-b border-[var(--ecom-divider)] bg-[#fafafa] px-5 py-4">
+          <div className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-5 py-4">
             <h1 className="mb-3 text-base font-semibold text-[var(--ecom-ink)]">上传与拆解</h1>
             <div className="mb-4 grid gap-4 lg:grid-cols-3">
               <EcomRefUploadCard

@@ -124,7 +124,7 @@ export function StoryboardSheetView({
               return (
                 <div
                   key={`${c.name}-${c.role}`}
-                  className="flex items-center gap-3 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] px-4 py-3"
+                  className="flex items-center gap-3 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-4 py-3"
                 >
                   {ref ? (
                     <Image

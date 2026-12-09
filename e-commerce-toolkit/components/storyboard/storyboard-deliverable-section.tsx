@@ -95,7 +95,7 @@ export function StoryboardDeliverableSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-4 py-3">
         <p className="text-xs text-[var(--ecom-muted)]">
           {fullSheetOnly
             ? `一键成片 ${durationSec}s · 各镜分镜图与分镜脚本一并提交视频模型`

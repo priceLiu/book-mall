@@ -312,7 +312,7 @@ export function FilmPullWorkspace({
 
   const mainScroll = (
     <>
-      <header className="sticky top-0 z-20 border-b border-[var(--ecom-divider)] bg-white px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+      <header className="sticky top-0 z-20 border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <EcomWorkspaceTitleHeading guideModuleId="film-pull" title="专业拉片">
             <p className="text-[11px] text-[var(--ecom-muted)]">上传视频 → 拉片 → 一键复刻 → 制作成片</p>
@@ -382,7 +382,7 @@ export function FilmPullWorkspace({
           onClear={onClearMedia}
         />
 
-        <div className="space-y-2 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+        <div className="space-y-2 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
@@ -455,7 +455,7 @@ export function FilmPullWorkspace({
         <StoryboardTaskStatus active={Boolean(analyzing)} title="AI 拉片中" detail="正在调用视觉理解模型，请稍候…" surface="content" />
 
         {(displaySource || structured) && (
-          <div className="space-y-4 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+          <div className="space-y-4 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">拉片结果</h2>
               {canStartReplica && phase === "replica_idle" ? (
@@ -540,7 +540,7 @@ export function FilmPullWorkspace({
   );
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--ecom-workspace-bg)]">
       <div className="ecom-scrollbar-overlay min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain [overflow-anchor:none]">
         {mainScroll}
       </div>

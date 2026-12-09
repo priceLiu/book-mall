@@ -639,7 +639,7 @@ export function PosterStudio({ initialProjectId }: { initialProjectId?: string }
                 return (
                   <div
                     key={role}
-                    className="rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-3"
+                    className="rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3"
                   >
                     <div className="mb-2 flex items-center justify-between text-xs">
                       <span className="font-medium text-[var(--ecom-ink)]">
@@ -786,7 +786,7 @@ export function PosterStudio({ initialProjectId }: { initialProjectId?: string }
             {project.plan.artifacts.length === 0 && !busy ? (
               <div
                 className={cn(
-                  "mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--ecom-border-soft)] bg-[#fafafa] px-4 py-10 text-center",
+                  "mt-4 flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--ecom-border-soft)] bg-[var(--ecom-cream-muted)] px-4 py-10 text-center",
                   aspectClass(project.plan.aspectRatio),
                   "max-h-[min(60vh,24rem)] w-full max-w-md",
                 )}
@@ -811,7 +811,7 @@ export function PosterStudio({ initialProjectId }: { initialProjectId?: string }
                   return (
                     <div
                       key={`${i}-${art.image.baseImageUrl ?? i}`}
-                      className="overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] shadow-sm"
+                      className="overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] shadow-sm"
                     >
                       {preview ? (
                         project.plan.aspectRatio === "1:1" ? (

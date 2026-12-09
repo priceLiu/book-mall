@@ -585,7 +585,7 @@ export function StoryboardModelPickerDialog({
           />
 
           {!selectionOnly ? (
-          <section className="rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-4 lg:sticky lg:top-0">
+          <section className="rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-4 lg:sticky lg:top-0">
             <p className="mb-3 flex flex-wrap items-center gap-2 text-[12px] font-semibold text-[var(--ecom-ink)]">
               <Cpu className="h-3.5 w-3.5 text-[var(--ecom-subtle)]" />
               模型参数
@@ -780,7 +780,7 @@ export function StoryboardModelPickerDialog({
               ) : null}
 
               {showPanelVoiceoverAudio ? (
-                <div className="space-y-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2.5">
+                <div className="space-y-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
                   <p className="text-xs font-medium text-[var(--ecom-ink)]">口播与音频</p>
                   <p className="text-[11px] leading-relaxed text-[var(--ecom-muted)]">
                     口播文案不会自动朗读进视频。推荐先生成无声视频，再在工作区点「批量

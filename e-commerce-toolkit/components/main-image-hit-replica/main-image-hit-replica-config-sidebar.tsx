@@ -80,7 +80,7 @@ export function MainImageHitReplicaConfigSidebar({
                 className={cn(
                   "rounded-lg border px-2 py-2 text-left text-[11px] leading-snug transition-colors",
                   selected
-                    ? "border-[var(--ecom-ink)] bg-[#fafafa] text-[var(--ecom-ink)] ring-2 ring-[var(--ecom-ink)]/15"
+                    ? "border-[var(--ecom-ink)] bg-[var(--ecom-cream-muted)] text-[var(--ecom-ink)] ring-2 ring-[var(--ecom-ink)]/15"
                     : "border-[var(--ecom-divider)] bg-white text-[#424245] hover:border-[var(--ecom-border-soft)]",
                 )}
                 onClick={() => void persistSettings({ replicaCategory: opt.id })}
@@ -118,7 +118,7 @@ export function MainImageHitReplicaConfigSidebar({
                 className={cn(
                   "rounded-xl border px-3 py-2.5 text-left transition-colors",
                   selected
-                    ? "border-[var(--ecom-ink)] bg-[#fafafa] ring-2 ring-[var(--ecom-ink)]/15"
+                    ? "border-[var(--ecom-ink)] bg-[var(--ecom-cream-muted)] ring-2 ring-[var(--ecom-ink)]/15"
                     : "border-[var(--ecom-divider)] bg-white hover:border-[var(--ecom-border-soft)]",
                 )}
                 onClick={() => void persistSettings({ replicaDegree: opt.id })}
@@ -167,7 +167,7 @@ export function MainImageHitReplicaConfigSidebar({
         </span>
       </label>
 
-      <div className="mb-4 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa]">
+      <div className="mb-4 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]">
         <button
           type="button"
           className="flex w-full items-center justify-between px-3 py-2.5 text-[11px] font-semibold text-[var(--ecom-ink)]"

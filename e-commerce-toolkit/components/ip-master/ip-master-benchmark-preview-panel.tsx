@@ -33,7 +33,7 @@ export function IpMasterBenchmarkPreviewPanel({
   const canPreview = Boolean(ossUrl?.trim()) && !generating;
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-4">
+    <div className="flex flex-col gap-3 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-4">
       <p className="text-xs font-medium uppercase tracking-wide text-[var(--ecom-muted)]">
         基准立绘预览
       </p>

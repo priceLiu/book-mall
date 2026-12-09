@@ -248,7 +248,7 @@ export function ProductDesignPromptPlanWorkspace({
   return (
     <section
       id={target === "main" ? "pdt-prompt-plan-main" : "pdt-prompt-plan-detail"}
-      className="scroll-mt-20 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] px-4 py-4"
+      className="scroll-mt-20 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-4 py-4"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -314,7 +314,7 @@ export function ProductDesignPromptPlanWorkspace({
 
       {plan || items.length > 0 ? (
         <div className="space-y-4">
-          <div className="rounded-lg border border-[var(--ecom-divider)] bg-white p-3">
+          <div className="rounded-lg border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-3">
             <p className="mb-2 text-[11px] font-semibold text-[var(--ecom-ink)]">产品理解（可编辑）</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <input
@@ -376,7 +376,7 @@ export function ProductDesignPromptPlanWorkspace({
             {items.map((item) => (
               <div
                 key={item.index}
-                className="rounded-lg border border-[var(--ecom-divider)] bg-white p-3"
+                className="rounded-lg border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-3"
               >
                 <div className="mb-2 flex items-center gap-2">
                   <span className="text-[11px] font-semibold text-[var(--ecom-subtle)]">

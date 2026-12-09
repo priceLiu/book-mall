@@ -168,7 +168,7 @@ export function EcomPromptLibraryPanel() {
             return (
               <li
                 key={item.id}
-                className="overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white shadow-sm"
+                className="overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] shadow-sm"
               >
                 <div className="flex flex-col gap-3 p-4 sm:flex-row sm:gap-4">
                   <div className="w-full shrink-0 sm:w-[120px]">

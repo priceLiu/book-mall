@@ -85,7 +85,7 @@ export function ImageLayerEditPanel({
         ) : null}
 
         {entries.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[#e5e7eb] bg-[#fafafa] p-4 text-sm text-[#9ca3af]">
+          <div className="rounded-lg border border-dashed border-[#e5e7eb] bg-[var(--ecom-cream-muted)] p-4 text-sm text-[#9ca3af]">
             拆分完成后，各图层会显示在这里
           </div>
         ) : (

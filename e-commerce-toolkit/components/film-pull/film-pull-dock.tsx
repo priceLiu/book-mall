@@ -73,7 +73,7 @@ export function FilmPullDock({
   const videoCount = media?.ossUrl ? 1 : 0;
 
   return (
-    <div className="flex shrink-0 flex-col gap-3 border-t border-[var(--ecom-divider)] bg-[#fafafa] px-5 py-4">
+    <div className="flex shrink-0 flex-col gap-3 border-t border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-5 py-4">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium uppercase tracking-wide text-[var(--ecom-muted)]">
           源视频

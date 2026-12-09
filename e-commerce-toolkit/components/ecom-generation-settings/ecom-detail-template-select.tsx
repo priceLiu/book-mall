@@ -84,7 +84,7 @@ export function EcomDetailTemplateSelect({ value, onChange, disabled, className 
         type="button"
         disabled={disabled}
         className={cn(
-          "flex w-full items-center justify-between rounded-lg border bg-[#fafafa] px-2.5 py-2 text-[11px]",
+          "flex w-full items-center justify-between rounded-lg border bg-[var(--ecom-cream-muted)] px-2.5 py-2 text-[11px]",
           open ? "border-[var(--ecom-outline-border)]" : "border-[var(--ecom-divider)]",
           disabled && "opacity-50",
         )}

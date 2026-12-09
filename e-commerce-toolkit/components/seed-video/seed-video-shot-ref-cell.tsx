@@ -62,7 +62,7 @@ export function SeedVideoShotRefCell({
         "relative min-w-[7.5rem] space-y-1.5 rounded-lg border border-dashed p-1.5 transition-colors",
         dragOver || pasteReady
           ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)]"
-          : "border-[var(--ecom-divider)] bg-[#fafafa]",
+          : "border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]",
       )}
       {...dropZoneProps}
     >

@@ -96,7 +96,7 @@ export function vtonTryonResultShellClass(opts?: {
   selected?: boolean;
 }): string {
   return cn(
-    "group/image relative overflow-hidden rounded-lg border bg-[#fafafa]",
+    "group/image relative overflow-hidden rounded-lg border bg-[var(--ecom-cream-muted)]",
     opts?.running && "ecom-media-generating-sweep border-[var(--ecom-outline-border)]",
     opts?.selected && "border-[var(--ecom-outline-border)] ring-2 ring-[var(--ecom-ink)]/15",
     !opts?.running && !opts?.selected && "border-[var(--ecom-divider)]",
@@ -110,7 +110,7 @@ function resultCellClass(
 ): string {
   const cellRunning = opts?.cellRunning ?? false;
   return cn(
-    "group/image relative overflow-hidden rounded-lg border bg-[#fafafa]",
+    "group/image relative overflow-hidden rounded-lg border bg-[var(--ecom-cream-muted)]",
     result.status === "success" && selected && "border-[var(--ecom-outline-border)] ring-2 ring-[var(--ecom-ink)]/15",
     result.status === "success" && !selected && "border-[var(--ecom-divider)]",
     result.status === "failed" && "border-[#ff3b30]/40",
@@ -162,7 +162,7 @@ export function VtonTryonResultAspectFrame({
 }) {
   return (
     <div
-      className={cn("relative w-full overflow-hidden bg-[#fafafa]", className)}
+      className={cn("relative w-full overflow-hidden bg-[var(--ecom-cream-muted)]", className)}
       style={vtonTryonResultAspectStyle(modelImageSize)}
     >
       {children}
@@ -188,7 +188,7 @@ export function VtonDynamicAspectFrame({
 }) {
   return (
     <div
-      className={cn("relative w-full overflow-hidden bg-[#fafafa]", className)}
+      className={cn("relative w-full overflow-hidden bg-[var(--ecom-cream-muted)]", className)}
       style={vtonDynamicResultAspectStyle({ width, height, ratio, fallbackRatio })}
     >
       {children}
@@ -388,7 +388,7 @@ export function VtonResultsGrid({
 
   return (
     <>
-      <section className="space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-white p-3">
+      <section className="space-y-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-semibold text-[var(--ecom-ink)]">试衣结果</h3>
@@ -443,7 +443,7 @@ export function VtonResultsGrid({
         </div>
 
         {!showResultsGrid ? (
-          <div className="flex min-h-[28vh] flex-col items-center justify-center rounded-lg border border-dashed border-[var(--ecom-divider)] bg-[#fafafa] px-6 py-10 text-center">
+          <div className="flex min-h-[28vh] flex-col items-center justify-center rounded-lg border border-dashed border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-6 py-10 text-center">
             <p className="max-w-md text-sm text-[var(--ecom-muted)]">
               勾选搭配并点击「试衣」后，成片将显示在此。生成完成后可勾选结果并锁定为参考图。
             </p>

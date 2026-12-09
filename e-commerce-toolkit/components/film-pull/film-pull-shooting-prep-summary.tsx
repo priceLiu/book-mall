@@ -24,7 +24,7 @@ export function FilmPullShootingPrepSummary({ shootingPrep }: Props) {
   if (rows.every((r) => r.value === "—")) return null;
 
   return (
-    <section className="space-y-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+    <section className="space-y-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
       <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--ecom-muted)]">
         拍摄准备
       </h3>

@@ -100,7 +100,7 @@ export function ImageLayerSelectionTools({
       {usesMaskBrush ? (
         <div
           className={cn(
-            "rounded-lg border border-[#e5e7eb] bg-[#fafafa]",
+            "rounded-lg border border-[#e5e7eb] bg-[var(--ecom-cream-muted)]",
             compact ? "px-2.5 py-2" : "px-3 py-3",
           )}
         >

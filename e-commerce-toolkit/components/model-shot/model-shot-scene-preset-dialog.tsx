@@ -87,7 +87,7 @@ export function ModelShotScenePresetDialog({
                   "w-full rounded-lg border px-3 py-2 text-left text-[11px] transition",
                   activeId === s.id
                     ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)]"
-                    : "border-[var(--ecom-divider)] hover:bg-[#fafafa]",
+                    : "border-[var(--ecom-divider)] hover:bg-[var(--ecom-cream-muted)]",
                 )}
                 onClick={() => setPicked(s)}
               >

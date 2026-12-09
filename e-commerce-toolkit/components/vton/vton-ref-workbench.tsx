@@ -441,7 +441,7 @@ export function VtonRefWorkbench({
 
   return (
     <>
-    <section className="space-y-4 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+    <section className="space-y-4 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
       <div>
         <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">{sectionTitle}</h2>
         <p className="mt-1 text-xs text-[var(--ecom-muted)]">{sectionHint}</p>
@@ -769,7 +769,7 @@ export function VtonRefWorkbench({
       {!useBatch && hasTryonPreview ? (
         <div className="space-y-2">
           <span className="text-xs font-medium text-[var(--ecom-muted)]">试衣效果预览</span>
-          <div className="overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa]">
+          <div className="overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]">
             <button
               type="button"
               className="mx-auto block max-h-[420px] w-full cursor-zoom-in"

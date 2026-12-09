@@ -452,7 +452,7 @@ export function ProductDesignPromptMentionTextarea({
   const pickerPanel = popoverOpen ? (
     <div
       ref={pickerRef}
-      className="pointer-events-none overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white shadow-lg"
+      className="pointer-events-none overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] shadow-lg"
       style={{
         position: "fixed",
         left: pickerPos?.left ?? -9999,
@@ -518,7 +518,7 @@ export function ProductDesignPromptMentionTextarea({
   return (
     <div ref={wrapperRef} className="relative">
       {showEmbeddedRefBar ? (
-        <div className="mb-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-2.5 py-2">
+        <div className="mb-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-2.5 py-2">
           <EcomPromptMentionRefBar refs={refBarImages} hint={refBarHint} />
         </div>
       ) : null}
@@ -609,7 +609,7 @@ export function ProductDesignPromptMentionTextarea({
         ? createPortal(
             <div
               ref={hoverPreviewRef}
-              className="pointer-events-none overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white shadow-xl"
+              className="pointer-events-none overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] shadow-xl"
               style={{
                 position: "fixed",
                 left: hoverPreview.left,

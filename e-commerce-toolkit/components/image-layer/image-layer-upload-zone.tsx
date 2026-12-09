@@ -43,7 +43,7 @@ export function ImageLayerUploadZone({
         "min-h-[min(420px,50vh)] w-full cursor-pointer",
         dragOver
           ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)] ring-2 ring-[var(--ecom-ink)]/15"
-          : "border-[var(--ecom-border-soft)] bg-[#fafafa] hover:border-[var(--ecom-outline-border)]/50 hover:bg-white",
+          : "border-[var(--ecom-border-soft)] bg-[var(--ecom-cream-muted)] hover:border-[var(--ecom-outline-border)]/50 hover:bg-white",
         className,
       )}
       onClick={(e) => {

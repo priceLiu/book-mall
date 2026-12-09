@@ -236,7 +236,7 @@ export function VtonModelPipelineDialog({
 
         <>
           <div className="ecom-scrollbar-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
                 <span className="text-xs font-medium text-[var(--ecom-muted)]">出图精度</span>
                 <VtonImageQualityPicker
                   value={imageSize}
@@ -271,7 +271,7 @@ export function VtonModelPipelineDialog({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2">
                 <span className="text-xs text-[var(--ecom-muted)]">生图模型</span>
                 <EcomButtonSecondary
                   size="sm"

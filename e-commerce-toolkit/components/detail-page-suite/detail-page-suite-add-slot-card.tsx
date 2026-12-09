@@ -36,7 +36,7 @@ export function DetailPageSuiteAddSlotCard({
         "group flex shrink-0 flex-col overflow-hidden rounded-xl border border-dashed bg-white text-left shadow-sm transition",
         disabled
           ? "cursor-not-allowed border-[var(--ecom-divider)] opacity-50"
-          : "border-[var(--ecom-border-soft)] hover:border-[var(--ecom-outline-border)] hover:bg-[#fafafa]",
+          : "border-[var(--ecom-border-soft)] hover:border-[var(--ecom-outline-border)] hover:bg-[var(--ecom-cream-muted)]",
       )}
       style={{ width: cardWidth }}
       onClick={onClick}

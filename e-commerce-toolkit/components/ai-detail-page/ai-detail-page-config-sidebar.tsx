@@ -240,7 +240,7 @@ export function AiDetailPageConfigSidebar({
             }}
           />
 
-          <section className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-3">
+          <section className="mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-3">
             <p className="mb-2 text-xs font-semibold">产品品类</p>
             <p className="mb-2 text-[10px] leading-relaxed text-[var(--ecom-subtle)]">
               左侧一级品类；右侧二、三级与口播专业版一致。用于子维度自动匹配，并参与生成 Prompt 与 AI 识图卖点。
@@ -256,7 +256,7 @@ export function AiDetailPageConfigSidebar({
 
           <section
             className={cn(
-              "mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-3",
+              "mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-3",
               busy === "AI 帮写" && "ecom-media-generating-sweep border-[var(--ecom-outline-border)]",
             )}
           >
@@ -301,7 +301,7 @@ export function AiDetailPageConfigSidebar({
             />
           </section>
 
-          <section className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white">
+          <section className="mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)]">
             <button
               type="button"
               className="flex w-full items-center justify-between px-3 py-2.5"
@@ -317,7 +317,7 @@ export function AiDetailPageConfigSidebar({
                     key={mod.module_id}
                     className={cn(
                       "rounded-lg border px-2 py-2",
-                      mod.enable ? "border-[var(--ecom-ink)] bg-[#fafafa]" : "border-[var(--ecom-divider)]",
+                      mod.enable ? "border-[var(--ecom-ink)] bg-[var(--ecom-cream-muted)]" : "border-[var(--ecom-divider)]",
                     )}
                   >
                     <label className="flex items-start gap-2 text-[10px] font-medium text-[var(--ecom-ink)]">
@@ -366,7 +366,7 @@ export function AiDetailPageConfigSidebar({
             ) : null}
           </section>
 
-          <section className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white">
+          <section className="mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)]">
             <button
               type="button"
               className="flex w-full items-center justify-between px-3 py-2.5"
@@ -482,9 +482,9 @@ export function AiDetailPageConfigSidebar({
             ) : null}
           </section>
 
-          <section className="mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-3">
+          <section className="mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-3">
             <p className="mb-2 text-xs font-semibold">生图模型</p>
-            <div className="flex items-center gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-2.5 py-2">
+            <div className="flex items-center gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-2.5 py-2">
               <Cpu className="h-4 w-4 shrink-0 text-[#007aff]" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-medium">{modelsLoading ? "…" : modelLabel}</p>

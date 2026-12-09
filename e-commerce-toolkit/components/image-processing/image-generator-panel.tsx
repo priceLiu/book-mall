@@ -220,7 +220,7 @@ export function ImageGeneratorPanel({
         </button>
 
         {advancedOpen ? (
-          <div className="mt-3 space-y-4 rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+          <div className="mt-3 space-y-4 rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
             <label className="block text-sm font-medium text-[var(--ecom-ink)]">
               否定提示（可选）
               <input
@@ -319,7 +319,7 @@ export function ImageGeneratorPanel({
           {FEATURES.map((f) => (
             <div
               key={f.title}
-              className="rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4"
+              className="rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4"
             >
               <f.icon className={cn("mb-2 h-5 w-5", f.color)} />
               <p className="text-sm font-semibold text-[var(--ecom-ink)]">{f.title}</p>

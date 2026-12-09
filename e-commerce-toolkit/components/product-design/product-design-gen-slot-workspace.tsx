@@ -457,7 +457,7 @@ export function ProductDesignGenSlotWorkspace({
   return (
     <section
       id={target === "main" ? "pdt-gen-slots-main" : "pdt-gen-slots-detail"}
-      className="scroll-mt-20 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] px-4 py-4"
+      className="scroll-mt-20 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-4 py-4"
     >
       <div className="mb-3">
         <h3 className="text-sm font-semibold text-[var(--ecom-ink)]">{title}</h3>
@@ -553,7 +553,7 @@ export function ProductDesignGenSlotWorkspace({
           return (
             <article
               key={row.index}
-              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white"
+              className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)]"
             >
               <div className="flex items-center gap-1.5 border-b border-[#f0f0f2] px-2.5 py-1.5">
                 <input
@@ -769,7 +769,7 @@ function GenSlotPreview({
   return (
     <div
       className={cn(
-        "group/image relative w-full shrink-0 overflow-hidden bg-[#fafafa]",
+        "group/image relative w-full shrink-0 overflow-hidden bg-[var(--ecom-cream-muted)]",
         ecomWorkspaceResultShellClass({ running: generating }),
         productDesignRatioClass(ratio),
       )}

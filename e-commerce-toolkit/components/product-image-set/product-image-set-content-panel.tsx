@@ -11,6 +11,10 @@ import { ProductImageSetSlotWorkspace } from "@/components/product-image-set/pro
 import { ProductDesignSaveDialog } from "@/components/product-design/product-design-save-dialog";
 import { StoryboardTaskStatus } from "@/components/storyboard/storyboard-task-status";
 import { EcomIconButton, EcomShareIconButton } from "@/components/ui/ecom-icon-button";
+import {
+  EcomWorkspaceMainHeader,
+  EcomWorkspaceMainShell,
+} from "@/components/layout/ecom-workspace-main-shell";
 import { EcomWorkspaceTitleHeading } from "@/components/layout/ecom-workspace-title-heading";
 import { EcomIconToolbar, EcomIconToolbarGroup } from "@/components/ui/ecom-icon-toolbar";
 import {
@@ -164,8 +168,8 @@ export function ProductImageSetContentPanel({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white">
-      <header className="shrink-0 border-b border-[var(--ecom-divider)] bg-white px-4 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+    <EcomWorkspaceMainShell flexChild>
+      <EcomWorkspaceMainHeader compact>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <EcomWorkspaceTitleHeading
             guideModuleId="product-image-set"
@@ -242,9 +246,9 @@ export function ProductImageSetContentPanel({
             ) : null}
           </EcomIconToolbar>
         </div>
-      </header>
+      </EcomWorkspaceMainHeader>
 
-      <div className="border-b border-[var(--ecom-divider)] px-4 py-3">
+      <div className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-4 py-3">
         <div className="flex items-center gap-1">
           <h1 className="text-sm font-semibold text-[var(--ecom-ink)]">商品原图</h1>
           <span
@@ -315,7 +319,7 @@ export function ProductImageSetContentPanel({
         ) : null}
 
         {project.output.listingCopy ? (
-          <section className="mt-6 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-4">
+          <section className="mt-6 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
             <h3 className="text-xs font-semibold text-[var(--ecom-ink)]">上架文案</h3>
             <pre className="mt-2 whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-[#424245]">
               {project.output.listingCopy}
@@ -331,6 +335,6 @@ export function ProductImageSetContentPanel({
         busy={toolbarBusy === "save"}
         onConfirm={handleSaveWorkflow}
       />
-    </div>
+    </EcomWorkspaceMainShell>
   );
 }

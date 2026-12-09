@@ -113,7 +113,7 @@ export function StoryboardFullSheetCard({
       </div>
       <div
         className={cn(
-          "relative w-full overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white shadow-sm",
+          "relative w-full overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] shadow-sm",
           STORYBOARD_PREVIEW_MIN_H,
           (hasPreview || busy || sheet) && storyboardPreviewAspectClass(aspectRatio),
         )}

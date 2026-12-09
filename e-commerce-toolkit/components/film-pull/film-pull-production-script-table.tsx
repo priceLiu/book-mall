@@ -361,7 +361,7 @@ export function FilmPullProductionScriptTable({
         </tbody>
         {showRowActions && isEdit ? (
           <tfoot>
-            <tr className="border-t border-[var(--ecom-divider)] bg-[#fafafa]">
+            <tr className="border-t border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]">
               <td colSpan={columnCount} className="px-3 py-2.5">
                 <EcomButtonSecondary
                   type="button"

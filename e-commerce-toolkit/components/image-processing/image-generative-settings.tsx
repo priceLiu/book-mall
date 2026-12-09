@@ -61,7 +61,7 @@ export function ImageGenerativeSettings({
   const strength = Number(params.strength ?? 0.5);
 
   return (
-    <div className="mt-4 rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+    <div className="mt-4 rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
       <div
         className={cn(
           "grid gap-4",

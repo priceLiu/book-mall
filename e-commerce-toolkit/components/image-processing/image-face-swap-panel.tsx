@@ -261,7 +261,7 @@ export function ImageFaceSwapPanel({
           </div>
         </div>
 
-        <div className="mt-4 rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+        <div className="mt-4 rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
           <label className="text-sm font-medium text-[var(--ecom-ink)]">模型</label>
           <select
             value={model}
@@ -289,7 +289,7 @@ export function ImageFaceSwapPanel({
           高级选项
         </button>
         {advancedOpen && paramFields.length > 0 ? (
-          <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+          <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
             <ParamFields fields={paramFields} values={params} onChange={(n, v) => setParams((p) => ({ ...p, [n]: v }))} />
           </div>
         ) : null}
@@ -318,7 +318,7 @@ export function ImageFaceSwapPanel({
             },
             { title: "了解当地法律", desc: "未经同意的深度伪造在多地属于违法行为。" },
           ].map((c) => (
-            <div key={c.title} className="rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+            <div key={c.title} className="rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
               {c.icon ? <c.icon className="mb-2 h-5 w-5 text-rose-600" /> : null}
               <p className="font-medium text-[var(--ecom-ink)]">{c.title}</p>
               <p className="mt-1 text-sm text-[var(--ecom-muted)]">{c.desc}</p>

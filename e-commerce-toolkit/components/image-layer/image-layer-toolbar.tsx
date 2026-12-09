@@ -107,7 +107,7 @@ export function ImageLayerToolbar({
   };
 
   return (
-    <header className="z-20 border-b border-[var(--ecom-divider)] bg-white px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+    <header className="z-20 border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <EcomWorkspaceTitleHeading
           guideModuleId="image-layer"

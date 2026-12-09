@@ -97,7 +97,7 @@ export function ReplicaRefSlotGrid({
   modelGenerating,
 }: RefGridProps) {
   return (
-    <div className="rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+    <div className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
       <p className="mb-3 text-xs font-semibold text-[var(--ecom-ink)]">复刻参考图</p>
       <div className="flex flex-wrap gap-4">
         <ReplicaRefSlot
@@ -173,7 +173,7 @@ export function ReplicaAssetPlanGrid({
   if (sections.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+    <div className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
       <p className="mb-1 text-xs font-semibold text-[var(--ecom-ink)]">复刻资产方案</p>
       <p className="mb-3 text-[11px] text-[var(--ecom-muted)]">
         按拆解结果列出全身人物 / 产品 / 道具 / 场景；支持上传、粘贴、拖入与「我的资产」。上传即 replace（Prompt 用 @token），不上传则 inherit 原片描述。
@@ -297,7 +297,7 @@ export function ReplicaProductBriefCard({
   return (
     <div
       className={cn(
-        "rounded-xl border border-[var(--ecom-divider)] bg-white p-4",
+        "rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4",
         recognizing && "ecom-media-generating-sweep",
       )}
       aria-busy={recognizing || undefined}
@@ -348,7 +348,7 @@ export function ReplicaProductBriefCard({
           disabled={disabled || saving || recognizing}
           rows={6}
           placeholder="例如：产品：驼色无袖收腰大摆长款连衣裙&#10;品类：女装/连衣裙&#10;材质/工艺：…"
-          className="w-full resize-y rounded-lg border border-[var(--ecom-border-soft)] bg-[#fafafa] px-3 py-2.5 text-sm leading-relaxed text-[var(--ecom-ink)] outline-none placeholder:text-[var(--ecom-subtle)] focus:border-[var(--ecom-outline-border)] focus:bg-white focus:ring-2 focus:ring-[var(--ecom-ink)]/15 disabled:opacity-60"
+          className="w-full resize-y rounded-lg border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream-muted)] px-3 py-2.5 text-sm leading-relaxed text-[var(--ecom-ink)] outline-none placeholder:text-[var(--ecom-subtle)] focus:border-[var(--ecom-outline-border)] focus:bg-white focus:ring-2 focus:ring-[var(--ecom-ink)]/15 disabled:opacity-60"
           onChange={(e) => onChange(e.target.value)}
         />
         {recognizing ? (
@@ -403,7 +403,7 @@ export function ReplicaSellingPointsCard({
   return (
     <div
       className={cn(
-        "rounded-xl border border-[var(--ecom-divider)] bg-white p-4",
+        "rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4",
         generating && "ecom-media-generating-sweep",
       )}
       aria-busy={generating || voiceoverGenerating || undefined}
@@ -483,7 +483,7 @@ export function ReplicaSellingPointsCard({
             ? "填写你上传替换产品的卖点；或点 AI 生成卖点"
             : "例如：轻薄透气、莫兰迪配色、通勤百搭（可不填）"
         }
-        className="w-full rounded-lg border border-[var(--ecom-border-soft)] bg-[#fafafa] px-3 py-2 text-sm text-[var(--ecom-ink)] outline-none placeholder:text-[var(--ecom-subtle)] focus:border-[var(--ecom-outline-border)] focus:bg-white focus:ring-2 focus:ring-[var(--ecom-ink)]/15 disabled:opacity-60"
+        className="w-full rounded-lg border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream-muted)] px-3 py-2 text-sm text-[var(--ecom-ink)] outline-none placeholder:text-[var(--ecom-subtle)] focus:border-[var(--ecom-outline-border)] focus:bg-white focus:ring-2 focus:ring-[var(--ecom-ink)]/15 disabled:opacity-60"
         onChange={(e) => onChange(e.target.value)}
       />
     </div>
@@ -507,7 +507,7 @@ export function ReplicaVoiceoverDraftCard({
   }, [draft.shots]);
 
   return (
-    <div className="rounded-xl border border-[var(--ecom-divider)] bg-white px-3 py-2.5">
+    <div className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] px-3 py-2.5">
       <button
         type="button"
         className="flex w-full items-start gap-2 text-left"
@@ -536,7 +536,7 @@ export function ReplicaVoiceoverDraftCard({
       {expanded ? (
         <div
           className={cn(
-            "mt-2 max-h-36 overflow-y-auto rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa]",
+            "mt-2 max-h-36 overflow-y-auto rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]",
             "divide-y divide-[#ececef]",
           )}
         >

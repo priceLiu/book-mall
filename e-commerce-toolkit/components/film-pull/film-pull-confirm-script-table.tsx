@@ -152,7 +152,7 @@ export function FilmPullConfirmScriptTable({
   return (
     <div className={cn("overflow-x-auto rounded-lg border border-[var(--ecom-divider)]", className)}>
       {showRefsGallery ? (
-        <div className="border-b border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2.5">
+        <div className="border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
           <FilmPullRefsGalleryStrip characterRefs={characterRefs} />
         </div>
       ) : null}
@@ -379,7 +379,7 @@ export function FilmPullConfirmScriptTable({
         </tbody>
         {showRowActions && isEdit ? (
           <tfoot>
-            <tr className="border-t border-[var(--ecom-divider)] bg-[#fafafa]">
+            <tr className="border-t border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]">
               <td colSpan={colCount} className="px-3 py-2.5">
                 <EcomButtonSecondary
                   type="button"

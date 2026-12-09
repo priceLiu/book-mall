@@ -644,7 +644,7 @@ export const ImageMaskCanvas = forwardRef<ImageMaskCanvasHandle, Props>(
         <div
           ref={wrapRef}
           className={cn(
-            "relative touch-none overflow-hidden rounded-xl border border-[#e5e5ea] bg-[#fafafa]",
+            "relative touch-none overflow-hidden rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)]",
             contain ? "max-h-full max-w-full" : "w-full",
           )}
           style={containStyle}

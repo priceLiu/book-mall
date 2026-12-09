@@ -71,7 +71,7 @@ export function EcomGenerationSettingsSection({
   const language = normalizeEcomLanguageValue(value.language);
 
   return (
-    <section className={cn("mb-3 rounded-xl border border-[var(--ecom-divider)] bg-white", className)}>
+    <section className={cn("mb-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)]", className)}>
       <button
         type="button"
         className="flex w-full items-center justify-between px-3 py-2.5"

@@ -115,7 +115,7 @@ export function EcomTemplateImportPanel() {
 
   return createPortal(
     <div
-      className="fixed bottom-4 right-4 z-[90] w-[min(100vw-2rem,380px)] overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white shadow-lg"
+      className="fixed bottom-4 right-4 z-[90] w-[min(100vw-2rem,380px)] overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] shadow-lg"
     >
       <div className="flex items-center justify-between border-b border-[var(--ecom-divider)] bg-[var(--ecom-parchment)] px-3 py-2">
         <div>

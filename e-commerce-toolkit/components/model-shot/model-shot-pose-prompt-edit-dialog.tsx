@@ -96,7 +96,7 @@ export function ModelShotPosePromptEditDialog({
         </p>
 
         <div className="ecom-scrollbar-thin mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto">
-          <section className="rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2.5">
+          <section className="rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2.5">
             <p className="mb-2 text-[10px] font-medium uppercase tracking-wide text-[var(--ecom-muted)]">
               本姿势送入模型（{imageModelKey} · 最多 {genSlots.length} 张）
             </p>

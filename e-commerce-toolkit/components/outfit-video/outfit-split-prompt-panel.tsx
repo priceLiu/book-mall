@@ -163,7 +163,7 @@ export function OutfitSplitPromptPanel({
                 />
               </button>
               {jsonPrefixOpen ? (
-                <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2 text-xs leading-relaxed text-[var(--ecom-muted)]">
+                <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2 text-xs leading-relaxed text-[var(--ecom-muted)]">
                   {jsonPrefix}
                 </pre>
               ) : null}
@@ -187,10 +187,10 @@ export function OutfitSplitPromptPanel({
             </button>
             {generateOpen ? (
               <div className="space-y-3 border-t border-[var(--ecom-divider)] px-3 py-3">
-                <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2 text-xs leading-relaxed text-[var(--ecom-ink)]">
+                <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2 text-xs leading-relaxed text-[var(--ecom-ink)]">
                   {generate.basePositive}
                 </pre>
-                <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-2 text-xs leading-relaxed text-[var(--ecom-ink)]">
+                <pre className="max-h-24 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-2 text-xs leading-relaxed text-[var(--ecom-ink)]">
                   {generate.negative}
                 </pre>
                 <p className="text-[10px] leading-relaxed text-[var(--ecom-subtle)]">

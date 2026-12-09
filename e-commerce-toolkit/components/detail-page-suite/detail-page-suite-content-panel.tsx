@@ -21,6 +21,7 @@ import { EcomProjectListButton } from "@/components/layout/ecom-project-list-but
 import { StoryboardTaskStatus } from "@/components/storyboard/storyboard-task-status";
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
 import { EcomIconButton, EcomIconButtonLink } from "@/components/ui/ecom-icon-button";
+import { ECOM_WORKSPACE_HEADER_CLASS } from "@/lib/ecom-workspace-chrome";
 import { EcomWorkspaceTitleHeading } from "@/components/layout/ecom-workspace-title-heading";
 import {
   resolveSuiteAplusWorkspaceTitle,
@@ -230,7 +231,7 @@ export function DetailPageSuiteWorkbenchChrome({
         : "detail-page-suite";
 
   return (
-    <header className="shrink-0 border-b border-[var(--ecom-divider)] bg-white px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+    <header className={ECOM_WORKSPACE_HEADER_CLASS}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <EcomWorkspaceTitleHeading
           guideModuleId={guideModuleId}
@@ -490,7 +491,7 @@ export function DetailPageSuiteContentPanel({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col bg-white",
+        "flex min-w-0 flex-col bg-[var(--ecom-workspace-bg)]",
         isWorkbench ? "min-h-0" : "h-full min-h-0 overflow-hidden",
       )}
     >
@@ -922,7 +923,7 @@ function ModuleBlock({
       ) : null}
 
       {mod.enable && !replicaMode ? (
-        <details className="group/subdim mt-1 rounded-lg border border-[#f0f0f2] bg-[#fafafa] px-3 py-2">
+        <details className="group/subdim mt-1 rounded-lg border border-[#f0f0f2] bg-[var(--ecom-cream-muted)] px-3 py-2">
           <summary className="cursor-pointer select-none text-[11px] font-medium text-[var(--ecom-muted)] marker:content-none">
             <span className="group-open/subdim:hidden">配置子维度（{mod.selected_item_list.length}/{mod.generate_count}）</span>
             <span className="hidden group-open/subdim:inline">收起子维度配置</span>

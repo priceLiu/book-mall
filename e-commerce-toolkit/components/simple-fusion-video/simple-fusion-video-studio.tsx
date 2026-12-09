@@ -798,8 +798,8 @@ function SimpleFusionVideoStudioInner({
         </DialogContent>
       </Dialog>
 
-      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-white">
-        <header className="z-20 shrink-0 border-b border-[var(--ecom-divider)] bg-white px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+      <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--ecom-workspace-bg)]">
+        <header className="z-20 shrink-0 border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <EcomWorkspaceTitleHeading
               guideModuleId={moduleId}
@@ -867,7 +867,7 @@ function SimpleFusionVideoStudioInner({
           />
 
           {moduleId === "video-dance-swap" ? (
-            <section className="mb-4 space-y-2 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+            <section className="mb-4 space-y-2 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
               <span className="text-xs font-medium text-[var(--ecom-ink)]">卡点 BGM</span>
               <select
                 className="w-full rounded-lg border border-[var(--ecom-border-soft)] px-3 py-2 text-xs"
@@ -890,7 +890,7 @@ function SimpleFusionVideoStudioInner({
             </section>
           ) : null}
 
-          <section className="mb-6 space-y-4 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-4">
+          <section className="mb-6 space-y-4 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-[var(--ecom-ink)]">① 静态融合</h3>

@@ -826,7 +826,7 @@ export function ImageProcessingStudio() {
                   <button
                     type="button"
                     onClick={() => retouchFileRef.current?.click()}
-                    className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--ecom-border-soft)] px-4 py-12 text-center transition-colors hover:border-[var(--ecom-outline-border)] hover:bg-[#fafafa] sm:px-6 sm:py-16"
+                    className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--ecom-border-soft)] px-4 py-12 text-center transition-colors hover:border-[var(--ecom-outline-border)] hover:bg-[var(--ecom-cream-muted)] sm:px-6 sm:py-16"
                   >
                     <Pencil className="h-8 w-8 text-[var(--ecom-subtle)]" />
                     <p className="mt-3 font-medium text-[var(--ecom-ink)]">上传图片进行修图</p>
@@ -908,7 +908,7 @@ export function ImageProcessingStudio() {
                   高级选项
                 </button>
                 {retouchAdvancedOpen && retouchParamFields.length > 0 ? (
-                  <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+                  <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
                     <ParamFields
                       fields={retouchParamFields}
                       values={retouchParams}
@@ -1042,7 +1042,7 @@ export function ImageProcessingStudio() {
                   高级选项
                 </button>
                 {enhancerAdvancedOpen ? (
-                  <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+                  <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
                     <label className="block text-sm">
                       <span className="mb-1 block text-[var(--ecom-ink)]">
                         负面提示（应避免的情况）
@@ -1218,7 +1218,7 @@ export function ImageProcessingStudio() {
                   高级选项
                 </button>
                 {outpaintAdvancedOpen && outpaintParamFields.length > 0 ? (
-                  <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+                  <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
                     <ParamFields
                       fields={outpaintParamFields}
                       values={outpaintParams}
@@ -1515,7 +1515,7 @@ export function ImageProcessingStudio() {
                   高级选项
                 </button>
                 {editorAdvancedOpen && editorParamFields.length > 0 ? (
-                  <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+                  <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
                     <ParamFields
                       fields={editorParamFields}
                       values={editorParams}

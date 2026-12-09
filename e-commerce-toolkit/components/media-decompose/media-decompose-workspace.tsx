@@ -249,7 +249,7 @@ export function MediaDecomposeWorkspace({
 
   const mainScroll = (
     <>
-      <header className="sticky top-0 z-20 border-b border-[var(--ecom-divider)] bg-white px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
+      <header className="sticky top-0 z-20 border-b border-[var(--ecom-divider)] bg-[var(--ecom-cream)] px-5 py-3 shadow-[0_1px_0_0_rgba(0,0,0,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
         <EcomWorkspaceTitleHeading guideModuleId="media-decompose" title="拆图拆视频">
           <p className="text-[11px] text-[var(--ecom-muted)]">
@@ -310,7 +310,7 @@ export function MediaDecomposeWorkspace({
         onClear={onClearMedia}
       />
 
-      <div className="space-y-2 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+      <div className="space-y-2 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -389,7 +389,7 @@ export function MediaDecomposeWorkspace({
       />
 
       {(displaySource || structured) && (
-        <div className="space-y-4 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+        <div className="space-y-4 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">拆解结果</h2>
             {canStartReplica && !showReplicaSetup && !replicaScriptReady ? (
@@ -520,7 +520,7 @@ export function MediaDecomposeWorkspace({
   );
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-white">
+    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--ecom-workspace-bg)]">
       <div className="ecom-scrollbar-overlay min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain [overflow-anchor:none]">
         {mainScroll}
       </div>

@@ -273,7 +273,7 @@ export function BackgroundGenerationDock({
                     ? "border-[#ff3b30]/25 bg-[#fff5f5]"
                     : "border-red-400/30 bg-red-950/30"
                   : variant === "light"
-                    ? "border-[var(--ecom-divider)] bg-[#fafafa]"
+                    ? "border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)]"
                     : "border-white/10 bg-black/30",
               )}
             >

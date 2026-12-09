@@ -382,7 +382,7 @@ function SimpleFusionComposeWorkbenchInner({
   return (
     <>
       {!fullscreenOpen ? (
-        <section className="mb-6 space-y-3 rounded-xl border border-[var(--ecom-divider)] bg-white p-4">
+        <section className="mb-6 space-y-3 rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4">
           <div>
             <h3 className="text-sm font-semibold text-[var(--ecom-ink)]">③ 卡点成片</h3>
             <p className="mt-1 text-[10px] text-[var(--ecom-subtle)]">

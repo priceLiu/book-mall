@@ -240,7 +240,7 @@ export function ImageBgRemoverPanel({
         <h3 className="text-lg font-semibold text-[var(--ecom-ink)]">你可以删减的内容</h3>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {useCases.map((c) => (
-            <div key={c.title} className="rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+            <div key={c.title} className="rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
               <p className="font-medium text-[var(--ecom-ink)]">{c.title}</p>
               <p className="mt-1 text-sm text-[var(--ecom-muted)]">{c.desc}</p>
             </div>

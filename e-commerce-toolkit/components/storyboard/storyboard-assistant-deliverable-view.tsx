@@ -74,7 +74,7 @@ export function StoryboardAssistantDeliverableView({
       ) : null}
 
       {multiAwaitingPick ? null : (
-      <div className="rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+      <div className="rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
         <p className="mb-3 text-xs font-semibold text-[var(--ecom-muted)]">
           策划交付 · {deliverable.productName?.trim() || "产品方案"}
           {schemes.length > 1 ? ` · 共 ${schemes.length} 套` : ""}

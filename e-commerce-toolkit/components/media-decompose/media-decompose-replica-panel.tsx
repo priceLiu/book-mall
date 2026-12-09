@@ -1345,7 +1345,7 @@ export function MediaDecomposeReplicaLaunch({
   onStart: () => void;
 }) {
   return (
-    <section className="rounded-xl border border-[var(--ecom-divider)] bg-white p-4 shadow-[0_8px_30px_rgba(0,0,0,0.08)]">
+    <section className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4 shadow-[0_8px_30px_rgba(0,0,0,0.08)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-[var(--ecom-ink)]">一键复刻</h2>

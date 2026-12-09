@@ -58,7 +58,7 @@ export function SeedVideoComposeDialog({
           （偏大）；可在下方调整字体与字号，右侧以「{SUBTITLE_PREVIEW_SAMPLE_TEXT}」预览效果。
         </p>
 
-        <div className="mt-4 rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] px-4 py-3">
+        <div className="mt-4 rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-4 py-3">
           <div className="flex flex-nowrap items-start gap-5">
             <div className="min-w-0 flex-1">
               <SubtitleBurnInFields

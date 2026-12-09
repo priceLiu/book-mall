@@ -112,7 +112,7 @@ export function ImageLayerSaveDialog({
               {items.map((item) => (
                 <li
                   key={item.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-[#e5e7eb] bg-[#fafafa] px-3 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-[#e5e7eb] bg-[var(--ecom-cream-muted)] px-3 py-2.5"
                 >
                   <span className="min-w-0 truncate text-sm text-[#374151]">{item.label}</span>
                   <EcomButtonSecondary

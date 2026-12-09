@@ -246,7 +246,7 @@ export function VtonTextTryonPanel({
 
   return (
     <>
-      <div className="overflow-hidden rounded-xl border border-[var(--ecom-divider)] bg-white">
+      <div className="overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)]">
         <section className="border-b border-[var(--ecom-divider)] px-4 py-4 sm:px-5">
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-medium uppercase tracking-wide text-[var(--ecom-muted)]">
@@ -338,7 +338,7 @@ export function VtonTextTryonPanel({
               {sceneTextRefs.map((r, i) => (
                 <li
                   key={r.id}
-                  className="flex items-start gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] px-2.5 py-2 text-[10px] text-[#424245]"
+                  className="flex items-start gap-2 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-2.5 py-2 text-[10px] text-[#424245]"
                 >
                   <BookOpen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ecom-primary)]" />
                   <div className="min-w-0 flex-1">
@@ -443,7 +443,7 @@ export function VtonTextTryonPanel({
             ) : null}
           </div>
           {!showResultsGrid ? (
-            <div className="flex min-h-[28vh] flex-col items-center justify-center rounded-lg border border-dashed border-[var(--ecom-divider)] bg-[#fafafa] px-6 py-10 text-center">
+            <div className="flex min-h-[28vh] flex-col items-center justify-center rounded-lg border border-dashed border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-6 py-10 text-center">
               <p className="max-w-md text-sm text-[var(--ecom-muted)]">
                 上传参考图、填写 Prompt 并点击「生成试衣图」后，成片将显示在此。生成完成后可继续在上方的编辑区调整素材与 Prompt。
               </p>

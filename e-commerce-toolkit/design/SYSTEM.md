@@ -11,7 +11,7 @@
 |------|------|
 | **组件优先** | 按钮、弹层、视频、预览须走 `components/ui` / `components/media` / `useDialogs`，禁止散落 hex + 自写主按钮 |
 | **层级清晰** | 主操作（蓝胶囊）→ 次要（蓝描边胶囊）→ 工具条（灰圆角）→ 助手快捷（浅灰胶囊）→ 图标浮层 |
-| **内容优先** | 工作区浅灰底 `#f5f5f7`，卡片白底；产品/分镜图是主角，chrome 克制 |
+| **内容优先** | 工作区奶油深底 `#f5efe6`（`--ecom-workspace-bg`），卡片奶油浅底 `--ecom-cream`；与图片编辑一致，产品图是主角 |
 | **一致性** | 同色同形：全站描边 `#d2d2d7` / `#e8e8ed`，焦点 `#0071e3`，正文 `#1d1d1f` |
 | **可访问** | 禁用 `window.alert/confirm`；破坏性操作二次确认（`useDialogs` + `doubleConfirm`） |
 
@@ -26,11 +26,12 @@ CSS 变量定义：`app/globals.css`。语义表：`COLORS.md`、token 全集：
 | 正文/标题 | `#1d1d1f` `--ecom-ink` | 标题、表内正文、气泡文字 |
 | 次要说明 | `#6e6e73` / `#86868b` | 提示、占位、表头副文案 |
 | 弱化 | `#7a7a7a` `--ecom-muted` | Dialog 说明、脚注 |
-| 页面底 | `#f5f5f7` `--ecom-parchment` | 主内容区、用户气泡底 |
-| 助手/浅区 | `#fafafa` | 助手栏、上传区分组底 |
-| 卡片白 | `#ffffff` | 卡片、助手气泡、输入框 |
-| 描边浅 | `#e8e8ed` | 卡片、区块、分隔 |
-| 描边中 | `#d2d2d7` | 输入框、缩略图、工具按钮 |
+| 页面底 | `#f5efe6` `--ecom-workspace-bg` / `--ecom-parchment` | 主内容区滚动底 |
+| 卡片面 | `#fffbf5` `--ecom-cream` | 顶栏、Step 卡片、助手栏 |
+| 卡片浅强调的 | `#ebe3d8` `--ecom-cream-muted` | 分组底、选中浅底 |
+| 表单输入 | `#ffffff` | 输入框、编辑态 textarea（嵌在奶油卡片内） |
+| 描边软 | `#cfc5b8` `--ecom-border-soft` | 卡片、区块 |
+| 描边分隔 | `#e5ddd2` `--ecom-divider` | 顶栏 hairline |
 | 描边深 | `#e0e0e0` `--ecom-hairline` | Dialog、全局 hairline |
 | 主色 | `#0066cc` `--ecom-primary` | 主按钮填充 |
 | 主色 hover/焦点 | `#0071e3` `--ecom-primary-focus` | 输入 focus、任务条、上传 hover |

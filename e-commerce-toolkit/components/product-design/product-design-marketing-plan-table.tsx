@@ -228,7 +228,7 @@ export function ProductDesignMarketingPlanTable({
           : undefined
       }
       className={cn(
-        "flex h-full flex-col overflow-hidden rounded-2xl border bg-white shadow-sm transition-all",
+        "flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] shadow-sm transition-all",
         selected
           ? "border-[var(--ecom-chrome-accent)] ring-2 ring-[var(--ecom-chrome-accent)]/25"
           : selectable
@@ -239,7 +239,7 @@ export function ProductDesignMarketingPlanTable({
       <header
         className={cn(
           "border-b px-3.5 py-3",
-          selected ? "bg-[var(--ecom-content-selected-bg)]" : "bg-[#fafafa]",
+          selected ? "bg-[var(--ecom-content-selected-bg)]" : "bg-[var(--ecom-cream-muted)]",
         )}
       >
         <div className="mb-2 flex items-center justify-between gap-2">

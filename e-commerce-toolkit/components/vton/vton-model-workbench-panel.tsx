@@ -300,7 +300,7 @@ export function VtonModelWorkbenchPanel({
       <div
         {...dropZoneProps}
         className={cn(
-          "flex items-start gap-3 rounded-xl border bg-[#fafafa] p-3 outline-none transition-colors",
+          "flex items-start gap-3 rounded-xl border bg-[var(--ecom-cream-muted)] p-3 outline-none transition-colors",
           dragOver
             ? "border-[var(--ecom-outline-border)] bg-[var(--ecom-content-selected-bg)] ring-1 ring-[var(--ecom-ink)]/15"
             : "border-[var(--ecom-divider)]",

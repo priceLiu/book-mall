@@ -317,7 +317,7 @@ export function ProductImageSetSlotWorkspace({
   const workspaceFrozen = Boolean(disabled) || busy;
 
   return (
-    <section className="rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] px-4 py-4">
+    <section className="rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-4 py-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-[var(--ecom-ink)]">套图工作区</h3>
@@ -371,7 +371,7 @@ export function ProductImageSetSlotWorkspace({
           return (
             <div
               key={section.kind}
-              className="rounded-xl border border-[var(--ecom-divider)] bg-white p-4"
+              className="rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-4"
             >
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium text-[var(--ecom-ink)]">{section.label}</span>
@@ -525,7 +525,7 @@ function SlotCard({
   return (
     <article
       className={cn(
-        "group relative isolate flex shrink-0 flex-col overflow-hidden rounded-xl border bg-white shadow-sm transition",
+        "group relative isolate flex shrink-0 flex-col overflow-hidden rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] shadow-sm transition",
         generating && "ecom-media-generating-sweep border-[var(--ecom-outline-border)]",
         !generating && selected
           ? "border-[var(--ecom-outline-border)] ring-2 ring-[var(--ecom-ink)]/15"

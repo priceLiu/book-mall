@@ -54,7 +54,7 @@ export function ProDimensionSearchSelect({
           默认展示 {DIMENSION_SEARCH_DEFAULT_VISIBLE} 项，输入关键词可搜索全部 {options.length} 项
         </p>
       ) : null}
-      <div className="max-h-52 space-y-1 overflow-y-auto rounded-xl border border-[var(--ecom-divider)] bg-white p-1">
+      <div className="max-h-52 space-y-1 overflow-y-auto rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream)] p-1">
         {filtered.length === 0 ? (
           <p className="px-3 py-4 text-center text-xs text-[var(--ecom-subtle)]">无匹配项，可尝试其他关键词或选「自定义」</p>
         ) : (

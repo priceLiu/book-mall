@@ -225,7 +225,7 @@ export function ImageRestorePanel({
           高级选项
         </button>
         {advancedOpen && paramFields.length > 0 ? (
-          <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+          <div className="mt-3 rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
             <ParamFields fields={paramFields} values={params} onChange={(n, v) => setParams((p) => ({ ...p, [n]: v }))} />
           </div>
         ) : null}
@@ -250,7 +250,7 @@ export function ImageRestorePanel({
             { icon: Shield, title: "隐私安全", desc: "图片经平台处理，不会对外共享。" },
             { icon: Sparkles, title: "多模型", desc: "支持 Qwen 图像编辑与 Seedream。" },
           ].map((c) => (
-            <div key={c.title} className="rounded-xl border border-[#e5e5ea] bg-[#fafafa] p-4">
+            <div key={c.title} className="rounded-xl border border-[#e5e5ea] bg-[var(--ecom-cream-muted)] p-4">
               <c.icon className="mb-2 h-5 w-5 text-emerald-600" />
               <p className="font-medium text-[var(--ecom-ink)]">{c.title}</p>
               <p className="mt-1 text-sm text-[var(--ecom-muted)]">{c.desc}</p>

@@ -50,7 +50,7 @@ export function StoryboardSchemePicker({
       />
 
       {selectedScheme ? (
-        <div className="rounded-xl border border-[var(--ecom-divider)] bg-[#fafafa] p-4">
+        <div className="rounded-xl border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-4">
           <p className="mb-3 text-sm font-semibold text-[var(--ecom-ink)]">
             已选方案 · {selectedScheme.title}
           </p>

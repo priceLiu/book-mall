@@ -50,14 +50,14 @@ export function OutfitShotGeneratePromptPanel({
 
   if (!scene) {
     return (
-      <div className="rounded-lg border border-dashed border-[var(--ecom-divider)] bg-[#fafafa] px-3 py-4 text-xs text-[var(--ecom-subtle)]">
+      <div className="rounded-lg border border-dashed border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] px-3 py-4 text-xs text-[var(--ecom-subtle)]">
         勾选或点击镜号后，可在此编辑该镜生成 Prompt（系统已预填光影/场景；运镜/动作仅表格展示）。
       </div>
     );
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-[var(--ecom-divider)] bg-[#fafafa] p-3">
+    <div className="space-y-3 rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-cream-muted)] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-semibold text-[var(--ecom-ink)]">
           片段生成 · 镜 {scene.index}
