@@ -138,13 +138,8 @@ export function SiteHomeV2Content({
               <h1 id="hero-title">
                 <span className="hero-title-brand">智选 AI</span>
                 <span className="hero-title-divider" aria-hidden />
-                <span className="hero-title-rest">办公・图像・视频・音乐全链路 创作台</span>
+                <span className="hero-title-rest">企业应用・图像・视频・音乐全链路 创作台</span>
               </h1>
-              <ul className="value-row" aria-label="平台价值">
-                <li>AI 创作</li>
-                <li>AI 协同</li>
-                <li>AI 赋能</li>
-              </ul>
               <div className="hero-actions">
                 <Link className="btn-pill" href={anchor(HOME_V2_ANCHORS.skills)}>
                   开始创作
@@ -153,6 +148,12 @@ export function SiteHomeV2Content({
                   浏览场景
                 </Link>
               </div>
+              <ul className="value-row" aria-label="平台价值">
+                <li>AI 创作</li>
+                <li>AI 协同</li>
+                <li>AI 赋能</li>
+                <li>AI 应用</li>
+              </ul>
             </div>
           </div>
           <div className="home-v2-rail hero-stage">

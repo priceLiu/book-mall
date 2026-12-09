@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export const metadata = {
-  title: "智选 AI｜办公・图像・视频・音乐全链路 创作台",
+  title: "智选 AI｜企业应用・图像・视频・音乐全链路 创作台",
   description: "一人也能拥有一支 AI 部门：办公日常、内容创作、图像创意、视频创作、音乐制作。",
 };
 

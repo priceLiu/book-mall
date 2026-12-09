@@ -89,10 +89,23 @@ html:has(.home-v2-chrome-shell) body {
   --container-gutter-phone: 16px;
   --tile-gap: 12px;
   --header-h: 44px;
-  /* 标签区下移；主屏舞台上移量：大图顶边对齐按钮垂直中线（按钮高 46px → 23px） */
-  --hero-value-row-push: clamp(28px, 6vh, 56px);
+  /* 主屏标题顶边 ≈ 视口 1/3；按钮区与标题留白 */
+  --hero-section-pad: calc(var(--section-y-desktop) - 12px);
+  --hero-copy-top: max(
+    0px,
+    calc(33vh - var(--header-h) - var(--hero-section-pad))
+  );
+  --hero-actions-gap: clamp(32px, 6.5vh, 64px);
+  /* 仅上移标题；等量补在按钮 margin，按钮/标签/背景位置不变 */
+  --hero-title-lift: clamp(40px, 7.5vh, 76px);
   --hero-btn-height: 46px;
   --hero-stage-overlap: calc(var(--hero-btn-height) / 2);
+  --hero-value-row-push: clamp(28px, 6vh, 56px);
+  /* 文案下移增量 − 上拉舞台，保持大图与改版前同一文档流位置 */
+  --hero-stage-pull: calc(
+    var(--hero-copy-top) + max(0px, calc(var(--hero-actions-gap) - var(--space-5)))
+    - var(--hero-value-row-push)
+  );
   --ink-on-dark: #f5f5f7;
   --muted-on-dark: #a1a1a6;
   --chapter-dark: #000000;
@@ -615,9 +628,10 @@ html:has(.home-v2-chrome-shell) body {
   scroll-margin-top: calc(var(--header-h) + 12px);
 }
 [data-site-home-v2] .home-v2-hero {
+  position: relative;
   overflow-x: clip;
   overflow-y: visible;
-  padding-block: calc(var(--section-y-desktop) - 12px) 0;
+  padding-block: var(--hero-section-pad) 0;
 }
 [data-site-home-v2] .home-v2-hero .home-v2-copy-narrow {
   position: relative;
@@ -626,6 +640,7 @@ html:has(.home-v2-chrome-shell) body {
   flex-direction: column;
   align-items: center;
   width: min(100%, var(--rail-max-wide));
+  padding-top: var(--hero-copy-top);
 }
 /* 对齐 Downloads/home/index.html · .hero-copy */
 [data-site-home-v2] .home-v2-hero .hero-copy {
@@ -638,8 +653,13 @@ html:has(.home-v2-chrome-shell) body {
   margin-inline: auto;
   margin-bottom: 0;
 }
+[data-site-home-v2] .home-v2-hero .hero-copy .hero-actions {
+  margin-top: calc(
+    max(0px, calc(var(--hero-actions-gap) - var(--space-5))) + var(--hero-title-lift)
+  );
+}
 [data-site-home-v2] .home-v2-hero .hero-copy .value-row {
-  margin-top: var(--hero-value-row-push);
+  margin-top: 0;
 }
 [data-site-home-v2] #hero-title {
   display: inline-flex;
@@ -650,6 +670,7 @@ html:has(.home-v2-chrome-shell) body {
   width: fit-content;
   max-width: 100%;
   margin-inline: auto;
+  margin-top: calc(-1 * var(--hero-title-lift));
   text-align: center;
   white-space: nowrap;
   /* 基准约 14 寸屏（~1440px ≈ 49px）；大屏随视口继续放大，上限 72px */
@@ -717,31 +738,83 @@ html:has(.home-v2-chrome-shell) body {
 }
 [data-site-home-v2] .home-v2-hero .hero-actions .btn-pill {
   box-sizing: border-box;
-  width: 130px;
-  min-width: 130px;
-  height: 46px;
-  min-height: 46px;
-  max-height: 46px;
-  padding: 0 12px;
-  font-size: var(--text-base);
-  font-weight: 400;
+  width: 156px;
+  min-width: 156px;
+  height: 52px;
+  min-height: 52px;
+  max-height: 52px;
+  padding: 0 18px;
+  font-size: calc(var(--text-base) + 1px);
+  font-weight: 500;
   line-height: 1.2;
   letter-spacing: -0.005em;
+  transition:
+    transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 0.28s ease,
+    background-color 0.22s ease,
+    color 0.22s ease;
+}
+[data-site-home-v2] .home-v2-hero .hero-actions .btn-pill:hover {
+  transform: translateY(-3px) scale(1.04);
+}
+[data-site-home-v2] .home-v2-hero .hero-actions .btn-pill:active {
+  transform: translateY(-1px) scale(0.98);
+  transition-duration: 0.12s;
+}
+[data-site-home-v2] .home-v2-hero .hero-actions .btn-pill:not(.btn-pill-secondary):hover {
+  box-shadow: 0 14px 32px color-mix(in oklab, var(--accent), transparent 55%);
+}
+[data-site-home-v2] .home-v2-hero .hero-actions .btn-pill-secondary:hover {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, white, transparent 50%),
+    0 12px 28px rgba(0, 0, 0, 0.38);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-site-home-v2] .home-v2-hero .hero-actions .btn-pill {
+    transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  }
+  [data-site-home-v2] .home-v2-hero .hero-actions .btn-pill:hover,
+  [data-site-home-v2] .home-v2-hero .hero-actions .btn-pill:active {
+    transform: none;
+  }
+  [data-site-home-v2] .home-v2-hero .hero-actions a.btn-pill:not(.btn-pill-secondary) {
+    animation: none;
+  }
 }
 [data-site-home-v2] .home-v2-hero .hero-actions a.btn-pill:not(.btn-pill-secondary),
 [data-site-home-v2] .home-v2-hero .hero-actions a.btn-pill:not(.btn-pill-secondary):hover {
   color: #ffffff;
 }
+/* 主 CTA「开始创作」：静止时呼吸放大，提示可点 */
+@keyframes home-v2-hero-cta-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 6px 22px color-mix(in oklab, var(--accent), transparent 58%);
+  }
+  50% {
+    transform: scale(1.055);
+    box-shadow: 0 14px 34px color-mix(in oklab, var(--accent), transparent 38%);
+  }
+}
+[data-site-home-v2] .home-v2-hero .hero-actions a.btn-pill:not(.btn-pill-secondary) {
+  animation: home-v2-hero-cta-breathe 2.8s ease-in-out infinite;
+}
+[data-site-home-v2] .home-v2-hero .hero-actions a.btn-pill:not(.btn-pill-secondary):hover,
+[data-site-home-v2] .home-v2-hero .hero-actions a.btn-pill:not(.btn-pill-secondary):focus-visible {
+  animation: none;
+}
 [data-site-home-v2] .home-v2-hero .hero-stage {
   position: relative;
   z-index: 1;
   width: 100%;
-  margin-top: calc(-1 * var(--hero-stage-overlap));
+  margin-top: calc(-1 * var(--hero-stage-overlap) - var(--hero-stage-pull));
   padding-bottom: var(--space-8);
 }
 [data-site-home-v2] .home-v2-hero .hero-actions {
   position: relative;
   z-index: 2;
+  gap: clamp(22px, 4.8vw, 44px);
 }
 [data-site-home-v2] .hero-visual {
   position: relative;
@@ -1349,8 +1422,12 @@ html:has(.home-v2-chrome-shell) body {
 @media (max-width: 1023px) {
   [data-site-home-v2] .home-v2-rail { padding-inline: var(--rail-gutter-tablet); }
   [data-site-home-v2] .home-v2-copy-narrow { padding-inline: var(--container-gutter-tablet); }
-  [data-site-home-v2] .home-v2-hero { padding-block: calc(var(--section-y-tablet) - 12px) 0; }
   [data-site-home-v2] {
+    --hero-section-pad: calc(var(--section-y-tablet) - 12px);
+    --hero-copy-top: max(
+      0px,
+      calc(30vh - var(--header-h) - var(--hero-section-pad))
+    );
     --hero-value-row-push: var(--space-8);
   }
   [data-site-home-v2] .home-v2-chapter-pad { padding-block: var(--section-y-tablet); }
@@ -1395,6 +1472,14 @@ html:has(.home-v2-chrome-shell) body {
 }
 
 @media (max-width: 734px) {
+  [data-site-home-v2] {
+    --hero-copy-top: max(
+      0px,
+      calc(26vh - var(--header-h) - var(--hero-section-pad))
+    );
+    --hero-actions-gap: clamp(24px, 5vh, 40px);
+    --hero-title-lift: clamp(28px, 5.5vh, 52px);
+  }
   [data-site-home-v2] .home-v2-hero .hero-copy {
     margin-bottom: var(--space-8);
   }
