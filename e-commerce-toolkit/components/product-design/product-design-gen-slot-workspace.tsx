@@ -769,7 +769,7 @@ function GenSlotPreview({
   return (
     <div
       className={cn(
-        "group/image relative w-full shrink-0 overflow-hidden bg-[var(--ecom-cream-muted)]",
+        "group/image relative w-full shrink-0 overflow-hidden",
         ecomWorkspaceResultShellClass({ running: generating }),
         productDesignRatioClass(ratio),
       )}

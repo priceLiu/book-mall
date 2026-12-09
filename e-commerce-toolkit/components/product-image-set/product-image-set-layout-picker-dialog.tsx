@@ -135,7 +135,7 @@ export function ProductImageSetLayoutPickerDialog({
                       )}
                       onClick={() => toggle(p.id)}
                     >
-                      <div className="relative aspect-[4/5] w-full bg-[var(--ecom-parchment)]">
+                      <div className="relative aspect-[4/5] w-full bg-[var(--ecom-media-well-bg)]">
                         <LayoutPresetThumb preset={p} />
                         <div
                           className={cn(
@@ -179,7 +179,7 @@ export function ProductImageSetLayoutPickerDialog({
                     key={p.id}
                     className="flex items-center gap-2 rounded-lg border border-[var(--ecom-divider)] bg-white p-2"
                   >
-                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[var(--ecom-parchment)]">
+                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-[var(--ecom-media-well-bg)]">
                       <LayoutPresetThumb preset={p} />
                     </div>
                     <div className="min-w-0 flex-1">

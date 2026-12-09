@@ -538,7 +538,7 @@ function SlotCard({
         if (!workspaceFrozen && !slotLocked) onToggleSelect();
       }}
     >
-      <div className="flex items-center gap-1.5 border-b border-[#f0f0f2] px-2 py-1.5">
+      <div className="flex items-center gap-1.5 border-b border-[var(--ecom-divider)] px-2 py-1.5">
         <input
           type="checkbox"
           className="rounded border-[var(--ecom-border-soft)]"
@@ -553,7 +553,7 @@ function SlotCard({
 
       <div
         className={cn(
-          "group/image relative w-full shrink-0 overflow-hidden bg-[var(--ecom-parchment)]",
+          "group/image relative w-full shrink-0 overflow-hidden bg-[var(--ecom-media-well-bg)]",
           aspectClass,
         )}
       >

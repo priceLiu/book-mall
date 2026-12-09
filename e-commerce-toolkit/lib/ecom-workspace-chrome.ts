@@ -37,3 +37,6 @@ export const ECOM_WORKSPACE_CARD_PAD_SM_CLASS = `${ECOM_WORKSPACE_CARD_CLASS} px
 /** 表单控件底（奶油区内仍可用白底_input，见组件内联） */
 export const ECOM_WORKSPACE_MUTED_PANEL_CLASS =
   "rounded-xl border border-[var(--ecom-border-soft)] bg-[var(--ecom-cream-muted)]/35 p-4";
+
+/** 出图槽 / 预览格内底（ re-export 便于布局壳引用） */
+export { ECOM_WORKSPACE_MEDIA_WELL_BG_CLASS } from "@/lib/ecom-workspace-result-grid";

@@ -51,7 +51,7 @@ function ReplicaRefSlot({
       </p>
       <div
         className={cn(
-          "relative aspect-[3/4] w-full max-w-[9.5rem] overflow-hidden rounded-xl border bg-[var(--ecom-parchment)]",
+          "relative aspect-[3/4] w-full max-w-[9.5rem] overflow-hidden rounded-xl border bg-[var(--ecom-media-well-bg)]",
           displayUrl ? "border-[var(--ecom-border-soft)]" : "border-dashed border-[#c7c7cc]",
           busy && "ecom-media-generating-sweep",
         )}

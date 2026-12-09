@@ -93,6 +93,9 @@
 
   --ecom-content-highlight: var(--ecom-cream-muted);
   --ecom-content-selected-bg: var(--ecom-cream-muted);
+
+  /** 工作区出图槽 / 画布预览区内底（与图片编辑画布一致） */
+  --ecom-media-well-bg: #ffffff;
 }
 
 html,

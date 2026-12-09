@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import {
+  ECOM_WORKSPACE_MEDIA_WELL_BG_CLASS,
   ECOM_WORKSPACE_RESULT_IMAGE_ASPECT,
   ECOM_WORKSPACE_RESULT_VIDEO_ASPECT,
 } from "@/lib/ecom-workspace-result-grid";
@@ -35,7 +36,7 @@ export function EcomWorkspaceResultFrame({
 
   return (
     <div
-      className={cn("relative w-full overflow-hidden bg-[var(--ecom-cream-muted)]", className)}
+      className={cn("relative w-full overflow-hidden", ECOM_WORKSPACE_MEDIA_WELL_BG_CLASS, className)}
       style={style}
     >
       {children}

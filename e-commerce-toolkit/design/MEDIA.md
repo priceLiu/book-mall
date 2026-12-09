@@ -52,7 +52,7 @@
 | Tier | 用途 | 实现 |
 |------|------|------|
 | **T1 library** | 资产库缩略 | `EcomMediaLibraryTile` + `ECOM_LIBRARY_MEDIA_GRID_CLASS` |
-| **T2 workspace-result** | 工作区批量出图/出视频网格 | `ECOM_WORKSPACE_RESULT_GRID_CLASS` + `EcomWorkspaceResultFrame` + `EcomVideoSlot layout="workspace"` |
+| **T2 workspace-result** | 工作区批量出图/出视频网格 | `ECOM_WORKSPACE_RESULT_GRID_CLASS` + `EcomWorkspaceResultFrame`（内底 `--ecom-media-well-bg` 纯白，对齐图片编辑画布）+ `EcomVideoSlot layout="workspace"` |
 | **T2v deliverable-video** | **单条最终成片**（合成/导出预览） | `EcomDeliverableVideoPreview`（标杆：电商口播故事版） |
 | **T2logo adaptive-brand-mark** | Logo / 方标类出图 | `EcomAdaptiveBrandMarkFrame` · `object-contain` · 禁止固定 px 主预览宽 |
 | **T3 gallery-strip** | 模板条、横向预览条 | `EcomVideoSlot layout="gallery"` / `gallery-workspace` |

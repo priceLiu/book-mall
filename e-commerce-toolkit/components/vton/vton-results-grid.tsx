@@ -96,7 +96,7 @@ export function vtonTryonResultShellClass(opts?: {
   selected?: boolean;
 }): string {
   return cn(
-    "group/image relative overflow-hidden rounded-lg border bg-[var(--ecom-cream-muted)]",
+    "group/image relative overflow-hidden rounded-lg border bg-[var(--ecom-media-well-bg)]",
     opts?.running && "ecom-media-generating-sweep border-[var(--ecom-outline-border)]",
     opts?.selected && "border-[var(--ecom-outline-border)] ring-2 ring-[var(--ecom-ink)]/15",
     !opts?.running && !opts?.selected && "border-[var(--ecom-divider)]",
@@ -110,7 +110,7 @@ function resultCellClass(
 ): string {
   const cellRunning = opts?.cellRunning ?? false;
   return cn(
-    "group/image relative overflow-hidden rounded-lg border bg-[var(--ecom-cream-muted)]",
+    "group/image relative overflow-hidden rounded-lg border bg-[var(--ecom-media-well-bg)]",
     result.status === "success" && selected && "border-[var(--ecom-outline-border)] ring-2 ring-[var(--ecom-ink)]/15",
     result.status === "success" && !selected && "border-[var(--ecom-divider)]",
     result.status === "failed" && "border-[#ff3b30]/40",

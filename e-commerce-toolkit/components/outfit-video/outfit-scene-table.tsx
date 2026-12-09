@@ -52,7 +52,7 @@ function ScenePreviewThumb({
   return (
     <div
       className={cn(
-        "group/image relative h-[4.5rem] w-10 shrink-0 overflow-hidden rounded border border-[var(--ecom-divider)] bg-[var(--ecom-parchment)]",
+        "group/image relative h-[4.5rem] w-10 shrink-0 overflow-hidden rounded border border-[var(--ecom-divider)] bg-[var(--ecom-media-well-bg)]",
         disabled && "opacity-60",
       )}
     >

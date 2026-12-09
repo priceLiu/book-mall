@@ -73,7 +73,7 @@ function RefImagesBlock({
             <button
               key={r.id}
               type="button"
-              className="group relative h-24 w-24 overflow-hidden rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-parchment)]"
+              className="group relative h-24 w-24 overflow-hidden rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-media-well-bg)]"
               onClick={() => onPreview?.(r.ossUrl, r.label)}
             >
               <Image src={r.ossUrl} alt={r.label} fill className="object-cover" unoptimized />

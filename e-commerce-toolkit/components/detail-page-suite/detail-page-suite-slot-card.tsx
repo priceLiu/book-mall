@@ -120,7 +120,7 @@ export function DetailPageSuiteSlotCard({
     >
       <div
         className={cn(
-          "relative w-full bg-[var(--ecom-parchment)]",
+          "relative w-full bg-[var(--ecom-media-well-bg)]",
           detailPageAspectClass(displayRatio),
           displayUrl && !busy && "group/image",
         )}

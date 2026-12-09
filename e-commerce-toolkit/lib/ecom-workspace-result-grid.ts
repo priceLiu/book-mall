@@ -12,10 +12,14 @@ export const ECOM_WORKSPACE_RESULT_LABEL_CLASS =
 
 export const ECOM_WORKSPACE_RESULT_COLUMN_CLASS = "flex min-w-0 flex-col gap-2";
 
+/** 槽位 / 成片图预览区内底（纯白，对齐图片编辑画布） */
+export const ECOM_WORKSPACE_MEDIA_WELL_BG_CLASS = "bg-[var(--ecom-media-well-bg)]";
+
 /** 单格外壳（与试衣 `vtonTryonResultShellClass` 默认态一致） */
 export function ecomWorkspaceResultShellClass(opts?: { running?: boolean; selected?: boolean }): string {
   return cn(
-    "group/image relative overflow-hidden rounded-lg border bg-[#fafafa]",
+    "group/image relative overflow-hidden rounded-lg border",
+    ECOM_WORKSPACE_MEDIA_WELL_BG_CLASS,
     opts?.running && "ecom-media-generating-sweep border-[var(--ecom-outline-border)]",
     opts?.selected && "border-[var(--ecom-outline-border)] ring-2 ring-[var(--ecom-ink)]/15",
     !opts?.running && !opts?.selected && "border-[var(--ecom-divider)]",

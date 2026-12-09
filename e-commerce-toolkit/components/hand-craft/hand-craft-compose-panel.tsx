@@ -324,7 +324,7 @@ export function HandCraftComposePanel({
 
               <div
                 className={cn(
-                  "group/image relative w-full shrink-0 bg-[var(--ecom-parchment)]",
+                  "group/image relative w-full shrink-0 bg-[var(--ecom-media-well-bg)]",
                   isLongScrollPage
                     ? "max-h-[min(72vh,880px)] overflow-y-auto overscroll-y-contain"
                     : "overflow-hidden",

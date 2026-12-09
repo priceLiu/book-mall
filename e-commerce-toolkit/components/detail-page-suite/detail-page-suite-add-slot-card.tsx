@@ -43,9 +43,9 @@ export function DetailPageSuiteAddSlotCard({
     >
       <div
         className={cn(
-          "flex w-full flex-col items-center justify-center gap-2 bg-[var(--ecom-parchment)] text-[var(--ecom-subtle)] transition group-hover:bg-[var(--ecom-content-selected-bg)] group-hover:text-[var(--ecom-primary)]",
+          "flex w-full flex-col items-center justify-center gap-2 bg-[var(--ecom-media-well-bg)] text-[var(--ecom-subtle)] transition group-hover:bg-[var(--ecom-content-selected-bg)] group-hover:text-[var(--ecom-primary)]",
           detailPageAspectClass(displayRatio),
-          disabled && "group-hover:bg-[var(--ecom-parchment)] group-hover:text-[var(--ecom-subtle)]",
+          disabled && "group-hover:bg-[var(--ecom-media-well-bg)] group-hover:text-[var(--ecom-subtle)]",
         )}
       >
         <span className="flex size-10 items-center justify-center rounded-full border border-current bg-white/80">

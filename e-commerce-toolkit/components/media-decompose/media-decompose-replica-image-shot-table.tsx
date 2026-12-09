@@ -73,7 +73,7 @@ export function MediaDecomposeReplicaImageShotTable({
                   <button
                     type="button"
                     className={cn(
-                      "relative block h-[8.5rem] w-[7.5rem] overflow-hidden rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-parchment)]",
+                      "relative block h-[8.5rem] w-[7.5rem] overflow-hidden rounded-lg border border-[var(--ecom-divider)] bg-[var(--ecom-media-well-bg)]",
                       shot.imageUrl?.trim() && !imageBusy && "cursor-zoom-in",
                     )}
                     disabled={!shot.imageUrl?.trim() || imageBusy}

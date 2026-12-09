@@ -361,7 +361,7 @@ function BrandViSlotPreview({
 
   return (
     <div
-      className={cn("group/image relative w-full shrink-0 overflow-hidden bg-[var(--ecom-parchment)]", productDesignRatioFrameClass(ratio))}
+      className={cn("group/image relative w-full shrink-0 overflow-hidden bg-[var(--ecom-media-well-bg)]", productDesignRatioFrameClass(ratio))}
       style={{ aspectRatio: productDesignCssAspectRatio(ratio) }}
     >
       <span className="absolute left-1.5 top-1.5 z-20 rounded bg-black/60 px-1 py-0.5 text-[9px] font-medium text-white">
