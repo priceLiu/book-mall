@@ -1,4 +1,6 @@
 import type { QrCategory, QrTemplateJson } from "@/lib/quick-replica/qr-types";
+import { QR_DEFAULT_TEXT_TO_VIDEO_MODEL_KEY } from "@/lib/quick-replica/qr-text-to-video-models";
+import { QR_WAN_26_V2V_MODEL_KEY } from "@/lib/quick-replica/qr-kie-v2v-video";
 
 export type AdminTemplateFormInput = {
   category: QrCategory;
@@ -172,7 +174,9 @@ export function buildAdminReference(input: AdminTemplateFormInput): QrTemplateJs
     (input.kind === "motion-sync"
       ? "kling-2.6/motion-control"
       : input.category === "video"
-        ? "wan/2-6-video-to-video"
+        ? input.kind === "text-to-video"
+          ? QR_DEFAULT_TEXT_TO_VIDEO_MODEL_KEY
+          : QR_WAN_26_V2V_MODEL_KEY
         : input.category === "audio"
           ? "eleven_multilingual_v2"
           : input.kind === "edit-image"

@@ -4,7 +4,7 @@ import { buildQrTextToVideoCreateArgs } from "@/lib/canvas/kie-video-tool-builde
 import { KLING_V3_VIDEO_MODEL } from "@/lib/canvas/dashscope-kling-v3-video";
 import {
   getQrTextToVideoModelDef,
-  QR_TEXT_TO_VIDEO_MODELS,
+  QR_DEFAULT_TEXT_TO_VIDEO_MODEL_KEY,
   validateTextToVideoDraft,
 } from "@/lib/quick-replica/qr-text-to-video-models";
 
@@ -38,6 +38,17 @@ describe("qr-text-to-video-models", () => {
         targetImageUrl: "",
       }),
     ).toBeNull();
+  });
+
+  it("rejects v2v model on text-to-video", () => {
+    expect(
+      validateTextToVideoDraft({
+        modelKey: "wan/2-6-video-to-video",
+        prompt: "a cat walking",
+        sceneImageUrls: [],
+        targetImageUrl: "",
+      }),
+    ).toMatch(/不支持文字转视频/);
   });
 
   it("pure T2V models allow empty refs", () => {
@@ -162,9 +173,9 @@ describe("buildQrTextToVideoCreateArgs", () => {
     expect(out.input.image_urls).toBeUndefined();
   });
 
-  it("defaults first model def for unknown key", () => {
+  it("defaults to grok for unknown key in UI picker metadata", () => {
     expect(getQrTextToVideoModelDef("unknown").modelKey).toBe(
-      QR_TEXT_TO_VIDEO_MODELS[0]!.modelKey,
+      QR_DEFAULT_TEXT_TO_VIDEO_MODEL_KEY,
     );
   });
 });

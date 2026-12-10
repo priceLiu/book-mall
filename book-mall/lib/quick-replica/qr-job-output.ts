@@ -24,6 +24,14 @@ export function extractQrJobOutputUrl(resultSummary: unknown): {
   if (typeof root.video_url === "string" && root.video_url.trim()) {
     return { url: root.video_url.trim(), mediaType: "video" };
   }
+  const kieStyleUrl = firstHttpUrl(root.resultUrls);
+  if (kieStyleUrl) {
+    const mediaType =
+      /\.(mp4|webm|mov|m4v)(\?|$)/i.test(kieStyleUrl) || /\/video\b|video\//i.test(kieStyleUrl)
+        ? "video"
+        : "image";
+    return { url: kieStyleUrl, mediaType };
+  }
   if (typeof root.image_url === "string" && root.image_url.trim()) {
     return { url: root.image_url.trim(), mediaType: "image" };
   }

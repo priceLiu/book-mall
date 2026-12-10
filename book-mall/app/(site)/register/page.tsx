@@ -18,15 +18,17 @@ export default async function RegisterPage({
   const initialReferralCode = searchParams?.referralCode?.trim() ?? "";
 
   return (
-    <Suspense
-      fallback={
-        <p className="py-16 text-center text-sm text-muted-foreground">加载中…</p>
-      }
-    >
-      <RegisterForm
-        welcomeGift={welcomeGift}
-        initialReferralCode={initialReferralCode || undefined}
-      />
-    </Suspense>
+    <div className="auth-v2-login-page">
+      <Suspense
+        fallback={
+          <p className="py-16 text-center text-sm text-muted-foreground">加载中…</p>
+        }
+      >
+        <RegisterForm
+          welcomeGift={welcomeGift}
+          initialReferralCode={initialReferralCode || undefined}
+        />
+      </Suspense>
+    </div>
   );
 }

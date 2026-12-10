@@ -26,7 +26,12 @@ import {
   type QrMotionSyncPollResult,
 } from "@/lib/quick-replica/qr-motion-sync-service";
 import { isHappyHorseR2vModel, resolveMotionSyncReferenceImageUrls, validateHappyHorseMotionSyncDraft } from "@/lib/quick-replica/qr-motion-sync-models";
+import {
+  isQrKieVideoToVideoModelKey,
+  qrVideoDraftRequiresReferenceVideo,
+} from "@/lib/quick-replica/qr-kie-v2v-video";
 import { qrCreateTextToVideoJob } from "@/lib/quick-replica/qr-text-to-video-service";
+import { isAllowedQrTextToVideoModelKey } from "@/lib/quick-replica/qr-text-to-video-models";
 import { qrCreateTextToImageJob } from "@/lib/quick-replica/qr-text-to-image-service";
 import { qrCreateTextToAudioJob } from "@/lib/quick-replica/qr-text-to-audio-service";
 import {
@@ -47,7 +52,7 @@ import { resolveQrGenerateThumbnailUrl } from "@/lib/quick-replica/qr-video-thum
 import { getQrAudioVoiceDef } from "@/lib/quick-replica/qr-audio-catalog";
 import { findMinimaxVoiceById } from "@/lib/quick-replica/minimax-voice-catalog";
 import {
-  dashscopeExtractTaskImageUrl,
+  dashscopeExtractTaskOutputUrl,
   dashscopeGetTask,
   isDashscopeTaskFailed,
   isDashscopeTaskSuccess,
@@ -221,7 +226,22 @@ export async function qrCreateGenerateJob(
   }
 
   if (draft.kind === "text-to-video") {
-    return qrCreateTextToVideoJob(userId, draft);
+    const modelKey = draft.modelKey.trim();
+    if (
+      isAllowedQrTextToVideoModelKey(modelKey) &&
+      !isQrKieVideoToVideoModelKey(modelKey)
+    ) {
+      return qrCreateTextToVideoJob(userId, draft);
+    }
+    if (isQrKieVideoToVideoModelKey(modelKey) && !draft.referenceVideoUrl?.trim()) {
+      throw new Error("该模型为视频生视频，请先上传参考视频（建议使用「帧到视频」）");
+    }
+  }
+
+  if (qrVideoDraftRequiresReferenceVideo(draft.kind, draft.modelKey)) {
+    if (!draft.referenceVideoUrl?.trim()) {
+      throw new Error("请先上传参考视频");
+    }
   }
 
   if (draft.kind === "create-image" || isQrTextToImageCharacterKind(draft.kind)) {
@@ -521,17 +541,21 @@ export async function qrPollGenerateJob(
     const taskStatus =
       typeof output.task_status === "string" ? output.task_status : undefined;
     if (isDashscopeTaskSuccess(taskStatus)) {
-      const outputUrl = dashscopeExtractTaskImageUrl(output);
-      if (!outputUrl) {
-        return { status: "FAILED", error: "任务已完成，但未解析到图片地址" };
+      const media = dashscopeExtractTaskOutputUrl(output);
+      if (!media) {
+        return { status: "FAILED", error: "任务已完成，但未解析到输出地址" };
       }
+      const resultSummary =
+        media.mediaType === "video"
+          ? { output, video_url: media.url }
+          : { output, image_url: media.url, imageUrls: [media.url] };
       await finalizeRequestLog(logId, {
         status: "SUCCEEDED",
         durationMs: log.submittedAt ? Date.now() - log.submittedAt.getTime() : 0,
-        resultSummary: { output, image_url: outputUrl, imageUrls: [outputUrl] },
+        resultSummary,
         model: log.model,
       });
-      return { status: "SUCCEEDED", outputUrl };
+      return { status: "SUCCEEDED", outputUrl: media.url };
     }
     if (isDashscopeTaskFailed(taskStatus)) {
       const failMessage =
@@ -556,8 +580,21 @@ export async function qrPollGenerateJob(
     );
 
     if (normalized.task_status === "SUCCEEDED") {
-      const outputUrl =
+      let outputUrl =
         normalized.video_url ?? extractKieResultUrl(synced.record) ?? undefined;
+      if (!outputUrl) {
+        outputUrl = extractQrJobOutputUrl(log.resultSummary)?.url;
+      }
+      if (!outputUrl && synced.status === "SUCCEEDED") {
+        const repaired = await repairKieGatewayLogResultSummaryIfMissing(logId);
+        if (repaired) {
+          const refreshed = await prisma.gatewayRequestLog.findFirst({
+            where: { id: logId, actorBookUserId: userId },
+            select: { resultSummary: true },
+          });
+          outputUrl = extractQrJobOutputUrl(refreshed?.resultSummary)?.url;
+        }
+      }
       if (outputUrl) {
         return { status: "SUCCEEDED", outputUrl };
       }

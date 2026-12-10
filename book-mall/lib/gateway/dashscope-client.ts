@@ -307,6 +307,17 @@ export function dashscopeExtractTaskVideoUrl(
   return undefined;
 }
 
+/** 百炼异步任务成功后的首个媒体 URL（视频优先，其次图片） */
+export function dashscopeExtractTaskOutputUrl(
+  output: Record<string, unknown>,
+): { url: string; mediaType: "image" | "video" } | null {
+  const video = dashscopeExtractTaskVideoUrl(output);
+  if (video) return { url: video, mediaType: "video" };
+  const image = dashscopeExtractTaskImageUrl(output);
+  if (image) return { url: image, mediaType: "image" };
+  return null;
+}
+
 /**
  * 百炼 / DashScope 任务时间戳（如 submit_time）解析为 epoch ms。
  * 厂商返回北京时间字符串，无时区后缀时按 +08:00 处理。

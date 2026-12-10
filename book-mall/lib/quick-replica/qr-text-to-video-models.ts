@@ -89,11 +89,21 @@ export const QR_TEXT_TO_VIDEO_MODELS: QrTextToVideoModelDef[] = [
 
 export const QR_DEFAULT_TEXT_TO_VIDEO_MODEL_KEY = "grok-imagine/image-to-video";
 
+export function isAllowedQrTextToVideoModelKey(modelKey: string): boolean {
+  const key = modelKey.trim();
+  return QR_TEXT_TO_VIDEO_MODELS.some((m) => m.modelKey === key);
+}
+
 export function getQrTextToVideoModelDef(modelKey: string): QrTextToVideoModelDef {
-  return (
-    QR_TEXT_TO_VIDEO_MODELS.find((m) => m.modelKey === modelKey.trim()) ??
-    QR_TEXT_TO_VIDEO_MODELS[0]!
-  );
+  const hit = QR_TEXT_TO_VIDEO_MODELS.find((m) => m.modelKey === modelKey.trim());
+  if (hit) return hit;
+  return QR_TEXT_TO_VIDEO_MODELS.find(
+    (m) => m.modelKey === QR_DEFAULT_TEXT_TO_VIDEO_MODEL_KEY,
+  )!;
+}
+
+export function findQrTextToVideoModelDef(modelKey: string): QrTextToVideoModelDef | null {
+  return QR_TEXT_TO_VIDEO_MODELS.find((m) => m.modelKey === modelKey.trim()) ?? null;
 }
 
 export function resolveTextToVideoReferenceImageUrls(args: {
@@ -109,6 +119,9 @@ export function validateTextToVideoDraft(args: {
   sceneImageUrls: string[];
   targetImageUrl: string;
 }): string | null {
+  if (!isAllowedQrTextToVideoModelKey(args.modelKey)) {
+    return "当前模型不支持文字转视频，请在工作区重新选择模型";
+  }
   const meta = getQrTextToVideoModelDef(args.modelKey);
   const prompt = args.prompt.trim();
   if (!prompt) return "请填写提示词";

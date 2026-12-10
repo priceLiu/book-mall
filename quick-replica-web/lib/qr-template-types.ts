@@ -533,11 +533,26 @@ export const TEXT_TO_VIDEO_DEFAULT_MODEL_KEY = "grok-imagine/image-to-video";
 export type QrTextToVideoParamProfile =
   (typeof TEXT_TO_VIDEO_MODELS)[number]["paramProfile"];
 
+export function isAllowedTextToVideoModelKey(modelKey: string): boolean {
+  const key = modelKey.trim();
+  return TEXT_TO_VIDEO_MODELS.some((m) => m.modelKey === key);
+}
+
+export function isQrKieVideoToVideoModelKey(modelKey: string): boolean {
+  return modelKey.trim() === "wan/2-6-video-to-video";
+}
+
+export function qrVideoDraftRequiresReferenceVideo(kind: string, modelKey: string): boolean {
+  const k = kind.trim();
+  if (k === "frame-to-video" || k === "smart-shot") return true;
+  if (k === "text-to-video" && isQrKieVideoToVideoModelKey(modelKey)) return true;
+  return isQrKieVideoToVideoModelKey(modelKey);
+}
+
 export function getTextToVideoModelDef(modelKey: string) {
-  return (
-    TEXT_TO_VIDEO_MODELS.find((m) => m.modelKey === modelKey.trim()) ??
-    TEXT_TO_VIDEO_MODELS[0]
-  );
+  const hit = TEXT_TO_VIDEO_MODELS.find((m) => m.modelKey === modelKey.trim());
+  if (hit) return hit;
+  return TEXT_TO_VIDEO_MODELS.find((m) => m.modelKey === TEXT_TO_VIDEO_DEFAULT_MODEL_KEY)!;
 }
 
 export function resolveTextToVideoReferenceImageUrls(draft: {
@@ -707,6 +722,9 @@ export function validateTextToVideoDraft(args: {
   sceneImageUrls: string[];
   targetImageUrl: string;
 }): string | null {
+  if (!isAllowedTextToVideoModelKey(args.modelKey)) {
+    return "当前模型不支持文字转视频，请在工作区重新选择模型";
+  }
   const meta = getTextToVideoModelDef(args.modelKey);
   const prompt = args.prompt.trim();
   if (!prompt) return "请填写提示词";
@@ -1100,7 +1118,11 @@ export function templateToWorkspaceDraft(t: QrTemplate): QrWorkspaceDraft {
         : t.reference.slots.referenceAudio?.url,
     sceneImageUrls,
     prompt: t.reference.prompt.text,
-    modelKey: t.reference.model.modelKey,
+    modelKey:
+      t.kind === "text-to-video" &&
+      !isAllowedTextToVideoModelKey(t.reference.model.modelKey)
+        ? TEXT_TO_VIDEO_DEFAULT_MODEL_KEY
+        : t.reference.model.modelKey,
     mode:
       typeof t.reference.model.params.mode === "string"
         ? t.reference.model.params.mode

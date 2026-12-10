@@ -79,7 +79,12 @@ async function pollKieVendorForGatewayLog(opts: {
   return getKieTaskWithKey(cred.apiKey, opts.taskId, baseUrl);
 }
 
-async function loadKieGatewayLog(logId: string): Promise<KieGatewayLogRow | null> {
+type KieGatewayLogRowWithSummary = KieGatewayLogRow & {
+  resultSummary: unknown;
+  failMessage: string | null;
+};
+
+async function loadKieGatewayLog(logId: string): Promise<KieGatewayLogRowWithSummary | null> {
   return prisma.gatewayRequestLog.findUnique({
     where: { id: logId },
     select: {
@@ -89,8 +94,16 @@ async function loadKieGatewayLog(logId: string): Promise<KieGatewayLogRow | null
       credentialId: true,
       externalTaskId: true,
       submittedAt: true,
+      resultSummary: true,
+      failMessage: true,
     },
   });
+}
+
+function kieResultJsonFromLogSummary(resultSummary: unknown): string | undefined {
+  if (!resultSummary || typeof resultSummary !== "object") return undefined;
+  const rj = (resultSummary as Record<string, unknown>).resultJson;
+  return typeof rj === "string" && rj.trim() ? rj.trim() : undefined;
 }
 
 /** 直连 KIE recordInfo 并同步 GatewayRequestLog 终态（SUCCEEDED / FAILED / RUNNING）。 */
@@ -102,11 +115,17 @@ export async function syncKieGatewayLogFromVendorPoll(
     throw new Error("gateway log not found");
   }
   if (log.status === "SUCCEEDED" || log.status === "FAILED") {
+    const resultJson = kieResultJsonFromLogSummary(log.resultSummary);
     return {
       record: {
         taskId: log.externalTaskId ?? "",
         model: log.model,
         state: log.status === "SUCCEEDED" ? "success" : "fail",
+        resultJson,
+        failMsg:
+          log.status === "FAILED" && log.failMessage?.trim()
+            ? log.failMessage.trim()
+            : undefined,
       },
       status: log.status,
     };

@@ -20,6 +20,7 @@ import {
   validateHappyHorseMotionSyncDraft,
   validateTextToImageDraft,
   validateTextToVideoDraft,
+  qrVideoDraftRequiresReferenceVideo,
   type QrWorkspaceDraft,
 } from "@/lib/qr-template-types";
 import { fetchQrPlatform } from "@/lib/qr-platform-fetch";
@@ -130,6 +131,11 @@ export function QrWorkspacePanel({
         setError(validationError);
         return;
       }
+    } else if (qrVideoDraftRequiresReferenceVideo(draft.kind, draft.modelKey)) {
+      if (!draft.referenceVideoUrl.trim()) {
+        setError("请先上传参考视频（该能力为视频生视频）");
+        return;
+      }
     }
     const creditsMessage = getQrCreditsInsufficientMessage(creditsPreview);
     if (creditsMessage) {
@@ -149,7 +155,9 @@ export function QrWorkspacePanel({
     draft.kind.includes("upscale") ||
     draft.kind === "lip-sync";
 
-  const needsReferenceVideo = isMotionSync && !isHappyHorseMotion;
+  const needsReferenceVideo =
+    (isMotionSync && !isHappyHorseMotion) ||
+    qrVideoDraftRequiresReferenceVideo(draft.kind, draft.modelKey);
   const needsReferenceAudio = draft.kind === "lip-sync" || draft.category === "audio";
   const needsSceneImages =
     draft.category === "world" || draft.kind.includes("scene");

@@ -20,6 +20,18 @@ describe("extractQrJobOutputUrl", () => {
     ).toEqual({ url: "https://cdn.example.com/motion.mp4", mediaType: "video" });
   });
 
+  it("reads resultUrls array at root", () => {
+    expect(
+      extractQrJobOutputUrl({
+        state: "success",
+        resultUrls: ["https://kie.ai/drive/video/sample.mp4"],
+      }),
+    ).toEqual({
+      url: "https://kie.ai/drive/video/sample.mp4",
+      mediaType: "video",
+    });
+  });
+
   it("reads Dashscope sync imageUrls", () => {
     expect(
       extractQrJobOutputUrl({
