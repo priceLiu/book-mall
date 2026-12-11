@@ -5,6 +5,10 @@ import { usePathname } from "next/navigation";
 import { PlatformAssistant } from "@private/platform-assistant";
 import { dispatchEcomCreditsBalanceRefresh } from "@/lib/ecom-credits-balance-events";
 import { EcomAuthBanner } from "@/components/auth/ecom-auth-banner";
+import {
+  EcomHomeLauncherChrome,
+  EcomHomeLauncherProvider,
+} from "@/components/ecom-home-launcher-provider";
 import { EcomMobileBar } from "@/components/layout/ecom-mobile-bar";
 import { EcomProfileSidebar } from "@/components/layout/ecom-profile-sidebar";
 import {
@@ -159,6 +163,7 @@ export function EcomAppShell({
   }
 
   return (
+    <EcomHomeLauncherProvider enabled={loggedIn}>
     <div className="relative box-border flex h-dvh w-full flex-col overflow-hidden bg-[var(--ecom-shell-bg)] px-1.5 py-3 md:px-2.5 md:py-5">
       <div
         className={cn(
@@ -179,10 +184,14 @@ export function EcomAppShell({
         >
           <EcomMobileBar bookOrigin={bookOrigin} />
           <EcomAuthBanner />
-          <div className="min-h-0 flex-1 overflow-hidden pb-3">{children}</div>
+          <div className="relative min-h-0 flex-1 overflow-hidden pb-3">
+            {children}
+            <EcomHomeLauncherChrome />
+          </div>
         </div>
       </div>
       <PlatformAssistant title="AI 小智" />
     </div>
+    </EcomHomeLauncherProvider>
   );
 }

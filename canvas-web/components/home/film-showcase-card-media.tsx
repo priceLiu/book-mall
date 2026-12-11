@@ -76,12 +76,11 @@ export function FilmShowcaseCardMedia({
   const [videoFailed, setVideoFailed] = useState(false);
   const [hovering, setHovering] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(() =>
-    isMediaSrcLoaded(posterUrl?.trim() || url?.trim()),
-  );
-  const [staticVideoReady, setStaticVideoReady] = useState(() =>
-    isMediaSrcLoaded(url?.trim()),
-  );
+  /** 须与 SSR 一致为 false；挂载后再读模块缓存，避免 SPA 回首页 hydration 错位 */
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [staticVideoReady, setStaticVideoReady] = useState(false);
+  /** 悬停播放层仅客户端挂载，避免 SSR/客户端 video 子树不一致 */
+  const [hoverLayerEnabled, setHoverLayerEnabled] = useState(false);
   const [posterRetry, setPosterRetry] = useState(0);
   const [videoRetry, setVideoRetry] = useState(0);
   const enlarge = useHoverVideoEnlarge();
@@ -102,9 +101,17 @@ export function FilmShowcaseCardMedia({
   );
   /** 仅悬停播放层延迟挂载；静态封面始终尝试加载 */
   const shouldMountHoverVideo =
-    kind === "video" && showMedia && !calm && (eager || active || hovering);
+    kind === "video" &&
+    showMedia &&
+    !calm &&
+    hoverLayerEnabled &&
+    (eager || active || hovering);
   const videoRef = useRef<HTMLVideoElement>(null);
   const staticVideoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    setHoverLayerEnabled(true);
+  }, []);
 
   useEffect(() => {
     setPosterFailed(false);
@@ -290,7 +297,7 @@ export function FilmShowcaseCardMedia({
       ) : null}
 
       {shouldMountHoverVideo ? (
-        <>
+        <div className="pointer-events-none absolute inset-0 z-[2]">
           <video
             ref={videoRef}
             key={`${playbackUrl}-hover`}
@@ -299,7 +306,7 @@ export function FilmShowcaseCardMedia({
             className={cn(
               PROJECT_COVER_MEDIA_FILL_CLASS,
               effectivePoster && !hovering ? "opacity-0" : "opacity-100",
-              "absolute inset-0 z-[2] transition-opacity duration-150",
+              "pointer-events-auto transition-opacity duration-150",
             )}
             muted
             playsInline
@@ -311,7 +318,7 @@ export function FilmShowcaseCardMedia({
             onError={onVideoError}
           />
           {showHoverLoading ? (
-            <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center bg-black/35">
+            <div className="absolute inset-0 z-[5] flex items-center justify-center bg-black/35">
               <CanvasBrandLoadingLogo size="sm" />
             </div>
           ) : null}
@@ -328,7 +335,7 @@ export function FilmShowcaseCardMedia({
               <Maximize2 className="size-4 pointer-events-none" strokeWidth={2.25} />
             </button>
           ) : null}
-        </>
+        </div>
       ) : null}
     </div>
   );

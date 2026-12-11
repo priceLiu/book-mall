@@ -1,10 +1,6 @@
-import { PosterStudio } from "@/components/poster/poster-studio";
-import { BackgroundGenerationProvider } from "@/components/generation";
+import { redirect } from "next/navigation";
 
+/** 营销海报入口已迁至电商设计室 · 海报设计 */
 export default function BrandPosterPage() {
-  return (
-    <BackgroundGenerationProvider>
-      <PosterStudio />
-    </BackgroundGenerationProvider>
-  );
+  redirect("/ecom/poster-design");
 }

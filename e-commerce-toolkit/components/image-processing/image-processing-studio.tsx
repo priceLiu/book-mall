@@ -357,7 +357,7 @@ export function ImageProcessingStudio() {
   const selectTag = useCallback(
     (tagId: ImageProcessingTagId) => {
       if (tagId === "ai-poster-generator") {
-        router.push("/brand/poster");
+        router.push("/ecom/poster-design");
         return;
       }
       setActiveTag(tagId);

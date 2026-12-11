@@ -4,6 +4,10 @@ import { useMemo, useState } from "react";
 
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 
+import {
+  ImageEditorMaterialsLibrary,
+  ImageEditorMaterialsPreview,
+} from "@/components/image-editor/image-editor-materials-panel";
 import { TextTemplateThumb } from "@/components/image-editor/image-editor-text-template-art";
 import type { ImageEditorTextQuickKind } from "@/lib/image-editor-text";
 import {
@@ -16,6 +20,9 @@ type Props = {
   disabled?: boolean;
   onAdd: (kind: ImageEditorTextQuickKind) => void;
   onPickTemplate: (templateId: string) => void;
+  /** 海报设计：用与图片编辑相同的素材入口替换「文字 / 最新素材」 */
+  materialsEntry?: boolean;
+  onPlaceMaterial?: (src: string) => Promise<boolean>;
 };
 
 const QUICK: Array<{ kind: ImageEditorTextQuickKind; label: string }> = [
@@ -26,19 +33,26 @@ const QUICK: Array<{ kind: ImageEditorTextQuickKind; label: string }> = [
 
 const PREVIEW_COUNT = 3;
 
-export function ImageEditorTextPanel({ disabled, onAdd, onPickTemplate }: Props) {
+export function ImageEditorTextPanel({
+  disabled,
+  onAdd,
+  onPickTemplate,
+  materialsEntry = false,
+  onPlaceMaterial,
+}: Props) {
   const [query, setQuery] = useState("");
   const [openCategoryId, setOpenCategoryId] = useState<string | null>(null);
+  const [materialsLibrary, setMaterialsLibrary] = useState(false);
   const q = query.trim();
   const groups = useMemo(
     () =>
-      IMAGE_EDITOR_TEXT_TEMPLATE_CATEGORIES.map((category) => ({
+      IMAGE_EDITOR_TEXT_TEMPLATE_CATEGORIES.filter((category) => !materialsEntry || category.id !== "latest").map((category) => ({
         ...category,
         items: IMAGE_EDITOR_TEXT_TEMPLATES.filter(
           (item) => item.category === category.id && (!q || item.label.includes(q) || item.sample.includes(q) || category.label.includes(q)),
         ),
       })).filter((group) => group.items.length > 0),
-    [q],
+    [materialsEntry, q],
   );
   const openCategory = openCategoryId
     ? IMAGE_EDITOR_TEXT_TEMPLATE_CATEGORIES.find((category) => category.id === openCategoryId) ?? null
@@ -49,9 +63,29 @@ export function ImageEditorTextPanel({ disabled, onAdd, onPickTemplate }: Props)
       )
     : [];
 
+  if (materialsEntry && materialsLibrary && onPlaceMaterial) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <ImageEditorMaterialsLibrary
+          disabled={disabled}
+          onPlace={onPlaceMaterial}
+          onBack={() => setMaterialsLibrary(false)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <p className="text-[12px] font-semibold text-[var(--ie-ink)]">文字</p>
+      {materialsEntry && onPlaceMaterial ? (
+        <ImageEditorMaterialsPreview
+          disabled={disabled}
+          onPlace={onPlaceMaterial}
+          onMore={() => setMaterialsLibrary(true)}
+        />
+      ) : (
+        <p className="text-[12px] font-semibold text-[var(--ie-ink)]">文字</p>
+      )}
       <div className="relative">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ie-subtle)]" aria-hidden />
         <input

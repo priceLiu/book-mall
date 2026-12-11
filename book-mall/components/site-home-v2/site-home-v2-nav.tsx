@@ -11,6 +11,7 @@ import {
 import {
   HOME_V2_ANCHORS,
   homeV2CanvasHref,
+  homeV2QuickReplicaHref,
 } from "@/lib/site-home-v2/links";
 import {
   type HomeV2NavSectionId,
@@ -40,8 +41,8 @@ const SECTION_LINKS = [
   { label: "官方技能", href: HOME_V2_ANCHORS.skills, sectionId: "skills" as const },
   {
     label: "一键复刻",
-    href: HOME_V2_ANCHORS.quickReplica,
-    sectionId: "quick-replica-showcase" as const,
+    href: homeV2QuickReplicaHref(),
+    isPortalApp: true as const,
   },
   { label: "客户评价", href: HOME_V2_ANCHORS.why, sectionId: "why" as const },
   { label: "订阅价格", href: HOME_V2_ANCHORS.pricing, isRoute: true as const },
@@ -189,6 +190,15 @@ export function SiteHomeV2Nav({
             </div>
           </li>
           {SECTION_LINKS.map((link) => {
+            if ("isPortalApp" in link && link.isPortalApp) {
+              return (
+                <li key={link.label}>
+                  <a href={link.href} className={undefined} {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}>
+                    {link.label}
+                  </a>
+                </li>
+              );
+            }
             if ("isRoute" in link && link.isRoute) {
               const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
               return (
@@ -275,6 +285,18 @@ export function SiteHomeV2Nav({
                 ))}
                 <hr className="my-2 border-[var(--border-soft)]" />
                 {SECTION_LINKS.map((link) => {
+                  if ("isPortalApp" in link && link.isPortalApp) {
+                    return (
+                      <a
+                        key={link.label}
+                        href={link.href}
+                        {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}
+                        onClick={() => setMobileOpen(false)}
+                      >
+                        {link.label}
+                      </a>
+                    );
+                  }
                   if ("isRoute" in link && link.isRoute) {
                     return (
                       <Link key={link.href} href={link.href} onClick={() => setMobileOpen(false)}>

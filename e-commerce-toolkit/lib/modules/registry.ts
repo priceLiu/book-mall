@@ -217,9 +217,9 @@ export const ECOM_MODULES: EcomModuleDef[] = [
   },
   {
     id: "poster",
-    title: "海报制作",
-    tagline: "促销与活动海报",
-    href: "/brand/poster",
+    title: "海报设计",
+    tagline: "电商设计室 · 海报画布与模板",
+    href: "/ecom/poster-design",
     kind: "image",
     toolKey: "ecom-toolkit__poster",
     action: "generate",

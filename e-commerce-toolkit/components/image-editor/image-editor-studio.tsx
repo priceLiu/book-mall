@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Loader2, RotateCcw, ChevronUp, ChevronDown } from "lucide-react";
 
 import { useDialogs } from "@/components/dialogs/dialog-provider";
@@ -87,8 +87,13 @@ import {
 import {
   persistableImageUrl,
   pickImageEditorPosterHydrationSnap,
-  readImageEditorSession,
+  clearImageEditorImageSession,
+  clearSkipImageEditorCanvasHydrationMark,
+  consumeSkipImageEditorCanvasHydration,
+  markSkipImageEditorCanvasHydration,
+  readImageEditorImageSession,
   sessionCutoutResultUrl,
+  writeImageEditorImageSession,
   writeImageEditorPosterLocal,
   writeImageEditorSession,
   type ImageEditorLayerSession,
@@ -332,7 +337,11 @@ export type ImageEditorWorkspace = "image" | "poster";
 let posterSessionMissingImageToastShown = false;
 
 export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEditorWorkspace }) {
-  const posterWorkspace = workspace === "poster";
+  const pathname = usePathname();
+  const posterWorkspace =
+    pathname != null
+      ? pathname.startsWith("/ecom/poster-design")
+      : workspace === "poster";
   const searchParams = useSearchParams();
   const { alert, confirm, toast } = useDialogs();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -422,6 +431,13 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   const posterTextHistoryIdxRef = useRef(-1);
   const posterTextHistorySkipRef = useRef(false);
   const [posterTextHistoryIdx, setPosterTextHistoryIdx] = useState(-1);
+  const [textDoc, setTextDoc] = useState<ImageEditorTextDocument>(() =>
+    emptyImageEditorTextDocument(DEFAULT_CANVAS),
+  );
+  const [selectedTextLayerId, setSelectedTextLayerId] = useState<string | null>(null);
+  const [selectionIds, setSelectionIds] = useState<string[]>([]);
+  const [aiFlowerOpen, setAiFlowerOpen] = useState(false);
+  const [editingTextLayerId, setEditingTextLayerId] = useState<string | null>(null);
 
   const pushPosterTextHistory = useCallback(
     (doc: ImageEditorTextDocument) => {
@@ -512,6 +528,9 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   const naturalSrcRef = useRef<string | null>(null);
   cropRectRef.current = cropRect;
   const cropAlignedUrlRef = useRef<string | null>(null);
+  const keepCutoutRef = useRef(false);
+  const persistImageUrlRef = useRef<string | null>(null);
+  const [sessionPersistUrl, setSessionPersistUrl] = useState<string | null>(null);
   liveRef.current = imageUrl
     ? {
         url: imageUrl,
@@ -527,10 +546,30 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         correction,
       }
     : null;
-  const hydratedRef = useRef(false);
-  const keepCutoutRef = useRef(false);
-  const persistImageUrlRef = useRef<string | null>(null);
-  const [sessionPersistUrl, setSessionPersistUrl] = useState<string | null>(null);
+  const hydratedWorkspaceRef = useRef<ImageEditorWorkspace | null>(null);
+  const skipImageCanvasHydrationRef = useRef(false);
+  const prevEditorPathRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!posterWorkspace) return;
+    clearSkipImageEditorCanvasHydrationMark();
+    return () => {
+      markSkipImageEditorCanvasHydration();
+    };
+  }, [posterWorkspace]);
+
+  useEffect(() => {
+    const prev = prevEditorPathRef.current;
+    prevEditorPathRef.current = pathname ?? null;
+    if (
+      prev?.startsWith("/ecom/poster-design") &&
+      pathname?.startsWith("/ecom/image-editor")
+    ) {
+      skipImageCanvasHydrationRef.current = true;
+      clearImageEditorImageSession();
+      hydratedWorkspaceRef.current = null;
+    }
+  }, [pathname]);
   const adjustDraftRef = useRef<{
     w: number;
     h: number;
@@ -549,14 +588,6 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     flipH: boolean;
     flipV: boolean;
   } | null>(null);
-  const [textDoc, setTextDoc] = useState<ImageEditorTextDocument>(() =>
-    emptyImageEditorTextDocument(DEFAULT_CANVAS),
-  );
-  const [selectedTextLayerId, setSelectedTextLayerId] = useState<string | null>(null);
-  const [selectionIds, setSelectionIds] = useState<string[]>([]);
-  const [aiFlowerOpen, setAiFlowerOpen] = useState(false);
-  const [editingTextLayerId, setEditingTextLayerId] = useState<string | null>(null);
-
   useEffect(() => {
     if (!posterWorkspace || !imageUrl || posterTextHistorySkipRef.current) return;
     if (textDoc.overlay.layers.length === 0) return;
@@ -790,18 +821,51 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   );
 
   useEffect(() => {
-    if (hydratedRef.current) return;
-    hydratedRef.current = true;
-    const snap = posterWorkspace ? pickImageEditorPosterHydrationSnap() : readImageEditorSession();
+    const mode: ImageEditorWorkspace = posterWorkspace ? "poster" : "image";
+    if (hydratedWorkspaceRef.current === mode) return;
+    hydratedWorkspaceRef.current = mode;
+
+    if (!posterWorkspace) {
+      posterInitRef.current = false;
+      setPosterPages([]);
+      setPosterActivePageId(null);
+      setPosterReplacePreset(null);
+      setPosterSplitTemplate(null);
+      setImageUrl(null);
+      setDisplayUrl(null);
+      setPosterBgPreviewUrl(null);
+      setNaturalW(0);
+      setNaturalH(0);
+      setCompareBaseUrl(null);
+      setSessionPersistUrl(null);
+      persistImageUrlRef.current = null;
+      setCutoutOpen(false);
+      setLayerOpen(false);
+      setLayerSession(null);
+      setTextDoc(emptyImageEditorTextDocument(DEFAULT_CANVAS));
+      setSelectedTextLayerId(null);
+      setEditingTextLayerId(null);
+    }
+
+    const skipImageCanvasHydration =
+      !posterWorkspace &&
+      (skipImageCanvasHydrationRef.current || consumeSkipImageEditorCanvasHydration());
+    if (skipImageCanvasHydration) {
+      skipImageCanvasHydrationRef.current = false;
+      setTool(searchParams.get("panel") === "add" ? "add" : "add");
+      return;
+    }
+
+    const snap = posterWorkspace
+      ? pickImageEditorPosterHydrationSnap()
+      : readImageEditorImageSession();
     if (snap) {
       const posterToolIds = new Set(IMAGE_EDITOR_POSTER_TOOL_RAIL.map((t) => t.id));
       const panelAdd = !posterWorkspace && searchParams.get("panel") === "add";
+      const posterOnlyTool = snap.tool === "pages" || snap.tool === "templates";
+      const snapTool = !posterWorkspace && posterOnlyTool ? ("add" as const) : snap.tool;
       setTool(
-        panelAdd
-          ? "add"
-          : posterWorkspace && !posterToolIds.has(snap.tool)
-            ? "pages"
-            : snap.tool,
+        panelAdd ? "add" : posterWorkspace && !posterToolIds.has(snap.tool) ? "pages" : snapTool,
       );
       setAdjustTab(snap.adjustTab);
       const snapCanvasOk = snap.canvasW >= 200 && snap.canvasH >= 200;
@@ -916,14 +980,28 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     }
     const imported = takeImageEditorImportUrl();
     if (imported && !posterWorkspace) applyUrl(imported, undefined, undefined, { replaceSource: true });
+    if (!snap && !posterWorkspace) {
+      setTool(searchParams.get("panel") === "add" ? "add" : "add");
+    }
   }, [applyUrl, posterWorkspace, restorePosterPageToStudio, searchParams, toast]);
 
   useEffect(() => {
     if (posterWorkspace) return;
-    if (searchParams.get("panel") !== "add") return;
+    if (tool === "pages" || tool === "templates") setTool("add");
+  }, [posterWorkspace, tool]);
+
+  const panelParam = searchParams.get("panel");
+  const panelAddAppliedRef = useRef(false);
+  useEffect(() => {
+    if (posterWorkspace) {
+      panelAddAppliedRef.current = false;
+      return;
+    }
+    if (panelParam !== "add" || panelAddAppliedRef.current) return;
+    panelAddAppliedRef.current = true;
     setLeftPanelOpen(true);
     setTool("add");
-  }, [posterWorkspace, searchParams]);
+  }, [posterWorkspace, panelParam]);
 
   useEffect(() => {
     if (!posterWorkspace) return;
@@ -1830,8 +1908,9 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     setOutpaintScale(IMAGE_EDITOR_OUTPAINT_SCALE_DEFAULT);
     setLayerOpen(false);
     setLayerSession(null);
-    writeImageEditorSession({
+    writeImageEditorImageSession({
       v: 1,
+      workspace: "image",
       tool,
       adjustTab,
       canvasW: DEFAULT_CANVAS,
@@ -1940,8 +2019,12 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         : undefined;
       const savedAtMs = Date.now();
       const snap = buildSnapshot(pages, savedAtMs);
-      writeImageEditorSession(snap);
-      if (posterWorkspace) writeImageEditorPosterLocal(snap);
+      if (posterWorkspace) {
+        writeImageEditorSession(snap);
+        writeImageEditorPosterLocal(snap);
+      } else {
+        writeImageEditorImageSession(snap);
+      }
     };
 
     const t = window.setTimeout(() => {
@@ -1950,12 +2033,14 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         if (cancelled) return;
         const savedAtMs = Date.now();
         let snap = buildSnapshot(pages, savedAtMs);
-        writeImageEditorSession(snap);
         if (posterWorkspace) {
+          writeImageEditorSession(snap);
           if (!writeImageEditorPosterLocal(snap) && pages?.length) {
             snap = buildSnapshot(slimPosterPagesForSession(pages), savedAtMs);
             writeImageEditorPosterLocal(snap);
           }
+        } else {
+          writeImageEditorImageSession(snap);
         }
         setSavedAt(new Date());
       })();
@@ -3549,6 +3634,8 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
               disabled={!overlayPlacementReady || busy}
               onAdd={onAddQuickText}
               onPickTemplate={onPickTextTemplate}
+              materialsEntry={posterWorkspace}
+              onPlaceMaterial={placeSticker}
             />
           </div>
         );

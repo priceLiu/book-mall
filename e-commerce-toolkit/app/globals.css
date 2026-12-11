@@ -179,6 +179,18 @@ body {
   pointer-events: none;
 }
 
+/* 首页方格 · 标题两行居中（line-clamp 与 text-align 需显式写法） */
+.ecom-home-tile-label {
+  box-sizing: border-box;
+  width: 100%;
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
 /* 电商工具箱 · 生图/生视频生成中扫光（对齐 canvas .canvas-story-media-generating-pro） */
 .ecom-media-generating-sweep {
   position: relative;

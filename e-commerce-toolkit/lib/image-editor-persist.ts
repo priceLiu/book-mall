@@ -16,6 +16,10 @@ export type ImageEditorLayerSession = {
 };
 
 export const IMAGE_EDITOR_SESSION_KEY = "ecom-image-editor-session-v1";
+/** 图片编辑专用会话（与海报 session / local 隔离，避免切路由后仍显示海报成图） */
+export const IMAGE_EDITOR_IMAGE_SESSION_KEY = "ecom-image-editor-image-session-v1";
+/** 海报页卸载时置位；图片编辑下次 hydrate 跳过成图/文字层恢复（避免闪一下又带回海报） */
+export const IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY = "ecom-image-editor-skip-image-hydrate-v1";
 /** 关浏览器后再开：海报多页文档走 localStorage（会话仅保留同标签刷新） */
 export const IMAGE_EDITOR_POSTER_LOCAL_KEY = "ecom-image-editor-poster-local-v1";
 export const IMAGE_EDITOR_SESSION_IMAGE_MAX = 4 * 1024 * 1024;
@@ -84,6 +88,82 @@ export function readImageEditorSession(): ImageEditorSessionSnapshot | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ImageEditorSessionSnapshot;
     return parsed?.v === 1 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function imageSessionDoc(snapshot: ImageEditorSessionSnapshot): ImageEditorSessionSnapshot {
+  const {
+    posterActivePageId: _a,
+    posterPages: _p,
+    posterProjectName: _n,
+    ...rest
+  } = snapshot;
+  return { ...rest, workspace: "image", posterActivePageId: undefined, posterPages: undefined, posterProjectName: null };
+}
+
+export function writeImageEditorImageSession(snapshot: ImageEditorSessionSnapshot): void {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.setItem(
+      IMAGE_EDITOR_IMAGE_SESSION_KEY,
+      JSON.stringify(imageSessionDoc(snapshot)),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+export function clearImageEditorImageSession(): void {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.removeItem(IMAGE_EDITOR_IMAGE_SESSION_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function markSkipImageEditorCanvasHydration(): void {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.setItem(IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY, "1");
+  } catch {
+    /* ignore */
+  }
+}
+
+export function consumeSkipImageEditorCanvasHydration(): boolean {
+  if (typeof sessionStorage === "undefined") return false;
+  try {
+    const raw = sessionStorage.getItem(IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY);
+    if (raw !== "1") return false;
+    sessionStorage.removeItem(IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 进入海报页时清掉残留标记（避免开发态 StrictMode 误标导致后续异常） */
+export function clearSkipImageEditorCanvasHydrationMark(): void {
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.removeItem(IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 图片编辑 hydrate：仅专用 key（不从 legacy 迁移，避免海报成图写入） */
+export function readImageEditorImageSession(): ImageEditorSessionSnapshot | null {
+  if (typeof sessionStorage === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(IMAGE_EDITOR_IMAGE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ImageEditorSessionSnapshot;
+    if (parsed?.v !== 1 || parsed.workspace === "poster") return null;
+    return parsed;
   } catch {
     return null;
   }

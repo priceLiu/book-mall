@@ -130,6 +130,7 @@ function imageModuleIcon(id: string): LucideIcon {
   if (id === "media-decompose") return ScanSearch;
   if (id === "film-pull") return Clapperboard;
   if (id === "model-tryon") return Sparkles;
+  if (id === "poster") return Megaphone;
   return Shirt;
 }
 
@@ -199,6 +200,7 @@ const ECOM_NAV_SECTIONS: ReadonlyArray<{
     links: [
       { kind: "module", id: "image-layer" },
       { kind: "module", id: "image-editor" },
+      { kind: "module", id: "poster" },
     ],
   },
   {
@@ -297,7 +299,6 @@ export function buildEcomSidebarNavItems(bookOrigin: string): EcomSidebarNavItem
     "video-digital-human",
     "promo",
     "ad",
-    "poster",
   ] as const;
   const marketingMods = marketingOrder
     .map((id) => ECOM_MODULES.find((m) => m.id === id))
