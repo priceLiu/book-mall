@@ -87,10 +87,6 @@ import {
 import {
   persistableImageUrl,
   pickImageEditorPosterHydrationSnap,
-  clearImageEditorImageSession,
-  clearSkipImageEditorCanvasHydrationMark,
-  consumeSkipImageEditorCanvasHydration,
-  markSkipImageEditorCanvasHydration,
   readImageEditorImageSession,
   sessionCutoutResultUrl,
   writeImageEditorImageSession,
@@ -166,7 +162,11 @@ import {
   placePosterTemplateFromDecompose,
   replaceSellingGroupWithDecompose,
 } from "@/lib/image-editor-text-templates";
-import { posterDecomposeBackgroundUrl, posterDecomposePackViable } from "@/lib/image-editor-poster-pieces";
+import {
+  IMAGE_EDITOR_POSTER_EM,
+  posterDecomposeBackgroundUrl,
+  posterDecomposePackViable,
+} from "@/lib/image-editor-poster-pieces";
 import {
   ensurePosterMergedImageDecompose,
   ensurePosterTemplateDecompose,
@@ -421,6 +421,11 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   const [posterLayerEditingId, setPosterLayerEditingId] = useState<string | null>(null);
   const [posterAssetPickOpen, setPosterAssetPickOpen] = useState(false);
   const posterAssetPickLayerRef = useRef<string | null>(null);
+  const openLocalPosterTemplateRef = useRef<
+    (src: string, mode: PosterTemplateReplaceMode) => Promise<void>
+  >(async () => {});
+  const localPosterReplaceSrcRef = useRef<string | null>(null);
+  const [localPosterReplaceOpen, setLocalPosterReplaceOpen] = useState(false);
   const [posterBgPickLayerId, setPosterBgPickLayerId] = useState<string | null>(null);
   const posterLayerProjectIdRef = useRef<string | null>(null);
   const posterTextBaselineRef = useRef(
@@ -547,29 +552,6 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       }
     : null;
   const hydratedWorkspaceRef = useRef<ImageEditorWorkspace | null>(null);
-  const skipImageCanvasHydrationRef = useRef(false);
-  const prevEditorPathRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!posterWorkspace) return;
-    clearSkipImageEditorCanvasHydrationMark();
-    return () => {
-      markSkipImageEditorCanvasHydration();
-    };
-  }, [posterWorkspace]);
-
-  useEffect(() => {
-    const prev = prevEditorPathRef.current;
-    prevEditorPathRef.current = pathname ?? null;
-    if (
-      prev?.startsWith("/ecom/poster-design") &&
-      pathname?.startsWith("/ecom/image-editor")
-    ) {
-      skipImageCanvasHydrationRef.current = true;
-      clearImageEditorImageSession();
-      hydratedWorkspaceRef.current = null;
-    }
-  }, [pathname]);
   const adjustDraftRef = useRef<{
     w: number;
     h: number;
@@ -845,15 +827,6 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       setTextDoc(emptyImageEditorTextDocument(DEFAULT_CANVAS));
       setSelectedTextLayerId(null);
       setEditingTextLayerId(null);
-    }
-
-    const skipImageCanvasHydration =
-      !posterWorkspace &&
-      (skipImageCanvasHydrationRef.current || consumeSkipImageEditorCanvasHydration());
-    if (skipImageCanvasHydration) {
-      skipImageCanvasHydrationRef.current = false;
-      setTool(searchParams.get("panel") === "add" ? "add" : "add");
-      return;
     }
 
     const snap = posterWorkspace
@@ -1908,7 +1881,8 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     setOutpaintScale(IMAGE_EDITOR_OUTPAINT_SCALE_DEFAULT);
     setLayerOpen(false);
     setLayerSession(null);
-    writeImageEditorImageSession({
+    writeImageEditorImageSession(
+      {
       v: 1,
       workspace: "image",
       tool,
@@ -1942,7 +1916,9 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       compareBaseUrl: null,
       layerOpen: false,
       layerSession: null,
-    });
+    },
+      { replace: true },
+    );
     toast({ title: "已移除图片", variant: "success" });
   }, [
     adjustTab,
@@ -2000,8 +1976,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       textOverlayJson: textDoc.overlay.layers.length ? JSON.stringify(textDoc.overlay) : null,
       textExtrasJson: Object.keys(textDoc.extras).length ? JSON.stringify(textDoc.extras) : null,
       selectedTextLayerId,
-      imageUrl: sessionPersistUrl ?? (imageUrl?.startsWith("http") || imageUrl?.startsWith("data:") ? imageUrl : null),
-      imageOmitted: Boolean(imageUrl) && !sessionPersistUrl && !imageUrl?.startsWith("http") && !imageUrl?.startsWith("data:") ? true : undefined,
+      imageUrl: sessionPersistUrl ?? imageUrl ?? null,
       cutoutOpen,
       cutoutSubject,
       cutoutResultUrl: sessionCutoutResultUrl(cutoutResultUrl),
@@ -2048,6 +2023,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     return () => {
       cancelled = true;
       window.clearTimeout(t);
+      if (!posterWorkspace) posterPersistFlushRef.current?.();
     };
   }, [
     tool,
@@ -2087,7 +2063,6 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
   ]);
 
   useEffect(() => {
-    if (!posterWorkspace) return;
     const flush = () => posterPersistFlushRef.current?.();
     window.addEventListener("pagehide", flush);
     const onHide = () => {
@@ -2098,27 +2073,90 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [posterWorkspace]);
+  }, []);
 
   const onCutoutSession = useCallback((subject: string, resultUrl: string | null) => {
     setCutoutSubject(subject);
     setCutoutResultUrl(resultUrl);
   }, []);
 
+  const applyPosterLayerImage = useCallback(
+    async (layerId: string, raw: string) => {
+      const source = resolvePosterLayerReplaceUrl(raw.trim());
+      if (!source) return;
+      const layer = textDoc.overlay.layers.find((l) => l.id === layerId);
+      const extras = textDoc.extras[layerId];
+      if (!layer || !extras) return;
+      const boxW = Math.max(
+        8,
+        Math.round(layer.fontSize * (extras.posterWidthEm ?? IMAGE_EDITOR_POSTER_EM)),
+      );
+      const boxH = Math.max(
+        8,
+        Math.round(layer.fontSize * (extras.posterHeightEm ?? extras.posterWidthEm ?? IMAGE_EDITOR_POSTER_EM)),
+      );
+      let posterSrc = source;
+      try {
+        const img = await loadImage(source);
+        const fitted = fitImageCoverToCanvasDataUrl(img, boxW, boxH);
+        if (fitted) posterSrc = fitted;
+      } catch {
+        posterSrc = source;
+      }
+      const rest = { ...extras };
+      delete rest.posterCropFromTemplate;
+      const next: ImageEditorTextDocument = {
+        ...textDoc,
+        extras: { ...textDoc.extras, [layerId]: { ...rest, posterSrc } },
+      };
+      const isBg = posterOverlayLayerIsBackground(layer, extras, textExportW, textExportH);
+      posterTextHistorySkipRef.current = true;
+      setTextDoc(next);
+      pushPosterTextHistory(next);
+      queueMicrotask(() => {
+        posterTextHistorySkipRef.current = false;
+      });
+      if (isBg) setPosterBgPreviewUrl(posterSrc);
+      setSelectedTextLayerId(layerId);
+      setSelectionIds([layerId]);
+      setEditingTextLayerId(null);
+      toast({ title: "已替换", message: "已换上这张图，模板里的位置和装饰保持不变。", variant: "success" });
+    },
+    [pushPosterTextHistory, textDoc, textExportH, textExportW, toast],
+  );
+
+  const placeOpenedImage = useCallback(
+    async (src: string) => {
+      if (posterWorkspace) {
+        if (imageUrl) {
+          localPosterReplaceSrcRef.current = src;
+          setLocalPosterReplaceOpen(true);
+          return;
+        }
+        await openLocalPosterTemplateRef.current(src, "current");
+        return;
+      }
+      applyUrl(src, undefined, undefined, { replaceSource: true });
+    },
+    [applyUrl, imageUrl, posterWorkspace],
+  );
+
   const onFile = async (file: File) => {
-    const url = URL.createObjectURL(file);
-    applyUrl(url, undefined, undefined, { replaceSource: true });
+    const blobUrl = URL.createObjectURL(file);
+    const persisted = await persistableImageUrl(blobUrl);
+    await placeOpenedImage(persisted.url ?? blobUrl);
   };
 
   const ingestCanvasFile = useCallback(
     async (file: File, via?: "paste" | "drop") => {
-      const url = URL.createObjectURL(file);
-      applyUrl(url, undefined, undefined, { replaceSource: true });
+      const blobUrl = URL.createObjectURL(file);
+      const persisted = await persistableImageUrl(blobUrl);
+      await placeOpenedImage(persisted.url ?? blobUrl);
       if (via === "paste") {
         toast({ title: "已粘贴图片", variant: "success" });
       }
     },
-    [applyUrl, toast],
+    [placeOpenedImage, toast],
   );
 
   const canvasPaste = useImageDropPaste({
@@ -2998,30 +3036,6 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     setPosterLayerPrompts((prev) => ({ ...prev, [layerId]: value }));
   }, []);
 
-  const applyPosterLayerImage = useCallback(
-    (layerId: string, raw: string) => {
-      const posterSrc = resolvePosterLayerReplaceUrl(raw.trim());
-      if (!posterSrc) return;
-      const layer = textDoc.overlay.layers.find((l) => l.id === layerId);
-      const extras = textDoc.extras[layerId];
-      const isBg =
-        layer && posterOverlayLayerIsBackground(layer, extras, textExportW, textExportH);
-      const next = patchImageEditorTextExtras(textDoc, layerId, {
-        posterSrc,
-        sellingDecomposed: true,
-      });
-      posterTextHistorySkipRef.current = true;
-      setTextDoc(next);
-      pushPosterTextHistory(next);
-      queueMicrotask(() => {
-        posterTextHistorySkipRef.current = false;
-      });
-      if (isBg) setPosterBgPreviewUrl(posterSrc);
-      toast({ title: "已替换", message: "图层图像已替换，位置与大小保持不变。", variant: "success" });
-    },
-    [pushPosterTextHistory, textDoc.extras, textDoc.overlay.layers, textExportH, textExportW, toast],
-  );
-
   const submitPosterLayerEdits = useCallback(async () => {
     const jobs = buildPosterLayerEditJobs(textDoc, posterLayerPrompts, textExportW, textExportH);
     if (!jobs.length) {
@@ -3337,6 +3351,129 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     },
     [alert, commitPosterCanvas, markPosterDecomposeComplete, posterActivePageId, toast],
   );
+
+  const openLocalPosterTemplate = useCallback(
+    async (src: string, mode: PosterTemplateReplaceMode) => {
+      const source = src.trim();
+      if (!source) return;
+      setBusy(true);
+      setPosterDecomposeRunning(true);
+      try {
+        const img = await loadImage(source);
+        const w = clampPosterCanvasDimension(img.naturalWidth);
+        const h = clampPosterCanvasDimension(img.naturalHeight);
+        const { url, w: cw, h: ch } = await commitPosterCanvas(w, h, "本地上传");
+        const nextProjectName = generateImageEditorPosterProjectName("本地上传");
+        setPosterProjectName(nextProjectName);
+        const posterId = posterMergedImageDecomposePosterId();
+        const pack = await ensurePosterMergedImageDecompose(posterId, source);
+        markPosterDecomposeComplete();
+        if (!posterDecomposePackViable(pack)) {
+          throw new Error("拆层结果不完整，请换一张或稍后重试");
+        }
+        const synced = syncTextDocumentExportSize(emptyImageEditorTextDocument(cw), cw);
+        const placed = placePosterTemplateFromDecompose(synced, {
+          sample: "本地上传",
+          posterId,
+          imgW: pack.imgW,
+          imgH: pack.imgH,
+          layers: pack.layers,
+          exportW: cw,
+          exportH: ch,
+          layersOnlyCanvas: true,
+          templateFallbackSrc: source,
+        });
+        if (!placed.layerIds.length) throw new Error("未生成可编辑图层");
+        if (placed.placementIncomplete) {
+          toast({
+            title: "部分图层未识别",
+            message: "已自动垫入「参考底图」补全缺口，可在图层列表隐藏或删除该底图。",
+          });
+        }
+        setImageUrl(url);
+        setDisplayUrl(url);
+        persistImageUrlRef.current = url;
+        setSessionPersistUrl(url);
+        setNaturalW(cw);
+        setNaturalH(ch);
+        posterTextHistorySkipRef.current = true;
+        setTextDoc(placed.doc);
+        posterTextHistoryRef.current = [];
+        posterTextHistoryIdxRef.current = -1;
+        pushPosterTextHistory(placed.doc);
+        queueMicrotask(() => {
+          posterTextHistorySkipRef.current = false;
+        });
+        setSelectedTextLayerId(null);
+        setSelectionIds([]);
+        setEditingTextLayerId(null);
+        setPosterSplitTemplate({ posterId, templateSrc: source, sample: "本地上传" });
+        setCompareBaseUrl(source);
+        setPosterBgPreviewUrl(posterDecomposeBackgroundUrl(pack, source));
+        const overlayJson = JSON.stringify(placed.doc.overlay);
+        const extrasJson = Object.keys(placed.doc.extras).length ? JSON.stringify(placed.doc.extras) : null;
+        setPosterPages((pages) => {
+          const activeId = posterActivePageId ?? pages[0]?.id ?? null;
+          const merged = mergeActivePosterPageSnapshot(pages, activeId, {
+            ...posterLiveRef.current,
+            canvasW: cw,
+            canvasH: ch,
+            imageUrl: url,
+            displayUrl: url,
+            bgPreviewUrl: posterDecomposeBackgroundUrl(pack, source),
+            textDoc: placed.doc,
+          });
+          const pagePatch = {
+            width: cw,
+            height: ch,
+            imageUrl: url,
+            bgPreviewUrl: posterDecomposeBackgroundUrl(pack, source),
+            imageOmitted: false,
+            textOverlayJson: overlayJson,
+            textExtrasJson: extrasJson,
+            selectedTextLayerId: null,
+            projectName: nextProjectName,
+          };
+          if (mode === "all") return merged.map((p) => ({ ...p, ...pagePatch }));
+          if (!activeId) return merged;
+          return merged.map((p) => (p.id === activeId ? { ...p, ...pagePatch } : p));
+        });
+        toast({
+          title: "模板已分层",
+          message: `本地上传 · ${cw}×${ch}px，已按模板拆成图层`,
+          variant: "success",
+        });
+      } catch (error) {
+        try {
+          const img = await loadImage(source);
+          const w = clampPosterCanvasDimension(img.naturalWidth);
+          const h = clampPosterCanvasDimension(img.naturalHeight);
+          const fitted = fitImageCoverToCanvasDataUrl(img, w, h);
+          if (fitted) {
+            setImageUrl(fitted);
+            setDisplayUrl(fitted);
+            setNaturalW(w);
+            setNaturalH(h);
+            setCanvasW(w);
+            setCanvasH(h);
+            setTextDoc(emptyImageEditorTextDocument(w));
+          }
+        } catch {
+          /* 成图也放不回去时，保留前面的空白画布 */
+        }
+        await alert({
+          title: "无法完成分层",
+          message: error instanceof Error ? error.message : "请换较小尺寸或稍后重试",
+          variant: "error",
+        });
+      } finally {
+        setPosterDecomposeRunning(false);
+        setBusy(false);
+      }
+    },
+    [alert, commitPosterCanvas, markPosterDecomposeComplete, posterActivePageId, pushPosterTextHistory, toast],
+  );
+  openLocalPosterTemplateRef.current = openLocalPosterTemplate;
 
   const selectPosterPage = useCallback(
     (id: string) => {
@@ -4213,7 +4350,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       maxSelect={1}
       onConfirm={(assets) => {
         const url = assets[0]?.ossUrl;
-        if (url) applyUrl(url, undefined, undefined, { replaceSource: true });
+        if (url) void placeOpenedImage(url);
       }}
     />
 
@@ -4243,12 +4380,20 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     />
 
     <ImageEditorPosterTemplateReplaceDialog
-      open={Boolean(posterReplacePreset)}
-      onClose={() => setPosterReplacePreset(null)}
+      open={Boolean(posterReplacePreset) || localPosterReplaceOpen}
+      onClose={() => {
+        setPosterReplacePreset(null);
+        setLocalPosterReplaceOpen(false);
+        localPosterReplaceSrcRef.current = null;
+      }}
       onChoose={(mode) => {
         const preset = posterReplacePreset;
+        const local = localPosterReplaceSrcRef.current;
         setPosterReplacePreset(null);
+        setLocalPosterReplaceOpen(false);
+        localPosterReplaceSrcRef.current = null;
         if (preset) void applyPosterTemplate(preset, mode);
+        else if (local) void openLocalPosterTemplateRef.current(local, mode);
       }}
     />
     </>

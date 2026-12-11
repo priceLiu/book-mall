@@ -704,15 +704,19 @@ export async function createImageEditorStickerLayer(
   stickerSrc: string,
   exportW: number,
   exportH: number,
+  opts?: { widthRatio?: number; center?: boolean },
 ): Promise<{ doc: ImageEditorTextDocument; layerId: string }> {
   const img = await loadStickerImage(stickerSrc);
   const id = newOverlayLayerId(doc.overlay);
   const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
-  const targetW = Math.min(exportW, exportH) * 0.32;
+  const targetW = Math.min(exportW, exportH) * (opts?.widthRatio ?? 0.32);
   const fontSize = Math.max(12, Math.round(targetW / IMAGE_EDITOR_POSTER_EM));
   const displayW = fontSize * IMAGE_EDITOR_POSTER_EM;
+  const displayH = displayW * aspect;
   const nx = Math.max(0, Math.min(1, (exportW / 2 - displayW / 2) / Math.max(1, exportW)));
-  const ny = Math.max(0, Math.min(1, (exportH * 0.16) / Math.max(1, exportH)));
+  const ny = opts?.center
+    ? Math.max(0, Math.min(1, (exportH / 2 - displayH / 2) / Math.max(1, exportH)))
+    : Math.max(0, Math.min(1, (exportH * 0.16) / Math.max(1, exportH)));
   const layer: EcomCopyOverlayLayer = {
     id,
     text: "\u00a0",

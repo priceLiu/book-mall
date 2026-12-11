@@ -18,8 +18,8 @@ export type ImageEditorLayerSession = {
 export const IMAGE_EDITOR_SESSION_KEY = "ecom-image-editor-session-v1";
 /** 图片编辑专用会话（与海报 session / local 隔离，避免切路由后仍显示海报成图） */
 export const IMAGE_EDITOR_IMAGE_SESSION_KEY = "ecom-image-editor-image-session-v1";
-/** 海报页卸载时置位；图片编辑下次 hydrate 跳过成图/文字层恢复（避免闪一下又带回海报） */
-export const IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY = "ecom-image-editor-skip-image-hydrate-v1";
+/** 图片编辑跨页面恢复。session 同标签，local 刷新后仍在；内存快照保证路由切换不丢大图 */
+export const IMAGE_EDITOR_IMAGE_LOCAL_KEY = "ecom-image-editor-image-local-v1";
 /** 关浏览器后再开：海报多页文档走 localStorage（会话仅保留同标签刷新） */
 export const IMAGE_EDITOR_POSTER_LOCAL_KEY = "ecom-image-editor-poster-local-v1";
 export const IMAGE_EDITOR_SESSION_IMAGE_MAX = 4 * 1024 * 1024;
@@ -103,63 +103,26 @@ function imageSessionDoc(snapshot: ImageEditorSessionSnapshot): ImageEditorSessi
   return { ...rest, workspace: "image", posterActivePageId: undefined, posterPages: undefined, posterProjectName: null };
 }
 
-export function writeImageEditorImageSession(snapshot: ImageEditorSessionSnapshot): void {
-  if (typeof sessionStorage === "undefined") return;
-  try {
-    sessionStorage.setItem(
-      IMAGE_EDITOR_IMAGE_SESSION_KEY,
-      JSON.stringify(imageSessionDoc(snapshot)),
-    );
-  } catch {
-    /* ignore */
-  }
+/** 同标签内路由切换用。刷新后丢失，由 session / local 接上。 */
+let imageEditorMemorySnap: ImageEditorSessionSnapshot | null = null;
+
+function imageSnapMeaningful(snapshot: ImageEditorSessionSnapshot | null | undefined): boolean {
+  if (!snapshot) return false;
+  return Boolean(snapshot.imageUrl) || Boolean(snapshot.textOverlayJson);
 }
 
-export function clearImageEditorImageSession(): void {
-  if (typeof sessionStorage === "undefined") return;
-  try {
-    sessionStorage.removeItem(IMAGE_EDITOR_IMAGE_SESSION_KEY);
-  } catch {
-    /* ignore */
-  }
+function newerImageSnap(
+  a: ImageEditorSessionSnapshot | null,
+  b: ImageEditorSessionSnapshot | null,
+): ImageEditorSessionSnapshot | null {
+  if (!a) return b;
+  if (!b) return a;
+  return (a.savedAtMs ?? 0) >= (b.savedAtMs ?? 0) ? a : b;
 }
 
-export function markSkipImageEditorCanvasHydration(): void {
-  if (typeof sessionStorage === "undefined") return;
+function readStoredImageSession(key: string, storage: Storage): ImageEditorSessionSnapshot | null {
   try {
-    sessionStorage.setItem(IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY, "1");
-  } catch {
-    /* ignore */
-  }
-}
-
-export function consumeSkipImageEditorCanvasHydration(): boolean {
-  if (typeof sessionStorage === "undefined") return false;
-  try {
-    const raw = sessionStorage.getItem(IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY);
-    if (raw !== "1") return false;
-    sessionStorage.removeItem(IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** 进入海报页时清掉残留标记（避免开发态 StrictMode 误标导致后续异常） */
-export function clearSkipImageEditorCanvasHydrationMark(): void {
-  if (typeof sessionStorage === "undefined") return;
-  try {
-    sessionStorage.removeItem(IMAGE_EDITOR_SKIP_IMAGE_HYDRATE_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
-/** 图片编辑 hydrate：仅专用 key（不从 legacy 迁移，避免海报成图写入） */
-export function readImageEditorImageSession(): ImageEditorSessionSnapshot | null {
-  if (typeof sessionStorage === "undefined") return null;
-  try {
-    const raw = sessionStorage.getItem(IMAGE_EDITOR_IMAGE_SESSION_KEY);
+    const raw = storage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ImageEditorSessionSnapshot;
     if (parsed?.v !== 1 || parsed.workspace === "poster") return null;
@@ -167,6 +130,76 @@ export function readImageEditorImageSession(): ImageEditorSessionSnapshot | null
   } catch {
     return null;
   }
+}
+
+/** 大图或 blob 不能进存储时只留标记；内存里仍保留可恢复的地址。 */
+function storableImageSession(doc: ImageEditorSessionSnapshot): ImageEditorSessionSnapshot {
+  const url = doc.imageUrl;
+  const keep =
+    Boolean(url) &&
+    (url!.startsWith("http://") || url!.startsWith("https://") || url!.startsWith("data:")) &&
+    url!.length <= IMAGE_EDITOR_SESSION_IMAGE_MAX;
+  if (keep || !url) return doc;
+  return { ...doc, imageUrl: null, imageOmitted: true };
+}
+
+function persistImageSessionDoc(doc: ImageEditorSessionSnapshot): void {
+  const storable = storableImageSession(doc);
+  const json = JSON.stringify(storable);
+  try {
+    sessionStorage.setItem(IMAGE_EDITOR_IMAGE_SESSION_KEY, json);
+  } catch {
+    try {
+      sessionStorage.setItem(
+        IMAGE_EDITOR_IMAGE_SESSION_KEY,
+        JSON.stringify({ ...storable, imageUrl: null, imageOmitted: true }),
+      );
+    } catch {
+      /* 配额不足时仍靠内存快照撑住本次切换 */
+    }
+  }
+  try {
+    if (json.length <= IMAGE_EDITOR_POSTER_LOCAL_MAX_BYTES) {
+      localStorage.setItem(IMAGE_EDITOR_IMAGE_LOCAL_KEY, json);
+    }
+  } catch {
+    /* local 只是刷新后的备份 */
+  }
+}
+
+export function writeImageEditorImageSession(
+  snapshot: ImageEditorSessionSnapshot,
+  opts?: { replace?: boolean },
+): void {
+  const doc = imageSessionDoc({ ...snapshot, savedAtMs: snapshot.savedAtMs ?? Date.now() });
+  if (!imageSnapMeaningful(doc) && imageSnapMeaningful(imageEditorMemorySnap) && !opts?.replace) return;
+  imageEditorMemorySnap = doc;
+  if (typeof sessionStorage === "undefined") return;
+  persistImageSessionDoc(doc);
+}
+
+export function clearImageEditorImageSession(): void {
+  imageEditorMemorySnap = null;
+  if (typeof sessionStorage === "undefined") return;
+  try {
+    sessionStorage.removeItem(IMAGE_EDITOR_IMAGE_SESSION_KEY);
+    localStorage.removeItem(IMAGE_EDITOR_IMAGE_LOCAL_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 图片编辑 hydrate：内存（刚切走）优先，否则 session / local 里较新的一份。不读海报会话。 */
+export function readImageEditorImageSession(): ImageEditorSessionSnapshot | null {
+  if (typeof sessionStorage === "undefined") return imageEditorMemorySnap?.workspace === "poster" ? null : imageEditorMemorySnap;
+  const stored = newerImageSnap(
+    readStoredImageSession(IMAGE_EDITOR_IMAGE_SESSION_KEY, sessionStorage),
+    readStoredImageSession(IMAGE_EDITOR_IMAGE_LOCAL_KEY, localStorage),
+  );
+  imageEditorMemorySnap = newerImageSnap(imageEditorMemorySnap, stored);
+  const snap = imageEditorMemorySnap;
+  if (!snap || snap.v !== 1 || snap.workspace === "poster") return null;
+  return snap;
 }
 
 export function writeImageEditorSession(snapshot: ImageEditorSessionSnapshot): void {
