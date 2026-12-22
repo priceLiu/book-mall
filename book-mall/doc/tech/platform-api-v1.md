@@ -44,6 +44,8 @@
 |------|------|
 | `POST /api/sso/tools/gateway/dashscope` | 试衣/文生图/视频等 |
 | `POST /api/sso/tools/gateway/chat` | 流式 Chat |
+| `POST /api/sso/tools/voice/upload` | 语音录音写入 OSS `voice/{userId}/audio/` |
+| `GET/POST /api/sso/tools/voice/records` | 语音历史 JSON，OSS `voice/{userId}/records/` |
 
 **Auth**：`Authorization: Bearer {access_token}`  
 **403**：`GATEWAY_KEY_REQUIRED` \| `TOOLS_ACCESS_DENIED` \| `FORBIDDEN_SUITE`

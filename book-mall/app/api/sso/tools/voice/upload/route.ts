@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { uploadCanvasUserBuffer } from "@/lib/canvas/canvas-oss";
+import { uploadVoiceAudioBuffer } from "@/lib/voice/voice-oss";
 import { requireVoiceToolsUser } from "@/lib/voice/voice-sso-guard";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   const ext = extForAudio(contentType, file.name || "");
 
   try {
-    const url = await uploadCanvasUserBuffer({
+    const uploaded = await uploadVoiceAudioBuffer({
       userId: auth.userId,
       buf,
       contentType,
@@ -60,7 +60,12 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({
       code: 0,
-      data: { fileUrl: url, sizeBytes: buf.length, format: ext },
+      data: {
+        fileUrl: uploaded.fileUrl,
+        objectKey: uploaded.objectKey,
+        sizeBytes: buf.length,
+        format: ext,
+      },
     });
   } catch (e) {
     return NextResponse.json(

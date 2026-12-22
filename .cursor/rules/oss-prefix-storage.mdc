@@ -1,0 +1,35 @@
+---
+description: 媒体与可恢复历史走 Book 阿里云 OSS，并按产品前缀分开放
+alwaysApply: true
+---
+
+# OSS 存储与前缀隔离
+
+图片、视频、音频及可恢复历史，一律走 Book 已配置的阿里云 OSS，与现网图片、视频同一套桶和凭证。子应用不持有 OSS AccessKey。
+
+## 前缀（强制分开）
+
+| 产品 | 前缀 |
+|---|---|
+| 画布 | `canvas/` |
+| 电商 | `ecom/` |
+| 一键复刻 | `quick-replica/` |
+| 语音转写 | `voice/{userId}/audio/` 与 `voice/{userId}/records/` |
+
+禁止把 A 产品对象写进 B 产品前缀。语音不得写入 `canvas/user-upload/`。
+
+## 语音
+
+权威文档：`voice_web/doc/存储.md`。
+
+- 录音：`POST /api/sso/tools/voice/upload`
+- 历史 JSON：`/api/sso/tools/voice/records`
+- 实现：`book-mall/lib/voice/voice-oss.ts`
+
+容器本地 SQLite 只作缓存。历史列表以 OSS 为准。
+
+## Code Review
+
+- 新上传未走 Book OSS → 驳回
+- 语音对象不在 `voice/` 前缀 → 驳回
+- 历史只落本地盘、重建即丢 → 驳回

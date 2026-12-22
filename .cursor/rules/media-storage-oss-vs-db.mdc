@@ -27,8 +27,15 @@ alwaysApply: false
 - ❌ 画布 `canvas` JSON 内嵌 MB 级 base64 图
 - ❌ Gateway `inputSummary` 存整张图片二进制
 
+## 前缀隔离
+
+同一 OSS 桶内按产品分开放：`canvas/`、`ecom/`、`quick-replica/`、`voice/`。语音录音与历史见 `voice_web/doc/存储.md`，禁止写入 `canvas/user-upload/`。
+
+联邦子应用不得直连 Book PostgreSQL。语音历史 JSON 经 Book `/api/sso/tools/voice/records` 写入 `voice/{userId}/records/`。
+
 ## 相关实现
 
 - `book-mall/lib/canvas/canvas-oss.ts`、`canvas-user-oss-read.ts`
+- `book-mall/lib/voice/voice-oss.ts`
 - `book-mall/app/api/canvas/uploads/`、`oss-text/`
 - Story / Tool 媒体删除队列见 `book-mall/doc/logic/story-ai-pipeline.md`
