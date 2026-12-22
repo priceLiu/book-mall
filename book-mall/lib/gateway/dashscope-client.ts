@@ -1212,6 +1212,7 @@ export const QWEN_AUDIO_31_ASR_FLASH_MODEL = "qwen-audio-3.1-asr-flash";
 export const QWEN_AUDIO_31_ASR_FILETRANS_MODEL =
   "qwen-audio-3.1-asr-flash-filetrans";
 export const QWEN_AUDIO_31_CAPTIONER_MODEL = "qwen-audio-3.1-captioner";
+export const FUN_ASR_MODEL = "fun-asr";
 
 const ASR_TRANSCRIPTION_URL =
   "https://dashscope.aliyuncs.com/api/v1/services/audio/asr/transcription";
@@ -1228,12 +1229,14 @@ export function asrModelSupportsDiarization(model: string): boolean {
   const key = model.trim();
   return (
     key === QWEN_AUDIO_31_ASR_FILETRANS_MODEL ||
-    key === QWEN_AUDIO_31_ASR_FLASH_MODEL
+    key === QWEN_AUDIO_31_ASR_FLASH_MODEL ||
+    key === FUN_ASR_MODEL
   );
 }
 
 function asrUsesFileUrls(model: string): boolean {
-  return model.trim().startsWith("qwen-audio-3.");
+  const key = model.trim();
+  return key.startsWith("qwen-audio-3.") || key === FUN_ASR_MODEL;
 }
 
 export function transcriptionUrlFromAsrTask(raw: unknown): string {
@@ -1426,6 +1429,7 @@ export async function dashscopeFetchAsrTranscriptionSentences(opts: {
   taskId: string;
   pollIntervalMs?: number;
   maxWaitMs?: number;
+  baseUrl?: string | null;
 }): Promise<
   | {
       ok: true;
@@ -1443,6 +1447,7 @@ export async function dashscopeFetchAsrTranscriptionSentences(opts: {
     const task = await dashscopeGetTask({
       apiKey: opts.apiKey,
       taskId: opts.taskId,
+      baseUrl: opts.baseUrl,
     });
     if (!task.ok) return { ok: false, error: task.error };
 
@@ -1519,6 +1524,8 @@ export async function dashscopeTranscribePublicFileUrl(opts: {
   fileUrl: string;
   model?: string;
   diarizationEnabled?: boolean;
+  maxWaitMs?: number;
+  baseUrl?: string | null;
 }): Promise<
   | {
       ok: true;
@@ -1533,6 +1540,8 @@ export async function dashscopeTranscribePublicFileUrl(opts: {
   return dashscopeFetchAsrTranscriptionSentences({
     apiKey: opts.apiKey,
     taskId: created.taskId,
+    maxWaitMs: opts.maxWaitMs,
+    baseUrl: opts.baseUrl,
   });
 }
 

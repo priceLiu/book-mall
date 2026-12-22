@@ -154,6 +154,10 @@ export function routeGatewayModel(model: string): RoutedModel {
     return { providerKind: "BAILIAN", requestKind: "OTHER" };
   }
 
+  if (m === "fun-asr" || m.startsWith("fun-asr-")) {
+    return { providerKind: "DASHSCOPE", requestKind: "OTHER" };
+  }
+
   if (HUNYUAN_MODELS.has(m) || m.startsWith("hunyuan-3d")) {
     return { providerKind: "HUNYUAN", requestKind: "IMAGE" };
   }

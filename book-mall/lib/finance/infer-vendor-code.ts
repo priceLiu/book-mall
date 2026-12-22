@@ -19,7 +19,8 @@ export function inferVendorCodeFromModelKey(modelKey: string | null | undefined)
     k.startsWith("happyhorse") ||
     k.startsWith("text-embedding") ||
     k.startsWith("cosyvoice") ||
-    k.startsWith("paraformer")
+    k.startsWith("paraformer") ||
+    k.startsWith("fun-asr")
   ) {
     return "aliyun";
   }

@@ -48,6 +48,7 @@ export async function runGatewayV1AsrTranscribe(opts: {
   cacheKey?: string;
   /** 仅说话人分离模型生效。电商 / 画布字幕不要打开。 */
   diarizationEnabled?: boolean;
+  maxWaitMs?: number;
   logMeta?: GatewayV1LogMeta;
 }): Promise<{
   segments: Array<{
@@ -122,9 +123,11 @@ export async function runGatewayV1AsrTranscribe(opts: {
         })
       : await dashscopeTranscribePublicFileUrl({
           apiKey: cred.apiKey,
+          baseUrl: cred.baseUrl,
           fileUrl,
           model,
           diarizationEnabled: opts.diarizationEnabled,
+          maxWaitMs: opts.maxWaitMs,
         });
 
     if (!result.ok) {

@@ -1,17 +1,23 @@
 import { NextResponse } from "next/server";
 
 import { resolveGatewayAuthForBookUser } from "@/lib/gateway/book-gateway-link";
-import { GatewayV1AsrError } from "@/lib/gateway/gateway-v1-asr-service";
+import {
+  GatewayV1AsrError,
+  runGatewayV1AsrTranscribe,
+} from "@/lib/gateway/gateway-v1-asr-service";
 import { runGatewayV1AudioCaption } from "@/lib/gateway/gateway-v1-caption-service";
+import { FUN_ASR_MODEL } from "@/lib/gateway/dashscope-client";
+import { alignSpeakerIds } from "@/lib/voice/voice-speaker-align";
 import {
   assignSpeakerGenders,
   parseCaptionerResult,
+  type CaptionAnnotation,
 } from "@/lib/voice/voice-speaker-gender";
 import { formatSpeakerTranscript } from "@/lib/voice/voice-speaker-transcript";
 import { requireVoiceToolsUser } from "@/lib/voice/voice-sso-guard";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 type IncomingSegment = {
   startMs?: number;
@@ -19,6 +25,37 @@ type IncomingSegment = {
   text?: string;
   speakerId?: number;
 };
+
+type TimedSegment = {
+  startMs: number;
+  endMs: number;
+  text: string;
+  speakerId?: number;
+};
+
+function normalizeSegments(segments: IncomingSegment[]): TimedSegment[] {
+  return segments.map((segment) => ({
+    startMs: Number(segment.startMs) || 0,
+    endMs: Number(segment.endMs) || 0,
+    text: String(segment.text ?? ""),
+    ...(typeof segment.speakerId === "number" ? { speakerId: segment.speakerId } : {}),
+  }));
+}
+
+function applySpeakerIds(
+  segments: TimedSegment[],
+  speakerIds: Array<number | undefined>,
+): TimedSegment[] {
+  return segments.map((segment, index) => {
+    const speakerId = speakerIds[index];
+    return {
+      startMs: segment.startMs,
+      endMs: segment.endMs,
+      text: segment.text,
+      ...(typeof speakerId === "number" ? { speakerId } : {}),
+    };
+  });
+}
 
 export async function POST(request: Request) {
   const auth = await requireVoiceToolsUser(request);
@@ -56,49 +93,89 @@ export async function POST(request: Request) {
     );
   }
 
+  const timed = normalizeSegments(segments);
+  let captionLogId = "";
+  let annotation: CaptionAnnotation = { speakers: [], segments: [] };
+
   try {
     const caption = await runGatewayV1AudioCaption({
       auth: gwAuth,
       fileUrl,
       logMeta: { clientPage: "voice/speakers", clientSource: "TOOL" },
     });
-    const genders = assignSpeakerGenders(
-      segments.map((segment) => ({
-        startMs: Number(segment.startMs) || 0,
-        endMs: Number(segment.endMs) || 0,
-        speakerId: typeof segment.speakerId === "number" ? segment.speakerId : undefined,
-      })),
-      parseCaptionerResult(caption.result),
-    );
-    const labeled = segments.map((segment) => {
-      const speakerId = typeof segment.speakerId === "number" ? segment.speakerId : undefined;
-      const gender = speakerId == null ? undefined : genders.get(speakerId);
-      return {
-        startMs: Number(segment.startMs) || 0,
-        endMs: Number(segment.endMs) || 0,
-        text: String(segment.text ?? ""),
-        ...(speakerId == null ? {} : { speakerId }),
-        ...(gender ? { gender } : {}),
-      };
-    });
-    return NextResponse.json({
-      code: 0,
-      data: {
-        transcript: formatSpeakerTranscript(labeled, genders),
-        segments: labeled,
-        logId: caption.logId,
-      },
-    });
+    captionLogId = caption.logId;
+    annotation = parseCaptionerResult(caption.result);
   } catch (e) {
-    if (e instanceof GatewayV1AsrError) {
+    if (e instanceof GatewayV1AsrError && (e.status === 401 || e.status === 403)) {
       return NextResponse.json(
         { error: e.message, logId: e.logId },
         { status: e.status },
       );
     }
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "说话人识别失败" },
-      { status: 502 },
-    );
   }
+
+  let aligned = alignSpeakerIds(
+    timed,
+    annotation.segments.map((segment) => ({
+      startMs: segment.startMs,
+      endMs: segment.endMs,
+      speakerKey: segment.speakerIndex,
+    })),
+  );
+  let identitySource: "caption" | "fun-asr" | "asr" = aligned.suitable ? "caption" : "asr";
+
+  if (!aligned.suitable) {
+    try {
+      const diarized = await runGatewayV1AsrTranscribe({
+        auth: gwAuth,
+        fileUrl,
+        model: FUN_ASR_MODEL,
+        diarizationEnabled: true,
+        maxWaitMs: 120_000,
+        logMeta: { clientPage: "voice/speakers", clientSource: "TOOL" },
+      });
+      const fallback = alignSpeakerIds(
+        timed,
+        diarized.segments
+          .filter((segment) => typeof segment.speakerId === "number")
+          .map((segment) => ({
+            startMs: segment.startMs,
+            endMs: segment.endMs,
+            speakerKey: `FUN_${segment.speakerId}`,
+          })),
+      );
+      if (fallback.suitable) {
+        aligned = fallback;
+        identitySource = "fun-asr";
+      }
+    } catch (e) {
+      if (e instanceof GatewayV1AsrError && (e.status === 401 || e.status === 403)) {
+        return NextResponse.json(
+          { error: e.message, logId: e.logId },
+          { status: e.status },
+        );
+      }
+    }
+  }
+
+  const identified = aligned.suitable ? applySpeakerIds(timed, aligned.speakerIds) : timed;
+  const genders = assignSpeakerGenders(identified, annotation);
+  const labeled = identified.map((segment) => {
+    const gender =
+      typeof segment.speakerId === "number" ? genders.get(segment.speakerId) : undefined;
+    return {
+      ...segment,
+      ...(gender ? { gender } : {}),
+    };
+  });
+
+  return NextResponse.json({
+    code: 0,
+    data: {
+      transcript: formatSpeakerTranscript(labeled, genders),
+      segments: labeled,
+      logId: captionLogId,
+      identitySource,
+    },
+  });
 }

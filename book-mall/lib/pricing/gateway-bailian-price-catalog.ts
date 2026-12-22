@@ -141,6 +141,7 @@ export const GATEWAY_ALI_PRICE_BY_MODEL_KEY: Record<string, GatewayAliPriceSpec>
     outputYuanPerMillion: 2.7,
     section: "Qwen-Audio-ASR",
   },
+  "fun-asr": { kind: "audio", yuanPerSecond: 0.00022, section: "Fun-ASR" },
   "qwen3-asr-flash-filetrans": { kind: "audio", yuanPerSecond: 0.00022, section: "千问ASR" },
   "qwen3-asr-flash": { kind: "audio", yuanPerSecond: 0.00022, section: "千问ASR" },
 };

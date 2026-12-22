@@ -50,4 +50,4 @@
 第三句，还是刚才那个人。
 ```
 
-同一段录音里，同一个人始终用第一次分到的标签。同性别再出现另一人时标成 `男2`、`女2`。性别来自 Gateway 模型 `qwen-audio-3.1-captioner`，接口是 `POST /api/sso/tools/voice/speakers`。打标失败时仍保留「说话人 1」「说话人 2」，同一个人回来仍用原来的说话人编号。`segments` 同时带 `speakerId`，识别到性别时再带 `gender`。
+同一段录音里，同一个人始终用第一次分到的标签。同性别再出现另一人时标成 `男2`、`女2`。接口是 `POST /api/sso/tools/voice/speakers`。它先用 Gateway 模型 `qwen-audio-3.1-captioner` 的说话人分段，按发言时间核对识别结果里的 `speakerId`；对得上时，识别拆开的同一个人会合并成同一个编号。打标分段对不上时，再经 Gateway 调用 `fun-asr` 并打开说话人分离，用它的声音分段再核对一次。两次都对不上时，仍沿用识别模型原来的编号。性别仍来自打标结果。性别判断失败时保留「说话人 1」「说话人 2」，同一个人回来仍用原来的说话人编号。`segments` 同时带 `speakerId`，识别到性别时再带 `gender`。

@@ -11,6 +11,7 @@ import {
   assignSpeakerGenders,
   parseCaptionerResult,
 } from "@/lib/voice/voice-speaker-gender";
+import { alignSpeakerIds } from "@/lib/voice/voice-speaker-align";
 import { formatSpeakerTranscript } from "@/lib/voice/voice-speaker-transcript";
 
 describe("formatSpeakerTranscript", () => {
@@ -154,6 +155,50 @@ describe("ASR diarization payload", () => {
         usage: { input_tokens: 47, output_tokens: 12, total_tokens: 59 },
       }),
     ).toEqual({ promptTokens: 47, completionTokens: 12, totalTokens: 59 });
+  });
+});
+
+describe("alignSpeakerIds", () => {
+  it("merges two ASR ids when the captioner hears the same person", () => {
+    const aligned = alignSpeakerIds(
+      [
+        { startMs: 0, endMs: 1000, speakerId: 0 },
+        { startMs: 1200, endMs: 2000, speakerId: 1 },
+        { startMs: 2200, endMs: 3000, speakerId: 2 },
+      ],
+      [
+        { startMs: 0, endMs: 1000, speakerKey: "SPK_0" },
+        { startMs: 1200, endMs: 2000, speakerKey: "SPK_1" },
+        { startMs: 2200, endMs: 3000, speakerKey: "SPK_0" },
+      ],
+    );
+    expect(aligned.suitable).toBe(true);
+    expect(aligned.speakerIds).toEqual([0, 1, 0]);
+  });
+
+  it("rejects the captioner result when one ASR speaker maps to two people", () => {
+    const aligned = alignSpeakerIds(
+      [
+        { startMs: 0, endMs: 1000, speakerId: 0 },
+        { startMs: 1200, endMs: 2200, speakerId: 0 },
+      ],
+      [
+        { startMs: 0, endMs: 1000, speakerKey: "SPK_0" },
+        { startMs: 1200, endMs: 2200, speakerKey: "SPK_1" },
+      ],
+    );
+    expect(aligned.suitable).toBe(false);
+    expect(aligned.reason).toBe("conflict");
+    expect(aligned.speakerIds).toEqual([0, 0]);
+  });
+
+  it("rejects a track list that barely overlaps the transcript", () => {
+    const aligned = alignSpeakerIds(
+      [{ startMs: 0, endMs: 2000, speakerId: 0 }],
+      [{ startMs: 5000, endMs: 6000, speakerKey: "SPK_0" }],
+    );
+    expect(aligned.suitable).toBe(false);
+    expect(aligned.reason).toBe("low-coverage");
   });
 });
 
