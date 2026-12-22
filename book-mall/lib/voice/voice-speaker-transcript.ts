@@ -15,14 +15,13 @@ function speakerLabel(
   if (gender) {
     const same = order.filter((id) => genders.get(id) === gender);
     const noun = gender === "male" ? "男" : "女";
-    if (same.length <= 1) return noun;
     return `${noun}${same.indexOf(speakerId) + 1}`;
   }
   const unknown = order.filter((id) => !genders.get(id));
   return `说话人 ${unknown.indexOf(speakerId) + 1}`;
 }
 
-/** 有性别时标成男、女；同一性别有多人时标成男1、女2。没有性别时仍用说话人 1、说话人 2。 */
+/** 同一段录音里，同一个人始终用第一次分到的标签：男1、女1；同性别再出现另一人时用男2、女2。没有性别时用说话人 1、说话人 2。 */
 export function formatSpeakerTranscript(
   segments: SpeakerTranscriptSegment[],
   genders?: ReadonlyMap<number, SpeakerGender>,

@@ -31,19 +31,20 @@ describe("formatSpeakerTranscript", () => {
     ).toBe("说话人 1\n你好。还在吗？\n\n说话人 2\n在的。\n\n说话人 1\n那就开始。");
   });
 
-  it("uses 男 and 女 when each gender appears once", () => {
+  it("numbers each gendered speaker and reuses the same label when they speak again", () => {
     expect(
       formatSpeakerTranscript(
         [
           { text: "你好。", speakerId: 0 },
           { text: "在的。", speakerId: 1 },
+          { text: "那就开始。", speakerId: 0 },
         ],
         new Map([
           [0, "male"],
           [1, "female"],
         ]),
       ),
-    ).toBe("男\n你好。\n\n女\n在的。");
+    ).toBe("男1\n你好。\n\n女1\n在的。\n\n男1\n那就开始。");
   });
 
   it("numbers speakers when the same gender appears more than once", () => {
@@ -53,6 +54,7 @@ describe("formatSpeakerTranscript", () => {
           { text: "我先说。", speakerId: 0 },
           { text: "我补充。", speakerId: 2 },
           { text: "好。", speakerId: 1 },
+          { text: "我再说一句。", speakerId: 0 },
         ],
         new Map([
           [0, "male"],
@@ -60,7 +62,7 @@ describe("formatSpeakerTranscript", () => {
           [1, "female"],
         ]),
       ),
-    ).toBe("男1\n我先说。\n\n男2\n我补充。\n\n女\n好。");
+    ).toBe("男1\n我先说。\n\n男2\n我补充。\n\n女1\n好。\n\n男1\n我再说一句。");
   });
 });
 
