@@ -27,6 +27,16 @@ describe("platform-portal-entry", () => {
     ).toMatch(/^https?:\/\/.+\/projects$/);
   });
 
+  it("anonymous voice opens Book SSO instead of the voice origin", () => {
+    expect(
+      resolveBookAppOpenTargetUrl({
+        app: "voice",
+        path: "/",
+        loggedIn: false,
+      }),
+    ).toBe("/api/sso/tools/re-enter?redirect=%2F&app=voice");
+  });
+
   it("logged-in users still use re-enter", () => {
     expect(
       resolveBookAppOpenTargetUrl({

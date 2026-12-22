@@ -56,7 +56,9 @@ describe("buildBookPortalNavItems", () => {
     expect(canvas?.href).toBe("http://localhost:3004/");
     const voice = items.find((item) => item.key === "voice");
     expect(voice?.label).toBe("语音转写");
-    expect(voice?.href).toBe("http://localhost:5173/");
+    expect(voice?.href).toBe(
+      "http://localhost:3000/api/sso/tools/re-enter?redirect=%2F&app=voice",
+    );
   });
 
   it("opens voice through the Book SSO page when logged in", () => {

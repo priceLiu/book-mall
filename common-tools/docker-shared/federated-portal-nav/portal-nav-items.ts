@@ -24,7 +24,6 @@ export const PUBLIC_BROWSE_PORTAL_APPS = new Set<PortalKey>([
   "quick-replica",
   "story",
   "tool",
-  "voice",
 ]);
 
 export function isPublicBrowsePortalApp(app: PortalKey): boolean {
