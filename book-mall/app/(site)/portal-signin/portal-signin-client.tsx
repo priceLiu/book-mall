@@ -22,6 +22,7 @@ function parseApp(raw: string | null): string {
   if (v === "director" || v === "director-desk") return "director";
   if (v === "common-tools" || v === "common_tools") return "common-tools";
   if (v === "publisher" || v === "social-publisher") return "publisher";
+  if (v === "voice" || v === "voice-web" || v === "voice_web") return "voice";
   if (v === "tool") return "tool";
   return "tool";
 }

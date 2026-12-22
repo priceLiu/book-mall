@@ -13,22 +13,7 @@ import {
 } from "@/components/auth/auth-home-v2-fields";
 import { SmsCodeField } from "@/components/auth/sms-code-field";
 import { LoginLegacyGuide } from "@/components/auth/login-legacy-guide";
-import { navigateAfterAuth } from "@/lib/post-auth-navigate";
-
-function safeNextPath(raw: string | null): string {
-  if (!raw) return "/account";
-  const u = raw.trim();
-  if (u.startsWith("/") && !u.startsWith("//")) return u;
-  try {
-    const parsed = new URL(u);
-    if (parsed.pathname.startsWith("/")) {
-      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
-    }
-  } catch {
-    /* ignore */
-  }
-  return "/account";
-}
+import { authHrefWithCallback, navigateAfterAuth, safeAuthNextPath } from "@/lib/post-auth-navigate";
 
 function redirectProductionHttpToHttps(): void {
   if (typeof window === "undefined") return;
@@ -44,7 +29,8 @@ type LoginTab = "password" | "otp";
 
 export function LoginForm() {
   const searchParams = useSearchParams();
-  const next = safeNextPath(searchParams.get("callbackUrl"));
+  const callbackUrl = searchParams.get("callbackUrl");
+  const next = safeAuthNextPath(callbackUrl);
 
   const [tab, setTab] = useState<LoginTab>("password");
   const [showPassword, setShowPassword] = useState(false);
@@ -123,7 +109,7 @@ export function LoginForm() {
         title="欢迎回来"
         lead={
           <>
-            还没有账号？ <Link href="/register">注册</Link>
+            还没有账号？ <Link href={authHrefWithCallback("/register", callbackUrl)}>注册</Link>
           </>
         }
       />

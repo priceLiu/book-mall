@@ -25,6 +25,7 @@ flowchart TB
     DR["director-web :3009 3D"]
     CT["common-tools :3010"]
     PW["publisher-web :3011"]
+    VW["voice_web :5173 / :3012"]
   end
 
   subgraph bg ["Async / Background"]
@@ -35,10 +36,10 @@ flowchart TB
   VEND["Vendor APIs<br/>Bailian / DashScope / KIE / Volcengine / DeepSeek / Hunyuan"]
 
   U --> BM
-  U --> TW & FW & SW & CW & GWC & PO & EC & QR & DR & CT & PW
+  U --> TW & FW & SW & CW & GWC & PO & EC & QR & DR & CT & PW & VW
 
-  TW & CW & SW & PO & EC & QR & DR & CT & PW -->|"Book SSO tools_token"| BM
-  TW & CW & SW & PO & EC & QR & CT -->|"introspect / gateway proxy"| BM
+  TW & CW & SW & PO & EC & QR & DR & CT & PW & VW -->|"Book SSO tools_token"| BM
+  TW & CW & SW & PO & EC & QR & CT & VW -->|"introspect / gateway proxy"| BM
   DR -.->|"iframe + screenshot"| CW
   BM -->|"gateway-v1-http-client"| GWAPI
   GWAPI -->|"BYOK vendor credentials"| VEND

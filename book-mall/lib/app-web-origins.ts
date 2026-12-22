@@ -98,6 +98,16 @@ export function getPublisherWebOrigin(): string {
   return origin;
 }
 
+export function getVoiceWebOrigin(): string {
+  return trimOrigin(
+    process.env.NEXT_PUBLIC_VOICE_WEB_ORIGIN ??
+      process.env.VOICE_WEB_PUBLIC_ORIGIN,
+    process.env.NODE_ENV === "production"
+      ? "https://voice.ai-code8.com"
+      : "http://localhost:5173",
+  );
+}
+
 export function buildAppWebUrl(origin: string, path: string): string {
   const base = origin.replace(/\/$/, "");
   if (!path || path === "/") return `${base}/`;

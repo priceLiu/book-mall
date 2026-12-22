@@ -46,6 +46,10 @@ const PLATFORM_APP_MEDIA: Record<SiteHomePlatformAppKey, PlatformAppMedia> = {
     posterUrl: `${EX}/1775568751210_gkLCFKS8.png`,
     videoUrl: `${OSS}/story-web/landing/video/demo-4.mp4`,
   },
+  voice: {
+    posterUrl: `${EX}/1775122744247_eSHwJX1k.jpg`,
+    videoUrl: null,
+  },
 };
 
 export function platformAppMediaFor(key: SiteHomePlatformAppKey): PlatformAppMedia {

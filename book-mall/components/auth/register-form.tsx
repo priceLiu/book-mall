@@ -3,7 +3,7 @@
 import { type FormEvent, useState } from "react";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { BillingPersona } from "@prisma/client";
 
 import { AuthHomeV2FormHeader } from "@/components/auth/auth-home-v2-form-header";
@@ -18,7 +18,7 @@ import {
   type AiLegalConsentChecks,
   isAiLegalConsentChecksComplete,
 } from "@/components/legal/ai-legal-consent-checkboxes";
-import { navigateAfterAuth } from "@/lib/post-auth-navigate";
+import { authHrefWithCallback, navigateAfterAuth, safeAuthNextPath } from "@/lib/post-auth-navigate";
 
 export function RegisterForm({
   welcomeGift,
@@ -28,6 +28,9 @@ export function RegisterForm({
   initialReferralCode?: string;
 } = {}) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get("callbackUrl");
+  const next = safeAuthNextPath(callbackUrl);
   const [showPassword, setShowPassword] = useState(false);
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -93,10 +96,11 @@ export function RegisterForm({
         redirect: false,
       });
       if (login?.error) {
-        router.push("/login?registered=1");
+        const loginHref = authHrefWithCallback("/login", callbackUrl);
+        router.push(loginHref.includes("?") ? `${loginHref}&registered=1` : `${loginHref}?registered=1`);
         return;
       }
-      navigateAfterAuth("/account");
+      navigateAfterAuth(next);
       return;
     } finally {
       setLoading(false);
@@ -109,7 +113,7 @@ export function RegisterForm({
         title="创建账号"
         lead={
           <>
-            已有账号？ <Link href="/login">登录</Link>
+            已有账号？ <Link href={authHrefWithCallback("/login", callbackUrl)}>登录</Link>
           </>
         }
       />

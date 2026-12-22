@@ -7,6 +7,7 @@ import {
   getPublisherWebOrigin,
   getQuickReplicaOrigin,
   getStoryWebOrigin,
+  getVoiceWebOrigin,
 } from "@/lib/app-web-origins";
 import { getToolsPublicOrigin } from "@/lib/sso-tools-env";
 
@@ -19,7 +20,8 @@ export type PlatformSsoApp =
   | "e-commerce"
   | "director"
   | "common-tools"
-  | "publisher";
+  | "publisher"
+  | "voice";
 
 /** 子应用公网 Origin（SSO callback 重定向目标）。 */
 export function getPlatformAppPublicOrigin(app: PlatformSsoApp): string | null {
@@ -42,6 +44,8 @@ export function getPlatformAppPublicOrigin(app: PlatformSsoApp): string | null {
       return getCommonToolsOrigin().replace(/\/$/, "") || null;
     case "publisher":
       return getPublisherWebOrigin().replace(/\/$/, "") || null;
+    case "voice":
+      return getVoiceWebOrigin().replace(/\/$/, "") || null;
     default:
       return null;
   }
@@ -68,6 +72,9 @@ export function parsePlatformSsoApp(raw: string | null | undefined): PlatformSso
   }
   if (v === "publisher" || v === "social-publisher") {
     return "publisher";
+  }
+  if (v === "voice" || v === "voice-web" || v === "voice_web") {
+    return "voice";
   }
   return "tool";
 }

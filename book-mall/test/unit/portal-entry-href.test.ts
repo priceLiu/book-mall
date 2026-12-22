@@ -54,5 +54,15 @@ describe("buildBookPortalNavItems", () => {
     const items = buildBookPortalNavItems("http://localhost:3000", false);
     const canvas = items.find((item) => item.key === "canvas");
     expect(canvas?.href).toBe("http://localhost:3004/");
+    const voice = items.find((item) => item.key === "voice");
+    expect(voice?.label).toBe("语音转写");
+    expect(voice?.href).toBe("http://localhost:5173/");
+  });
+
+  it("opens voice through the Book SSO page when logged in", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const items = buildBookPortalNavItems("http://localhost:3000", true);
+    const voice = items.find((item) => item.key === "voice");
+    expect(voice?.href).toBe("/voice-open?path=%2F");
   });
 });

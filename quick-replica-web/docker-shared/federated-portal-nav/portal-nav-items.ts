@@ -6,7 +6,8 @@ export type PortalKey =
   | "quick-replica"
   | "publisher"
   | "story"
-  | "tool";
+  | "tool"
+  | "voice";
 
 export type PortalNavItem = {
   key: PortalKey;
@@ -23,6 +24,7 @@ export const PUBLIC_BROWSE_PORTAL_APPS = new Set<PortalKey>([
   "quick-replica",
   "story",
   "tool",
+  "voice",
 ]);
 
 export function isPublicBrowsePortalApp(app: PortalKey): boolean {
@@ -59,6 +61,10 @@ const DEFAULT_PUBLIC_BROWSE_ORIGINS: Partial<
   "common-tools": {
     production: "https://com.ai-code8.com",
     development: "http://localhost:3010",
+  },
+  voice: {
+    production: "https://voice.ai-code8.com",
+    development: "http://localhost:5173",
   },
 };
 
@@ -165,6 +171,11 @@ export function buildPortalNavItems(bookOrigin: string | null): PortalNavItem[] 
     process.env.NEXT_PUBLIC_TOOL_WEB_ORIGIN,
     process.env.TOOLS_PUBLIC_ORIGIN,
   );
+  const voiceOrigin = resolvePortalAppOrigin(
+    "voice",
+    process.env.NEXT_PUBLIC_VOICE_WEB_ORIGIN,
+    process.env.VOICE_WEB_PUBLIC_ORIGIN,
+  );
 
   return [
     {
@@ -193,6 +204,11 @@ export function buildPortalNavItems(bookOrigin: string | null): PortalNavItem[] 
       key: "tool",
       label: "工具站",
       href: portalHref(bookOrigin, "tool", toolOrigin, "/fitting-room"),
+    },
+    {
+      key: "voice",
+      label: "语音转写",
+      href: portalHref(bookOrigin, "voice", voiceOrigin),
     },
   ];
 }

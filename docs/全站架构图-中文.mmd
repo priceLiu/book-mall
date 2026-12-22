@@ -25,6 +25,7 @@ flowchart TB
     DR["3D 导演台"]
     CT["常用工具"]
     PW["一键发布"]
+    VW["语音转写"]
   end
 
   subgraph bg ["异步 / 后台"]
@@ -35,10 +36,10 @@ flowchart TB
   VEND["云厂商 AI 接口<br/>百炼 / 灵积 / KIE / 火山 / DeepSeek / 混元"]
 
   U --> BM
-  U --> TW & FW & SW & CW & GWC & PO & EC & QR & DR & CT & PW
+  U --> TW & FW & SW & CW & GWC & PO & EC & QR & DR & CT & PW & VW
 
-  TW & CW & SW & PO & EC & QR & DR & CT & PW -->|"主站 SSO（tools_token）"| BM
-  TW & CW & SW & PO & EC & QR & CT -->|"准入 introspect / Gateway 代理"| BM
+  TW & CW & SW & PO & EC & QR & DR & CT & PW & VW -->|"主站 SSO（tools_token）"| BM
+  TW & CW & SW & PO & EC & QR & CT & VW -->|"准入 introspect / Gateway 代理"| BM
   DR -.->|"iframe 内嵌 + 截图回传"| CW
   BM -->|"内部 Gateway 客户端"| GWAPI
   GWAPI -->|"BYOK 厂商凭证"| VEND

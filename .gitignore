@@ -18,6 +18,10 @@ tool-web/.env.local
 .DS_Store
 .workbuddy/
 
+# 独立仓库：本地放在本工作区联调 Gateway，代码只提交到 priceLiu/voice_web
+/voice_web/
+
+
 # 含腾讯云数据库凭证的迁移/issue 笔记（勿提交）
 /issue.md
 

@@ -8,7 +8,8 @@ export type PortalBookAuthApp =
   | "e-commerce"
   | "director"
   | "common-tools"
-  | "publisher";
+  | "publisher"
+  | "voice";
 
 export function sanitizePortalRedirectPath(raw: string, fallback = "/"): string {
   const path = raw?.trim() || fallback;

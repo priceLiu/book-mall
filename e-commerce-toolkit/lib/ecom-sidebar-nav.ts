@@ -8,6 +8,7 @@ import {
   FolderKanban,
   Video,
   Hammer,
+  Mic,
   LayoutGrid,
   LayoutTemplate,
   Layers,
@@ -275,6 +276,7 @@ const PORTAL_ICONS: Record<PortalKey, LucideIcon> = {
   publisher: Rocket,
   story: Clapperboard,
   tool: Hammer,
+  voice: Mic,
 };
 
 /** 侧栏导航：跨门户一级菜单 + 本应用模块 */

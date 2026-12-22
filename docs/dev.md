@@ -59,6 +59,7 @@ pnpm dev:all:clean                  # 杀占用端口 + 清各子站 .next + 再
 | director-web（3D导演台） | 3009 | http://localhost:3009 |
 | common-tools（常用工具） | 3010 | http://localhost:3010 |
 | publisher-web（一键发布） | 3011 | http://localhost:3011 |
+| voice_web 前端 / 后端（语音转写，独立仓库） | 5173 / 3012 | http://localhost:5173 |
 
 ### 电商工具箱 · 穿搭动作迁移 Studio
 

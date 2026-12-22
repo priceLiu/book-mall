@@ -9,6 +9,7 @@ import {
   getQuickReplicaOrigin,
   getStoryWebOrigin,
   getToolWebOrigin,
+  getVoiceWebOrigin,
 } from "@/lib/app-web-origins";
 import { sanitizeAppRedirectPath } from "@/lib/sanitize-app-redirect-path";
 import { sanitizeToolsRedirectPath } from "@/lib/sanitize-tools-redirect-path";
@@ -20,7 +21,8 @@ type BookOpenPageSlug =
   | "publisher-open"
   | "quick-replica-open"
   | "story-open"
-  | "tools-open";
+  | "tools-open"
+  | "voice-open";
 
 const BOOK_OPEN_PAGE_BY_APP: Partial<Record<PortalKey, BookOpenPageSlug>> = {
   canvas: "canvas-open",
@@ -30,6 +32,7 @@ const BOOK_OPEN_PAGE_BY_APP: Partial<Record<PortalKey, BookOpenPageSlug>> = {
   "quick-replica": "quick-replica-open",
   story: "story-open",
   tool: "tools-open",
+  voice: "voice-open",
 };
 
 export function buildBookPortalOpenPageHref(
@@ -62,6 +65,8 @@ export function resolvePortalAppOrigin(app: PortalKey): string | null {
       return getEcommerceWebOrigin();
     case "common-tools":
       return getCommonToolsOrigin();
+    case "voice":
+      return getVoiceWebOrigin();
     default:
       return null;
   }
