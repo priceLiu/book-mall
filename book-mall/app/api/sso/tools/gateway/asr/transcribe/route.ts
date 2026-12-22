@@ -35,6 +35,7 @@ async function readAsrInput(request: Request): Promise<
       mimeType: string;
       format: string;
       sampleRate?: number;
+      diarization?: boolean;
     }
   | NextResponse
 > {
@@ -49,6 +50,7 @@ async function readAsrInput(request: Request): Promise<
     const file = form.get("audio");
     const model = String(form.get("modelId") ?? form.get("model") ?? "").trim();
     const sampleRaw = Number(form.get("sampleRate"));
+    const diarizationRaw = String(form.get("diarization") ?? "").trim().toLowerCase();
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "缺少录音文件" }, { status: 400 });
     }
@@ -64,6 +66,11 @@ async function readAsrInput(request: Request): Promise<
       mimeType,
       format: audioFormatOf(mimeType, file.name || ""),
       ...(Number.isFinite(sampleRaw) && sampleRaw > 0 ? { sampleRate: sampleRaw } : {}),
+      ...(diarizationRaw === "0" || diarizationRaw === "false"
+        ? { diarization: false }
+        : diarizationRaw === "1" || diarizationRaw === "true"
+          ? { diarization: true }
+          : {}),
     };
   }
 
@@ -73,6 +80,7 @@ async function readAsrInput(request: Request): Promise<
     model?: string;
     modelId?: string;
     modelKey?: string;
+    diarization?: boolean;
   };
   try {
     body = await request.json();
@@ -85,6 +93,7 @@ async function readAsrInput(request: Request): Promise<
     audioBase64: "",
     mimeType: "audio/wav",
     format: "wav",
+    ...(typeof body.diarization === "boolean" ? { diarization: body.diarization } : {}),
   };
 }
 
@@ -134,10 +143,19 @@ export async function POST(request: Request) {
       audioFormat: input.format,
       sampleRate: input.sampleRate,
       model: calledModel,
-      diarizationEnabled: voiceModelSupportsDiarization(calledModel),
+      diarizationEnabled:
+        input.diarization === false
+          ? false
+          : voiceModelSupportsDiarization(calledModel),
       logMeta: { clientPage: "voice/transcribe", clientSource: "TOOL" },
     });
-    const transcript = formatSpeakerTranscript(result.segments);
+    const transcript =
+      input.diarization === false
+        ? result.segments
+            .map((segment) => segment.text.trim())
+            .filter(Boolean)
+            .join("")
+        : formatSpeakerTranscript(result.segments);
     return NextResponse.json({
       code: 0,
       data: {

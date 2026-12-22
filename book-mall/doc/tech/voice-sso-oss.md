@@ -33,11 +33,15 @@
 
 ### `GET /api/sso/tools/voice/records/{id}`
 
-读取当前用户的一条历史。不存在则 404。
+读取当前用户的一条历史。不存在则 404。记录里带 `recognize_mode`：`single` 为单人识别，`multi` 为多人识别。
+
+### `GET /api/sso/tools/voice/records/{id}/audio`
+
+按当前用户读取该条历史对应的 OSS 录音，返回音频字节。Flask 播放源录音走这条，不直连公网 OSS 地址。
 
 ### `POST /api/sso/tools/gateway/asr/transcribe`
 
-语音转写。5 分钟内的录音可以 multipart 直接提交音频，Gateway 用 `qwen-audio-3.1-asr-flash` 识别，与 OSS 上传同时进行。更长录音仍先得到文件地址，再走 `qwen-audio-3.1-asr-flash-filetrans`。两个模型都会打开说话人分离。返回的 `transcript` 在识别到不同说话人时按下面格式分段：
+语音转写。5 分钟内的录音可以 multipart 直接提交音频，Gateway 用 `qwen-audio-3.1-asr-flash` 识别，与 OSS 上传同时进行。更长录音仍先得到文件地址，再走 `qwen-audio-3.1-asr-flash-filetrans`。请求可带 `diarization=false`：单人识别走这条，关闭说话人分离，返回连贯正文。多人识别默认打开说话人分离。返回的 `transcript` 在识别到不同说话人时按下面格式分段：
 
 ```text
 男1

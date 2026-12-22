@@ -14,6 +14,7 @@ export type VoiceRecordPayload = {
   id: string;
   user_id: string;
   model_id: string;
+  recognize_mode: string;
   source_lang: string;
   target_lang: string;
   file_url: string | null;
@@ -156,6 +157,45 @@ export async function uploadVoiceAudioBuffer(args: {
   return { fileUrl, objectKey };
 }
 
+export function voiceAudioKeyFromUrl(userId: string, fileUrl: string): string | null {
+  const safeUser = sanitizeVoiceId(userId);
+  if (!safeUser) return null;
+  try {
+    const key = decodeURIComponent(new URL(fileUrl).pathname.replace(/^\/+/, ""));
+    const prefix = `voice/${safeUser}/audio/`;
+    if (!key.startsWith(prefix) || key.includes("..") || key.includes("\\")) return null;
+    return key;
+  } catch {
+    return null;
+  }
+}
+
+export async function getVoiceAudioObject(
+  userId: string,
+  recordId: string,
+): Promise<{ buf: Buffer; contentType: string } | null> {
+  const record = await getVoiceRecord(userId, recordId);
+  const fileUrl = record?.file_url?.trim() || "";
+  if (!record || !fileUrl) return null;
+  const key = voiceAudioKeyFromUrl(userId, fileUrl);
+  if (!key) return null;
+  const buf = await getVoiceObject(key);
+  if (!buf) return null;
+  const format = (record.format || "").trim().toLowerCase();
+  const contentType = format.includes("/")
+    ? format
+    : format === "mp3"
+      ? "audio/mpeg"
+      : format === "webm"
+        ? "audio/webm"
+        : format === "ogg"
+          ? "audio/ogg"
+          : format === "m4a"
+            ? "audio/mp4"
+            : "audio/wav";
+  return { buf, contentType };
+}
+
 function asNullableString(value: unknown): string | null {
   if (value == null) return null;
   const text = String(value).trim();
@@ -184,6 +224,10 @@ export function normalizeVoiceRecord(
     id,
     user_id: userId,
     model_id: modelId,
+    recognize_mode:
+      String(raw.recognize_mode ?? raw.recognizeMode ?? "multi").trim() === "single"
+        ? "single"
+        : "multi",
     source_lang: String(raw.source_lang ?? raw.sourceLang ?? "auto").trim() || "auto",
     target_lang: String(raw.target_lang ?? raw.targetLang ?? "original").trim() || "original",
     file_url: asNullableString(raw.file_url ?? raw.fileUrl),
