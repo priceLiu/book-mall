@@ -4,6 +4,10 @@
  */
 
 import {
+  parseUsageFromUnknown,
+  type UsageFromResponse,
+} from "@/lib/gateway/gateway-token-metrics";
+import {
   readVendorRequestIdFromHeaders,
   readVendorRequestIdFromJson,
 } from "@/lib/gateway/vendor-request-id";
@@ -1204,6 +1208,10 @@ export async function dashscopeCreateBackgroundGenerationTask(opts: {
 }
 
 export const QWEN3_ASR_FLASH_FILETRANS_MODEL = "qwen3-asr-flash-filetrans";
+export const QWEN_AUDIO_31_ASR_FLASH_MODEL = "qwen-audio-3.1-asr-flash";
+export const QWEN_AUDIO_31_ASR_FILETRANS_MODEL =
+  "qwen-audio-3.1-asr-flash-filetrans";
+export const QWEN_AUDIO_31_CAPTIONER_MODEL = "qwen-audio-3.1-captioner";
 
 const ASR_TRANSCRIPTION_URL =
   "https://dashscope.aliyuncs.com/api/v1/services/audio/asr/transcription";
@@ -1212,7 +1220,57 @@ export type DashscopeAsrSentence = {
   beginMs: number;
   endMs: number;
   text: string;
+  /** 说话人编号，从 0 起。仅开启说话人分离时出现。 */
+  speakerId?: number;
 };
+
+export function asrModelSupportsDiarization(model: string): boolean {
+  const key = model.trim();
+  return (
+    key === QWEN_AUDIO_31_ASR_FILETRANS_MODEL ||
+    key === QWEN_AUDIO_31_ASR_FLASH_MODEL
+  );
+}
+
+function asrUsesFileUrls(model: string): boolean {
+  return model.trim().startsWith("qwen-audio-3.");
+}
+
+export function transcriptionUrlFromAsrTask(raw: unknown): string {
+  const root = raw as Record<string, unknown> | null;
+  const output = root?.output as Record<string, unknown> | undefined;
+  const result = output?.result as Record<string, unknown> | undefined;
+  if (typeof result?.transcription_url === "string" && result.transcription_url.trim()) {
+    return result.transcription_url.trim();
+  }
+  if (typeof output?.transcription_url === "string" && output.transcription_url.trim()) {
+    return output.transcription_url.trim();
+  }
+  const results = output?.results;
+  if (!Array.isArray(results)) return "";
+  for (const item of results) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    if (typeof row.transcription_url === "string" && row.transcription_url.trim()) {
+      return row.transcription_url.trim();
+    }
+  }
+  return "";
+}
+
+export function asrSubtaskFailureMessage(raw: unknown): string | null {
+  const root = raw as Record<string, unknown> | null;
+  const output = root?.output as Record<string, unknown> | undefined;
+  const results = output?.results;
+  if (!Array.isArray(results) || results.length === 0) return null;
+  const first = results[0];
+  if (!first || typeof first !== "object") return null;
+  const row = first as Record<string, unknown>;
+  if (row.subtask_status !== "FAILED") return null;
+  const message = typeof row.message === "string" ? row.message.trim() : "";
+  const code = typeof row.code === "string" ? row.code.trim() : "";
+  return message || code || "ASR 子任务失败";
+}
 
 export function parseAsrSentencesFromTranscriptionJson(
   raw: unknown,
@@ -1236,7 +1294,15 @@ export function parseAsrSentencesFromTranscriptionJson(
       const endMs =
         typeof row.end_time === "number" ? row.end_time : Number(row.end_time);
       if (!Number.isFinite(beginMs) || !Number.isFinite(endMs)) continue;
-      out.push({ beginMs, endMs, text });
+      const speakerRaw = row.speaker_id;
+      const speakerId =
+        typeof speakerRaw === "number" ? speakerRaw : Number(speakerRaw);
+      out.push({
+        beginMs,
+        endMs,
+        text,
+        ...(Number.isFinite(speakerId) ? { speakerId } : {}),
+      });
     }
   }
   // 无句级时间戳时退回整段 text，由下游按字数切短 cue
@@ -1257,6 +1323,47 @@ export function parseAsrSentencesFromTranscriptionJson(
     }
   }
   return out;
+}
+
+function sentenceFromAsrRow(row: Record<string, unknown>): DashscopeAsrSentence | null {
+  const text = typeof row.text === "string" ? row.text.trim() : "";
+  if (!text) return null;
+  const beginMs =
+    typeof row.begin_time === "number" ? row.begin_time : Number(row.begin_time);
+  const endMs = typeof row.end_time === "number" ? row.end_time : Number(row.end_time);
+  if (!Number.isFinite(beginMs) || !Number.isFinite(endMs)) return null;
+  const speakerRaw = row.speaker_id;
+  const speakerId = typeof speakerRaw === "number" ? speakerRaw : Number(speakerRaw);
+  return {
+    beginMs,
+    endMs,
+    text,
+    ...(Number.isFinite(speakerId) ? { speakerId } : {}),
+  };
+}
+
+/** 短音频同步接口：output.sentences；说话人分离开启后带 speaker_id。 */
+export function parseAsrSentencesFromFlashOutput(raw: unknown): DashscopeAsrSentence[] {
+  const root = raw as Record<string, unknown> | null;
+  const output = (root?.output && typeof root.output === "object"
+    ? root.output
+    : root) as Record<string, unknown> | null;
+  const listed = output?.sentences;
+  const rows = Array.isArray(listed)
+    ? listed
+    : output?.sentence && typeof output.sentence === "object"
+      ? [output.sentence]
+      : [];
+  const out: DashscopeAsrSentence[] = [];
+  for (const item of rows) {
+    if (!item || typeof item !== "object") continue;
+    const sentence = sentenceFromAsrRow(item as Record<string, unknown>);
+    if (sentence) out.push(sentence);
+  }
+  if (out.length > 0) return out;
+  const text = typeof output?.text === "string" ? output.text.trim() : "";
+  if (!text) return [];
+  return [{ beginMs: 0, endMs: 3000, text }];
 }
 
 /** 阿里 ASR 按源音频文件时长计费；优先 original_duration_in_milliseconds。 */
@@ -1287,21 +1394,29 @@ export async function dashscopeCreateAsrFiletransTask(opts: {
   fileUrl: string;
   model?: string;
   enableWords?: boolean;
+  diarizationEnabled?: boolean;
 }): Promise<{ ok: true; taskId: string } | { ok: false; error: string }> {
   const fileUrl = opts.fileUrl.trim();
   if (!fileUrl) return { ok: false, error: "file_url 不能为空" };
   const model = opts.model?.trim() || QWEN3_ASR_FLASH_FILETRANS_MODEL;
+  const fileUrlsModel = asrUsesFileUrls(model);
+  const diarization =
+    Boolean(opts.diarizationEnabled) && asrModelSupportsDiarization(model);
   return dashscopeCreateAsyncTask({
     apiKey: opts.apiKey,
     url: ASR_TRANSCRIPTION_URL,
     body: {
       model,
-      input: { file_url: fileUrl },
-      parameters: {
-        channel_id: [0],
-        enable_itn: false,
-        enable_words: opts.enableWords ?? false,
-      },
+      input: fileUrlsModel ? { file_urls: [fileUrl] } : { file_url: fileUrl },
+      parameters: fileUrlsModel
+        ? diarization
+          ? { diarization_enabled: true }
+          : {}
+        : {
+            channel_id: [0],
+            enable_itn: false,
+            enable_words: opts.enableWords ?? false,
+          },
     },
   });
 }
@@ -1316,6 +1431,7 @@ export async function dashscopeFetchAsrTranscriptionSentences(opts: {
       ok: true;
       sentences: DashscopeAsrSentence[];
       billableAudioDurationSec: number | null;
+      usage: UsageFromResponse;
     }
   | { ok: false; error: string }
 > {
@@ -1332,7 +1448,12 @@ export async function dashscopeFetchAsrTranscriptionSentences(opts: {
 
     const status = task.output.task_status;
     if (isDashscopeAsrNoSpeechOutcome(status, task.output.code, task.output.message)) {
-      return { ok: true, sentences: [], billableAudioDurationSec: null };
+      return {
+        ok: true,
+        sentences: [],
+        billableAudioDurationSec: null,
+        usage: parseUsageFromUnknown(task.raw),
+      };
     }
     if (isDashscopeTaskFailed(status)) {
       const msg =
@@ -1340,7 +1461,12 @@ export async function dashscopeFetchAsrTranscriptionSentences(opts: {
         task.output.code?.trim() ||
         "ASR 任务失败";
       if (isDashscopeAsrNoSpeechOutcome(status, task.output.code, msg)) {
-        return { ok: true, sentences: [], billableAudioDurationSec: null };
+        return {
+          ok: true,
+          sentences: [],
+          billableAudioDurationSec: null,
+          usage: parseUsageFromUnknown(task.raw),
+        };
       }
       return { ok: false, error: msg };
     }
@@ -1350,15 +1476,16 @@ export async function dashscopeFetchAsrTranscriptionSentences(opts: {
       continue;
     }
 
-    const output = task.raw as Record<string, unknown> | null;
-    const outObj = output?.output as Record<string, unknown> | undefined;
-    const result = outObj?.result as Record<string, unknown> | undefined;
-    const transcriptionUrl =
-      typeof result?.transcription_url === "string"
-        ? result.transcription_url.trim()
-        : "";
+    const subtaskError = asrSubtaskFailureMessage(task.raw);
+    if (subtaskError) return { ok: false, error: subtaskError };
+    const transcriptionUrl = transcriptionUrlFromAsrTask(task.raw);
     if (!transcriptionUrl) {
-      return { ok: true, sentences: [], billableAudioDurationSec: null };
+      return {
+        ok: true,
+        sentences: [],
+        billableAudioDurationSec: null,
+        usage: parseUsageFromUnknown(task.raw),
+      };
     }
 
     let res: Response;
@@ -1380,6 +1507,7 @@ export async function dashscopeFetchAsrTranscriptionSentences(opts: {
       sentences: parseAsrSentencesFromTranscriptionJson(json),
       billableAudioDurationSec:
         parseAsrBillableAudioDurationSecFromTranscriptionJson(json),
+      usage: parseUsageFromUnknown(task.raw),
     };
   }
 
@@ -1390,11 +1518,13 @@ export async function dashscopeTranscribePublicFileUrl(opts: {
   apiKey: string;
   fileUrl: string;
   model?: string;
+  diarizationEnabled?: boolean;
 }): Promise<
   | {
       ok: true;
       sentences: DashscopeAsrSentence[];
       billableAudioDurationSec: number | null;
+      usage: UsageFromResponse;
     }
   | { ok: false; error: string }
 > {
@@ -1404,4 +1534,159 @@ export async function dashscopeTranscribePublicFileUrl(opts: {
     apiKey: opts.apiKey,
     taskId: created.taskId,
   });
+}
+
+const ASR_GENERATION_PATH = "/api/v1/services/aigc/multimodal-generation/generation";
+
+/** 5 分钟以内的音频可直接带内容识别，不必先等公网文件地址。 */
+export async function dashscopeTranscribeInlineAudio(opts: {
+  apiKey: string;
+  baseUrl?: string | null;
+  audioBase64: string;
+  mimeType?: string;
+  format?: string;
+  sampleRate?: number;
+  model?: string;
+  diarizationEnabled?: boolean;
+}): Promise<
+  | {
+      ok: true;
+      sentences: DashscopeAsrSentence[];
+      billableAudioDurationSec: number | null;
+      usage: UsageFromResponse;
+    }
+  | { ok: false; error: string }
+> {
+  const raw = opts.audioBase64.trim();
+  if (!raw) return { ok: false, error: "音频内容为空" };
+  const model = opts.model?.trim() || QWEN_AUDIO_31_ASR_FLASH_MODEL;
+  const mime = (opts.mimeType || "audio/wav").split(";")[0].trim() || "audio/wav";
+  const data = raw.startsWith("data:") ? raw : `data:${mime};base64,${raw}`;
+  const format = opts.format?.trim() || "wav";
+  const diarization =
+    Boolean(opts.diarizationEnabled) && model === QWEN_AUDIO_31_ASR_FLASH_MODEL;
+  const sampleRate =
+    opts.sampleRate && Number.isFinite(opts.sampleRate) && opts.sampleRate > 0
+      ? String(Math.round(opts.sampleRate))
+      : undefined;
+
+  let res: Response;
+  try {
+    res = await fetch(`${resolveDashscopeApiRoot(opts.baseUrl)}${ASR_GENERATION_PATH}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${opts.apiKey}`,
+        "X-DashScope-SSE": "disable",
+      },
+      body: JSON.stringify({
+        model,
+        input: {
+          messages: [
+            {
+              role: "user",
+              content: [{ type: "input_audio", input_audio: { data } }],
+            },
+          ],
+        },
+        parameters: {
+          format,
+          ...(sampleRate ? { sample_rate: sampleRate } : {}),
+          ...(diarization ? { speaker_diarization_enabled: true } : {}),
+        },
+      }),
+      cache: "no-store",
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return { ok: false, error: `ASR 请求失败：${msg}` };
+  }
+
+  const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!res.ok || !json) {
+    const message = typeof json?.message === "string" ? json.message.trim() : "";
+    const code = typeof json?.code === "string" ? json.code.trim() : "";
+    return { ok: false, error: message || code || `ASR HTTP ${res.status}` };
+  }
+  const usage = parseUsageFromUnknown(json);
+  const usageRaw = json.usage as Record<string, unknown> | undefined;
+  const duration = Number(usageRaw?.duration);
+  return {
+    ok: true,
+    sentences: parseAsrSentencesFromFlashOutput(json),
+    billableAudioDurationSec:
+      Number.isFinite(duration) && duration > 0 ? Math.max(1, Math.ceil(duration)) : null,
+    usage,
+  };
+}
+
+export async function dashscopeCaptionPublicFileUrl(opts: {
+  apiKey: string;
+  baseUrl?: string | null;
+  fileUrl: string;
+  pollIntervalMs?: number;
+  maxWaitMs?: number;
+}): Promise<
+  | { ok: true; result: unknown; usage: UsageFromResponse }
+  | { ok: false; error: string }
+> {
+  const fileUrl = opts.fileUrl.trim();
+  if (!fileUrl) return { ok: false, error: "file_url 不能为空" };
+  const root = resolveDashscopeApiRoot(opts.baseUrl);
+  const created = await dashscopeCreateAsyncTask({
+    apiKey: opts.apiKey,
+    url: `${root}/api/v1/services/audio/asr/transcription`,
+    body: {
+      model: QWEN_AUDIO_31_CAPTIONER_MODEL,
+      input: { file_url: fileUrl },
+      parameters: { channel_id: [0], captioner_enabled: true },
+    },
+  });
+  if (!created.ok) return created;
+
+  const pollIntervalMs = opts.pollIntervalMs ?? 2000;
+  const maxWaitMs = opts.maxWaitMs ?? 90_000;
+  const started = Date.now();
+  while (Date.now() - started < maxWaitMs) {
+    const task = await dashscopeGetTask({
+      apiKey: opts.apiKey,
+      taskId: created.taskId,
+      baseUrl: opts.baseUrl,
+    });
+    if (!task.ok) return { ok: false, error: task.error };
+    const status = task.output.task_status;
+    if (isDashscopeTaskFailed(status)) {
+      return {
+        ok: false,
+        error: task.output.message?.trim() || task.output.code?.trim() || "音频打标失败",
+      };
+    }
+    if (!isDashscopeTaskSuccess(status)) {
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      continue;
+    }
+    const subtaskError = asrSubtaskFailureMessage(task.raw);
+    if (subtaskError) return { ok: false, error: subtaskError };
+    const transcriptionUrl = transcriptionUrlFromAsrTask(task.raw);
+    if (!transcriptionUrl) return { ok: false, error: "音频打标未返回结果地址" };
+    let res: Response;
+    try {
+      res = await fetch(transcriptionUrl, { cache: "no-store" });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return { ok: false, error: `下载打标结果失败：${msg}` };
+    }
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json) {
+      return { ok: false, error: `下载打标结果 HTTP ${res.status}` };
+    }
+    const usage = parseUsageFromUnknown(task.raw);
+    const fromResult = parseUsageFromUnknown(json);
+    return {
+      ok: true,
+      result: json,
+      usage: usage.totalTokens || usage.promptTokens ? usage : fromResult,
+    };
+  }
+  return { ok: false, error: "音频打标超时" };
 }

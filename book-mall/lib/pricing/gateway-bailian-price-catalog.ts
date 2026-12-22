@@ -123,6 +123,24 @@ export const GATEWAY_ALI_PRICE_BY_MODEL_KEY: Record<string, GatewayAliPriceSpec>
   "qwen3-tts": { kind: "image", yuanPerImage: 0.08, section: "Qwen-TTS" },
 
   // —— ASR ——
+  "qwen-audio-3.1-captioner": {
+    kind: "token",
+    inputYuanPerMillion: 0.8,
+    outputYuanPerMillion: 2.7,
+    section: "Qwen-Audio-ASR",
+  },
+  "qwen-audio-3.1-asr-flash": {
+    kind: "token",
+    inputYuanPerMillion: 0.8,
+    outputYuanPerMillion: 2.7,
+    section: "Qwen-Audio-ASR",
+  },
+  "qwen-audio-3.1-asr-flash-filetrans": {
+    kind: "token",
+    inputYuanPerMillion: 0.8,
+    outputYuanPerMillion: 2.7,
+    section: "Qwen-Audio-ASR",
+  },
   "qwen3-asr-flash-filetrans": { kind: "audio", yuanPerSecond: 0.00022, section: "千问ASR" },
   "qwen3-asr-flash": { kind: "audio", yuanPerSecond: 0.00022, section: "千问ASR" },
 };

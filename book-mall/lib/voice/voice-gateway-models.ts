@@ -15,6 +15,8 @@ export type VoiceGatewayModel = {
 const PRD_MODELS: Array<Omit<VoiceGatewayModel, "enabled" | "reason">> = [
   { modelId: "funasr", name: "FunASR", category: "asr", deployType: "open_source", supportedLangs: ["zh", "en", "ja"], features: ["translate"] },
   { modelId: "whisper", name: "Whisper", category: "asr", deployType: "open_source", supportedLangs: ["zh", "en", "ja", "ko"], features: ["translate"] },
+  { modelId: "qwen-audio-3.1-asr-flash", name: "Qwen Audio 3.1 ASR · 说话人分离", category: "asr", deployType: "closed_api", supportedLangs: ["zh", "en", "ja", "ko", "yue"], features: ["translate", "diarization"] },
+  { modelId: "qwen-audio-3.1-asr-flash-filetrans", name: "Qwen Audio 3.1 ASR · 长音频", category: "asr", deployType: "closed_api", supportedLangs: ["zh", "en", "ja", "ko", "yue"], features: ["translate", "diarization"] },
   { modelId: "qwen3-asr-flash-filetrans", name: "Qwen3 ASR Flash Filetrans", category: "asr", deployType: "closed_api", supportedLangs: ["zh", "en", "ja", "ko", "yue"], features: ["translate"] },
   { modelId: "qwen3-asr-flash", name: "Qwen3 ASR Flash", category: "asr", deployType: "closed_api", supportedLangs: ["zh", "en"], features: ["translate"] },
   { modelId: "sensevoice", name: "SenseVoice", category: "asr", deployType: "open_source", supportedLangs: ["zh", "en", "ja", "ko", "yue"], features: ["emotion"] },
@@ -38,9 +40,25 @@ const PRD_MODELS: Array<Omit<VoiceGatewayModel, "enabled" | "reason">> = [
 ];
 
 const ASR_FILETRANS_KEYS = new Set([
+  "qwen-audio-3.1-asr-flash",
+  "qwen-audio-3.1-asr-flash-filetrans",
   "qwen3-asr-flash-filetrans",
   "qwen3-asr-flash",
 ]);
+
+export function voiceModelSupportsDiarization(modelId: string): boolean {
+  const key = modelId.trim();
+  return key === "qwen-audio-3.1-asr-flash" || key === "qwen-audio-3.1-asr-flash-filetrans";
+}
+
+/** 录音不超过 5 分钟时，用可直接接收音频内容的模型，识别不必等上传完成。 */
+export function voiceInlineVendorModel(modelId: string): string | null {
+  const key = modelId.trim();
+  if (key === "qwen-audio-3.1-asr-flash" || key === "qwen-audio-3.1-asr-flash-filetrans") {
+    return "qwen-audio-3.1-asr-flash";
+  }
+  return null;
+}
 
 export async function listVoiceGatewayModels(
   userId: string,

@@ -34,3 +34,17 @@
 ### `GET /api/sso/tools/voice/records/{id}`
 
 读取当前用户的一条历史。不存在则 404。
+
+### `POST /api/sso/tools/gateway/asr/transcribe`
+
+语音转写。5 分钟内的录音可以 multipart 直接提交音频，Gateway 用 `qwen-audio-3.1-asr-flash` 识别，与 OSS 上传同时进行。更长录音仍先得到文件地址，再走 `qwen-audio-3.1-asr-flash-filetrans`。两个模型都会打开说话人分离。返回的 `transcript` 在识别到不同说话人时按下面格式分段：
+
+```text
+男
+第一句。
+
+女
+第二句。
+```
+
+同一性别有多人时标成 `男1`、`男2`、`女1`、`女2`。性别来自 Gateway 模型 `qwen-audio-3.1-captioner`，接口是 `POST /api/sso/tools/voice/speakers`。打标失败时仍保留「说话人 1」「说话人 2」。`segments` 同时带 `speakerId`，识别到性别时再带 `gender`。

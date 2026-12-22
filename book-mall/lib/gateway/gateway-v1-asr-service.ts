@@ -5,6 +5,7 @@
 import type { ResolvedGatewayApiKeyAuth } from "@/lib/gateway/api-key-service";
 import {
   QWEN3_ASR_FLASH_FILETRANS_MODEL,
+  dashscopeTranscribeInlineAudio,
   dashscopeTranscribePublicFileUrl,
   isDashscopeAsrNoSpeechOutcome,
 } from "@/lib/gateway/dashscope-client";
@@ -36,18 +37,31 @@ export class GatewayV1AsrError extends Error {
 
 export async function runGatewayV1AsrTranscribe(opts: {
   auth: ResolvedGatewayApiKeyAuth;
-  fileUrl: string;
+  fileUrl?: string;
+  /** 已去掉 data URI 前缀的音频 Base64。有内容时与公网地址二选一。 */
+  audioBase64?: string;
+  audioMimeType?: string;
+  audioFormat?: string;
+  sampleRate?: number;
   model?: string;
   /** 成片 ASR 去重键；写入日志供 findCachedMediaRenderAsrSegments 复用 */
   cacheKey?: string;
+  /** 仅说话人分离模型生效。电商 / 画布字幕不要打开。 */
+  diarizationEnabled?: boolean;
   logMeta?: GatewayV1LogMeta;
 }): Promise<{
-  segments: Array<{ startMs: number; endMs: number; text: string }>;
+  segments: Array<{
+    startMs: number;
+    endMs: number;
+    text: string;
+    speakerId?: number;
+  }>;
   logId: string;
   noSpeech: boolean;
 }> {
-  const fileUrl = opts.fileUrl.trim();
-  if (!fileUrl) {
+  const fileUrl = opts.fileUrl?.trim() || "";
+  const audioBase64 = opts.audioBase64?.trim() || "";
+  if (!fileUrl && !audioBase64) {
     throw new GatewayV1AsrError(400, "fileUrl required");
   }
 
@@ -71,8 +85,8 @@ export async function runGatewayV1AsrTranscribe(opts: {
       requestKind: "OTHER",
       clientSource,
       inputSummary: buildGatewayInputSummary(model, {
-        fileUrl,
-        canonicalModelKey: "qwen3-asr-flash-filetrans",
+        ...(fileUrl ? { fileUrl } : { audioBytes: Math.floor((audioBase64.length * 3) / 4) }),
+        canonicalModelKey: model,
         ...(opts.cacheKey?.trim() ? { cacheKey: opts.cacheKey.trim() } : {}),
       }),
       ...logMetaToRequestLogFields(opts.logMeta ?? {}),
@@ -95,11 +109,23 @@ export async function runGatewayV1AsrTranscribe(opts: {
       throw new GatewayV1AsrError(400, "Credential unavailable", log.id);
     }
 
-    const result = await dashscopeTranscribePublicFileUrl({
-      apiKey: cred.apiKey,
-      fileUrl,
-      model,
-    });
+    const result = audioBase64
+      ? await dashscopeTranscribeInlineAudio({
+          apiKey: cred.apiKey,
+          baseUrl: cred.baseUrl,
+          audioBase64,
+          mimeType: opts.audioMimeType,
+          format: opts.audioFormat,
+          sampleRate: opts.sampleRate,
+          model,
+          diarizationEnabled: opts.diarizationEnabled,
+        })
+      : await dashscopeTranscribePublicFileUrl({
+          apiKey: cred.apiKey,
+          fileUrl,
+          model,
+          diarizationEnabled: opts.diarizationEnabled,
+        });
 
     if (!result.ok) {
       if (isDashscopeAsrNoSpeechOutcome(undefined, result.error, result.error)) {
@@ -124,6 +150,7 @@ export async function runGatewayV1AsrTranscribe(opts: {
       startMs: s.beginMs,
       endMs: s.endMs,
       text: s.text,
+      ...(typeof s.speakerId === "number" ? { speakerId: s.speakerId } : {}),
     }));
     const speechDurationSec = audioDurationSecFromSentences(result.sentences);
     const audioDurationSec = result.billableAudioDurationSec ?? speechDurationSec;
@@ -139,6 +166,7 @@ export async function runGatewayV1AsrTranscribe(opts: {
           ? { segments: segments.slice(0, 200) }
           : {}),
       },
+      usage: result.usage,
       model,
     });
     return { segments, logId: log.id, noSpeech: segments.length === 0 };

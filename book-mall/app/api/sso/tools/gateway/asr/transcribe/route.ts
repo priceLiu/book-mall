@@ -5,14 +5,67 @@ import {
   GatewayV1AsrError,
   runGatewayV1AsrTranscribe,
 } from "@/lib/gateway/gateway-v1-asr-service";
-import { isVoiceAsrFiletransModel } from "@/lib/voice/voice-gateway-models";
+import {
+  isVoiceAsrFiletransModel,
+  voiceInlineVendorModel,
+  voiceModelSupportsDiarization,
+} from "@/lib/voice/voice-gateway-models";
+import { formatSpeakerTranscript } from "@/lib/voice/voice-speaker-transcript";
 import { requireVoiceToolsUser } from "@/lib/voice/voice-sso-guard";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 240;
 
-export async function POST(request: Request) {
-  const auth = await requireVoiceToolsUser(request);
-  if (!auth.ok) return auth.res;
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+
+function audioFormatOf(mime: string, filename: string): string {
+  const lower = filename.toLowerCase();
+  if (lower.endsWith(".mp3") || mime.includes("mpeg")) return "mp3";
+  if (lower.endsWith(".webm") || mime.includes("webm")) return "webm";
+  if (lower.endsWith(".ogg") || mime.includes("ogg")) return "ogg";
+  if (lower.endsWith(".m4a") || mime.includes("mp4")) return "m4a";
+  return "wav";
+}
+
+async function readAsrInput(request: Request): Promise<
+  | {
+      fileUrl: string;
+      model: string;
+      audioBase64: string;
+      mimeType: string;
+      format: string;
+      sampleRate?: number;
+    }
+  | NextResponse
+> {
+  const contentType = request.headers.get("content-type") || "";
+  if (contentType.includes("multipart/form-data")) {
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return NextResponse.json({ error: "无法读取音频" }, { status: 400 });
+    }
+    const file = form.get("audio");
+    const model = String(form.get("modelId") ?? form.get("model") ?? "").trim();
+    const sampleRaw = Number(form.get("sampleRate"));
+    if (!(file instanceof File)) {
+      return NextResponse.json({ error: "缺少录音文件" }, { status: 400 });
+    }
+    if (file.size <= 0 || file.size > MAX_AUDIO_BYTES) {
+      return NextResponse.json({ error: "录音内容无效" }, { status: 400 });
+    }
+    const bytes = Buffer.from(await file.arrayBuffer());
+    const mimeType = (file.type || "audio/wav").split(";")[0].trim() || "audio/wav";
+    return {
+      fileUrl: "",
+      model,
+      audioBase64: bytes.toString("base64"),
+      mimeType,
+      format: audioFormatOf(mimeType, file.name || ""),
+      ...(Number.isFinite(sampleRaw) && sampleRaw > 0 ? { sampleRate: sampleRaw } : {}),
+    };
+  }
 
   let body: {
     fileUrl?: string;
@@ -26,10 +79,24 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
+  return {
+    fileUrl: String(body.fileUrl ?? body.audioUrl ?? "").trim(),
+    model: String(body.model ?? body.modelId ?? body.modelKey ?? "").trim(),
+    audioBase64: "",
+    mimeType: "audio/wav",
+    format: "wav",
+  };
+}
 
-  const fileUrl = String(body.fileUrl ?? body.audioUrl ?? "").trim();
-  const model = String(body.model ?? body.modelId ?? body.modelKey ?? "").trim();
-  if (!fileUrl) {
+export async function POST(request: Request) {
+  const auth = await requireVoiceToolsUser(request);
+  if (!auth.ok) return auth.res;
+
+  const input = await readAsrInput(request);
+  if (input instanceof NextResponse) return input;
+
+  const model = input.model;
+  if (!input.fileUrl && !input.audioBase64) {
     return NextResponse.json({ error: "fileUrl required" }, { status: 400 });
   }
   if (!model) {
@@ -38,6 +105,13 @@ export async function POST(request: Request) {
   if (!isVoiceAsrFiletransModel(model)) {
     return NextResponse.json(
       { error: "该模型尚未接入 Gateway 转写通道", code: "MODEL_UNAVAILABLE" },
+      { status: 400 },
+    );
+  }
+  const vendorModel = input.audioBase64 ? voiceInlineVendorModel(model) : null;
+  if (input.audioBase64 && !vendorModel) {
+    return NextResponse.json(
+      { error: "该模型需要先上传后再识别", code: "URL_REQUIRED" },
       { status: 400 },
     );
   }
@@ -50,17 +124,20 @@ export async function POST(request: Request) {
     );
   }
 
+  const calledModel = vendorModel || model;
   try {
     const result = await runGatewayV1AsrTranscribe({
       auth: gwAuth,
-      fileUrl,
-      model,
+      fileUrl: input.fileUrl,
+      audioBase64: input.audioBase64,
+      audioMimeType: input.mimeType,
+      audioFormat: input.format,
+      sampleRate: input.sampleRate,
+      model: calledModel,
+      diarizationEnabled: voiceModelSupportsDiarization(calledModel),
       logMeta: { clientPage: "voice/transcribe", clientSource: "TOOL" },
     });
-    const transcript = result.segments
-      .map((s) => s.text.trim())
-      .filter(Boolean)
-      .join("");
+    const transcript = formatSpeakerTranscript(result.segments);
     return NextResponse.json({
       code: 0,
       data: {
@@ -68,7 +145,7 @@ export async function POST(request: Request) {
         segments: result.segments,
         noSpeech: result.noSpeech,
         logId: result.logId,
-        modelId: model,
+        modelId: calledModel,
       },
     });
   } catch (e) {
