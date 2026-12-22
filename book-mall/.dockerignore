@@ -1,7 +1,9 @@
 node_modules
+**/node_modules
 .next
 tmp
 test
+doc
 .git
 .gitignore
 *.md
@@ -14,3 +16,5 @@ coverage
 .idea
 pnpm-debug.log*
 npm-debug.log*
+public/downloads
+*.zip

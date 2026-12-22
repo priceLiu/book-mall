@@ -1,19 +1,28 @@
 # Prisma 6.19+ 需要 node:sqlite（Node 22.5+，实验开关见 NODE_OPTIONS）
-FROM node:22-bookworm-slim AS base
+FROM node:22-bookworm-slim AS node-base
 ENV NODE_OPTIONS="--experimental-sqlite"
+WORKDIR /app
+
+# Builder 只需 openssl（Prisma）。ffmpeg / 中文字体放到 runtime，
+# 让 CloudBase BuildKit 与 next build 并行安装，缩短整段发布耗时。
+FROM node-base AS builder-base
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+
 # fonts-wqy-microhei：烧录中文字幕；仅装 ffmpeg 时 libass 默认 Arial，中文会变成空心方框
+FROM node-base AS runtime-base
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl ca-certificates ffmpeg fontconfig fonts-wqy-microhei \
   && fc-cache -f \
   && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
 
 # CloudBase 目标目录是 book-mall/，构建上下文进不去仓库根的 shared/。
 # package.json 的 file:../shared/* 在镜像里解析为 /shared/*，故把快照拷到该路径。
 # 刷新快照（改 shared/ 后、发版前）：
 #   node scripts/sync-docker-shared.mjs
 #   或：cp -R ../shared/federated-portal-nav ../shared/platform-assistant ../shared/ecom-copy-overlay docker-shared/
-FROM base AS with-shared
+FROM builder-base AS with-shared
 COPY docker-shared/federated-portal-nav /shared/federated-portal-nav
 COPY docker-shared/media-render-subtitle-style /shared/media-render-subtitle-style
 COPY docker-shared/platform-assistant /shared/platform-assistant
@@ -57,10 +66,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # CloudBase 构建机内存偏小：限制 Next 并行 worker，并抬高 Node 堆上限，避免 OOM 导致 create_build_image 无日志失败
 ENV NODE_OPTIONS="--experimental-sqlite --max-old-space-size=4096"
 ENV NEXT_BUILD_WORKERS=1
+# --no-lint：类型检查仍跑；ESLint 放到本地/CI，避免 CloudBase 整段发布卡在约 10 分钟超时
 RUN corepack enable && corepack prepare pnpm@11.1.3 --activate \
-  && pnpm exec next build
+  && pnpm exec next build --no-lint
 
-FROM base AS runner
+FROM runtime-base AS runner
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 

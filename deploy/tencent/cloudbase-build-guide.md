@@ -117,9 +117,9 @@ BOOK_MALL_URL=https://book.ai-code8.com
 
 - **Node 版本**：统一 `node:22-bookworm-slim` + `NODE_OPTIONS=--experimental-sqlite`（Prisma 6.19 用到 `node:sqlite`）。
 - **包管理**：`corepack` 启用 **pnpm 9.15.5**（与本地 `packageManager` 字段一致；CI 用 `--frozen-lockfile`）。
-- **构建命令**：`pnpm run build:docker`（每个工程都有此 script）。
+- **构建命令**：`pnpm run build:docker`（每个工程都有此 script）。book-mall 的 CloudBase `Dockerfile` 使用 `next build --no-lint`（仍做类型检查），并把 ffmpeg 放到 runtime 阶段，以便与 `next build` 并行，避免整段发布卡在约 10 分钟超时。
 - **运行命令**：`runner` 复用 Next.js `output: "standalone"`，启动 `node server.js`，前置 `docker-entrypoint.sh`。
-- **book-mall 启动**：`entrypoint` 执行 `prisma migrate deploy`，因此首次部署前须保证 `DATABASE_URL` 可达。
+- **book-mall 启动**：生产默认跳过启动时 migrate（`PRISMA_MIGRATE_ON_START=1` 才在容器内执行）；发版前须保证 `DATABASE_URL` 可达。
 - **finance-web 启动**：`entrypoint` 自动把空 / 默认域的 `NEXT_PUBLIC_BOOK_MALL_URL` 改写为 `https://book.ai-code8.com`。
 
 ## 6. 验收清单
@@ -145,6 +145,7 @@ BOOK_MALL_URL=https://book.ai-code8.com
 | SSO 跳转地址带 `/:3001` | `TOOLS_PUBLIC_ORIGIN` 把端口写到了路径里；改成 `https://tool.ai-code8.com`（端口紧跟域名） |
 | `node:sqlite` 报错 | 镜像是 Node 20；本仓库要求 Node 22+，重建即可 |
 | `prisma migrate deploy` 失败 | RDS 白名单 / 安全组 / `DATABASE_URL`；本地用 `pnpm db:apply-pending` 临时绕过 |
+| 控制台「创建失败」，日志显示镜像已 push、容器已 Ready | 多为 CreateVersion 约 10 分钟超时，不是镜像体积硬拒绝。先确认 book-mall Dockerfile 已含 `--no-lint` 与 runtime 并行安装 ffmpeg，再重新 Git 部署；已构建成功的镜像也可改用镜像部署，端口 **3000** |
 
 ## 8. 常见误区
 
