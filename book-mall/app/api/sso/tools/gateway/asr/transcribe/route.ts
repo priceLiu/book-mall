@@ -7,9 +7,15 @@ import {
 } from "@/lib/gateway/gateway-v1-asr-service";
 import {
   isVoiceAsrFiletransModel,
+  isVoiceOmniChatModel,
   voiceInlineVendorModel,
   voiceModelSupportsDiarization,
+  voiceVendorModelKey,
 } from "@/lib/voice/voice-gateway-models";
+import {
+  transcribeVoiceOmniAudio,
+  VoiceOmniTranscribeError,
+} from "@/lib/voice/voice-omni-transcribe";
 import { formatSpeakerTranscript } from "@/lib/voice/voice-speaker-transcript";
 import { requireVoiceToolsUser } from "@/lib/voice/voice-sso-guard";
 
@@ -118,7 +124,7 @@ export async function POST(request: Request) {
     );
   }
   const vendorModel = input.audioBase64 ? voiceInlineVendorModel(model) : null;
-  if (input.audioBase64 && !vendorModel) {
+  if (input.audioBase64 && !vendorModel && !isVoiceOmniChatModel(model)) {
     return NextResponse.json(
       { error: "该模型需要先上传后再识别", code: "URL_REQUIRED" },
       { status: 400 },
@@ -133,7 +139,40 @@ export async function POST(request: Request) {
     );
   }
 
-  const calledModel = vendorModel || model;
+  if (isVoiceOmniChatModel(model)) {
+    try {
+      const result = await transcribeVoiceOmniAudio({
+        userId: auth.userId,
+        modelId: model,
+        fileUrl: input.fileUrl,
+        audioBase64: input.audioBase64,
+        mimeType: input.mimeType,
+      });
+      return NextResponse.json({
+        code: 0,
+        data: {
+          transcript: result.transcript,
+          segments: result.segments,
+          noSpeech: result.noSpeech,
+          logId: result.logId,
+          modelId: result.modelId,
+        },
+      });
+    } catch (e) {
+      if (e instanceof VoiceOmniTranscribeError) {
+        return NextResponse.json(
+          { error: e.message, logId: e.logId },
+          { status: e.status },
+        );
+      }
+      return NextResponse.json(
+        { error: e instanceof Error ? e.message : "ASR failed" },
+        { status: 502 },
+      );
+    }
+  }
+
+  const calledModel = vendorModel || voiceVendorModelKey(model);
   try {
     const result = await runGatewayV1AsrTranscribe({
       auth: gwAuth,

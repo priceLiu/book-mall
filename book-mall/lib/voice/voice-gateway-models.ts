@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getGatewayLinkStatusForUser } from "@/lib/gateway/book-gateway-link";
+import { isGatewayProviderBound } from "@/lib/gateway/gateway-credential-match";
+import type { GatewayProviderKind } from "@prisma/client";
 
 export type VoiceGatewayModel = {
   modelId: string;
@@ -39,25 +41,73 @@ const PRD_MODELS: Array<Omit<VoiceGatewayModel, "enabled" | "reason">> = [
   { modelId: "assemblyai", name: "AssemblyAI", category: "cloud", deployType: "closed_api", supportedLangs: ["en"], features: [] },
 ];
 
-const ASR_FILETRANS_KEYS = new Set([
+/** PRD 下拉 id → Gateway 已登记的厂商 modelKey。 */
+const VOICE_VENDOR_MODEL: Record<string, string> = {
+  funasr: "fun-asr",
+  sensevoice: "fun-asr",
+  "qwen-audio": "qwen3-omni-flash",
+  "aliyun-nls-asr": "paraformer-v2",
+};
+
+const DASHSCOPE_ASR_KEYS = new Set([
   "qwen-audio-3.1-asr-flash",
   "qwen-audio-3.1-asr-flash-filetrans",
   "qwen3-asr-flash-filetrans",
   "qwen3-asr-flash",
+  "fun-asr",
+  "paraformer-v2",
 ]);
 
-export function voiceModelSupportsDiarization(modelId: string): boolean {
+const OMNI_CHAT_KEYS = new Set(["qwen3-omni-flash", "qwen2-audio-instruct"]);
+
+const UNCONNECTED_REASON: Record<string, string> = {
+  whisper: "Gateway 尚未接入该厂商",
+  wenet: "Gateway 尚未接入该开源模型",
+  "nvidia-parakeet-canary": "Gateway 尚未接入该开源模型",
+  moonshine: "Gateway 尚未接入该开源模型",
+  "wav2vec2-xls-r": "Gateway 尚未接入该开源模型",
+  "minicpm-o": "Gateway 尚未接入该开源模型",
+  voxtral: "Gateway 尚未接入该厂商",
+  "gpt-4o": "Gateway 尚未接入该厂商",
+  gemini: "Gateway 尚未接入该厂商的音频转写",
+  "glm-audio": "Gateway 尚未接入该厂商",
+  "phi-4-audio": "Gateway 尚未接入该厂商",
+  "volcengine-asr": "Gateway 尚未接入该厂商语音接口",
+  "baidu-asr": "Gateway 尚未接入该厂商",
+  "tencent-asr": "Gateway 尚未接入该厂商语音接口",
+  assemblyai: "Gateway 尚未接入该厂商",
+};
+
+export function voiceVendorModelKey(modelId: string): string {
   const key = modelId.trim();
-  return key === "qwen-audio-3.1-asr-flash" || key === "qwen-audio-3.1-asr-flash-filetrans";
+  return VOICE_VENDOR_MODEL[key] ?? key;
+}
+
+export function voiceModelSupportsDiarization(modelId: string): boolean {
+  const key = voiceVendorModelKey(modelId);
+  return (
+    key === "qwen-audio-3.1-asr-flash" ||
+    key === "qwen-audio-3.1-asr-flash-filetrans" ||
+    key === "fun-asr"
+  );
 }
 
 /** 录音不超过 5 分钟时，用可直接接收音频内容的模型，识别不必等上传完成。 */
 export function voiceInlineVendorModel(modelId: string): string | null {
-  const key = modelId.trim();
+  const key = voiceVendorModelKey(modelId);
   if (key === "qwen-audio-3.1-asr-flash" || key === "qwen-audio-3.1-asr-flash-filetrans") {
     return "qwen-audio-3.1-asr-flash";
   }
+  if (key === "qwen3-asr-flash") return "qwen3-asr-flash";
   return null;
+}
+
+export function isVoiceOmniChatModel(modelId: string): boolean {
+  return OMNI_CHAT_KEYS.has(voiceVendorModelKey(modelId));
+}
+
+export function isVoiceDashscopeAsrModel(modelId: string): boolean {
+  return DASHSCOPE_ASR_KEYS.has(voiceVendorModelKey(modelId));
 }
 
 export async function listVoiceGatewayModels(
@@ -85,50 +135,47 @@ export async function listVoiceGatewayModels(
       },
     ]),
   );
-  const bound = new Set(link.boundKinds ?? []);
+  const bound = (link.boundKinds ?? []) as GatewayProviderKind[];
   const gatewayLinked = link.linked;
 
   return PRD_MODELS.map((item) => {
-    const registered = published.get(item.modelId);
+    const vendorKey = voiceVendorModelKey(item.modelId);
+    const registered = published.get(vendorKey) ?? published.get(item.modelId);
     if (!registered) {
       return {
         ...item,
         enabled: false,
-        reason: "Gateway 尚未登记",
+        reason: UNCONNECTED_REASON[item.modelId] ?? "Gateway 尚未登记",
       };
     }
     if (!gatewayLinked) {
       return {
         ...item,
-        name: registered.name || item.name,
         enabled: false,
         reason: "未关联 Gateway Key",
       };
     }
-    if (!ASR_FILETRANS_KEYS.has(item.modelId)) {
+    if (!isVoiceDashscopeAsrModel(item.modelId) && !isVoiceOmniChatModel(item.modelId)) {
       return {
         ...item,
-        name: registered.name || item.name,
         enabled: false,
         reason: "转写通道待 Gateway 接入",
       };
     }
-    if (!bound.has(registered.providerKind) && !bound.has("DASHSCOPE")) {
+    if (!isGatewayProviderBound(bound, registered.providerKind)) {
       return {
         ...item,
-        name: registered.name || item.name,
         enabled: false,
         reason: "未配置密钥",
       };
     }
     return {
       ...item,
-      name: registered.name || item.name,
       enabled: true,
     };
   });
 }
 
 export function isVoiceAsrFiletransModel(modelId: string): boolean {
-  return ASR_FILETRANS_KEYS.has(modelId.trim());
+  return isVoiceDashscopeAsrModel(modelId) || isVoiceOmniChatModel(modelId);
 }

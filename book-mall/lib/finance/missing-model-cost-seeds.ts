@@ -189,6 +189,13 @@ export const MISSING_MODEL_COST_SEEDS: ModelCostSeedRow[] = [
   { canonicalModelKey: "cosyvoice-v3-plus", vendor: "aliyun", unit: "PER_IMAGE", listCostYuan: 2, discountRate: ALI, note: "2元/万字符" },
   { canonicalModelKey: "cosyvoice-v3-flash", vendor: "aliyun", unit: "PER_IMAGE", listCostYuan: 1, discountRate: ALI, note: "1元/万字符" },
   { canonicalModelKey: "qwen3-asr-flash-filetrans", vendor: "aliyun", unit: "PER_SEC", listCostYuan: 0.00022, discountRate: ALI, note: "音频时长 0.00022元/秒" },
+  { canonicalModelKey: "qwen3-asr-flash", vendor: "aliyun", unit: "PER_SEC", listCostYuan: 0.00022, discountRate: ALI, note: "音频时长 0.00022元/秒" },
+  { canonicalModelKey: "paraformer-v2", vendor: "aliyun", unit: "PER_SEC", listCostYuan: 0.00008, discountRate: ALI, note: "音频时长 0.00008元/秒" },
+  { canonicalModelKey: "qwen2-audio-instruct", vendor: "aliyun", unit: "PER_KTOKEN", listCostYuan: 0, discountRate: ALI, note: "免费体验额度" },
+  { canonicalModelKey: "qwen-audio-3.1-captioner", vendor: "aliyun", unit: "PER_KTOKEN", listCostYuan: ktokenFromMillion(0.8), discountRate: ALI, note: "输入 0.8/M · 输出 2.7/M" },
+  { canonicalModelKey: "qwen-audio-3.1-asr-flash", vendor: "aliyun", unit: "PER_KTOKEN", listCostYuan: ktokenFromMillion(0.8), discountRate: ALI, note: "输入 0.8/M · 输出 2.7/M" },
+  { canonicalModelKey: "qwen-audio-3.1-asr-flash-filetrans", vendor: "aliyun", unit: "PER_KTOKEN", listCostYuan: ktokenFromMillion(0.8), discountRate: ALI, note: "输入 0.8/M · 输出 2.7/M" },
+  { canonicalModelKey: "fun-asr", vendor: "aliyun", unit: "PER_SEC", listCostYuan: 0.00022, discountRate: ALI, note: "音频时长 0.00022元/秒" },
 
   // —— LEGACY · KIE 视频 ——
   { canonicalModelKey: "kie-seedance-2.0", vendor: "kie", unit: "PER_SEC", tierRaw: "720p", listCostYuan: 0.125, discountRate: KIE },

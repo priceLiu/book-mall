@@ -1213,6 +1213,8 @@ export const QWEN_AUDIO_31_ASR_FILETRANS_MODEL =
   "qwen-audio-3.1-asr-flash-filetrans";
 export const QWEN_AUDIO_31_CAPTIONER_MODEL = "qwen-audio-3.1-captioner";
 export const FUN_ASR_MODEL = "fun-asr";
+export const QWEN3_ASR_FLASH_MODEL = "qwen3-asr-flash";
+export const PARAFORMER_V2_MODEL = "paraformer-v2";
 
 const ASR_TRANSCRIPTION_URL =
   "https://dashscope.aliyuncs.com/api/v1/services/audio/asr/transcription";
@@ -1236,7 +1238,15 @@ export function asrModelSupportsDiarization(model: string): boolean {
 
 function asrUsesFileUrls(model: string): boolean {
   const key = model.trim();
-  return key.startsWith("qwen-audio-3.") || key === FUN_ASR_MODEL;
+  return (
+    key.startsWith("qwen-audio-3.") ||
+    key === FUN_ASR_MODEL ||
+    key === PARAFORMER_V2_MODEL
+  );
+}
+
+export function asrUsesSyncFlash(model: string): boolean {
+  return model.trim() === QWEN3_ASR_FLASH_MODEL;
 }
 
 export function transcriptionUrlFromAsrTask(raw: unknown): string {
@@ -1365,8 +1375,31 @@ export function parseAsrSentencesFromFlashOutput(raw: unknown): DashscopeAsrSent
   }
   if (out.length > 0) return out;
   const text = typeof output?.text === "string" ? output.text.trim() : "";
-  if (!text) return [];
-  return [{ beginMs: 0, endMs: 3000, text }];
+  if (text) return [{ beginMs: 0, endMs: 3000, text }];
+  const choices = (output?.choices ?? root?.choices) as unknown;
+  if (Array.isArray(choices) && choices[0] && typeof choices[0] === "object") {
+    const message = (choices[0] as Record<string, unknown>).message;
+    if (message && typeof message === "object") {
+      const content = (message as Record<string, unknown>).content;
+      const choiceText =
+        typeof content === "string"
+          ? content.trim()
+          : Array.isArray(content)
+            ? content
+                .map((part) =>
+                  typeof part === "string"
+                    ? part
+                    : part && typeof part === "object" && "text" in part
+                      ? String((part as { text?: unknown }).text ?? "")
+                      : "",
+                )
+                .join("")
+                .trim()
+            : "";
+      if (choiceText) return [{ beginMs: 0, endMs: 3000, text: choiceText }];
+    }
+  }
+  return [];
 }
 
 /** 阿里 ASR 按源音频文件时长计费；优先 original_duration_in_milliseconds。 */
@@ -1535,6 +1568,14 @@ export async function dashscopeTranscribePublicFileUrl(opts: {
     }
   | { ok: false; error: string }
 > {
+  const model = opts.model?.trim() || QWEN3_ASR_FLASH_FILETRANS_MODEL;
+  if (asrUsesSyncFlash(model)) {
+    return dashscopeTranscribeQwen3AsrFlash({
+      apiKey: opts.apiKey,
+      baseUrl: opts.baseUrl,
+      audio: opts.fileUrl,
+    });
+  }
   const created = await dashscopeCreateAsrFiletransTask(opts);
   if (!created.ok) return created;
   return dashscopeFetchAsrTranscriptionSentences({
@@ -1571,6 +1612,13 @@ export async function dashscopeTranscribeInlineAudio(opts: {
   const model = opts.model?.trim() || QWEN_AUDIO_31_ASR_FLASH_MODEL;
   const mime = (opts.mimeType || "audio/wav").split(";")[0].trim() || "audio/wav";
   const data = raw.startsWith("data:") ? raw : `data:${mime};base64,${raw}`;
+  if (asrUsesSyncFlash(model)) {
+    return dashscopeTranscribeQwen3AsrFlash({
+      apiKey: opts.apiKey,
+      baseUrl: opts.baseUrl,
+      audio: data,
+    });
+  }
   const format = opts.format?.trim() || "wav";
   const diarization =
     Boolean(opts.diarizationEnabled) && model === QWEN_AUDIO_31_ASR_FLASH_MODEL;
@@ -1620,6 +1668,70 @@ export async function dashscopeTranscribeInlineAudio(opts: {
   const usage = parseUsageFromUnknown(json);
   const usageRaw = json.usage as Record<string, unknown> | undefined;
   const duration = Number(usageRaw?.duration);
+  return {
+    ok: true,
+    sentences: parseAsrSentencesFromFlashOutput(json),
+    billableAudioDurationSec:
+      Number.isFinite(duration) && duration > 0 ? Math.max(1, Math.ceil(duration)) : null,
+    usage,
+  };
+}
+
+async function dashscopeTranscribeQwen3AsrFlash(opts: {
+  apiKey: string;
+  baseUrl?: string | null;
+  audio: string;
+}): Promise<
+  | {
+      ok: true;
+      sentences: DashscopeAsrSentence[];
+      billableAudioDurationSec: number | null;
+      usage: UsageFromResponse;
+    }
+  | { ok: false; error: string }
+> {
+  const audio = opts.audio.trim();
+  if (!audio) return { ok: false, error: "音频内容为空" };
+
+  let res: Response;
+  try {
+    res = await fetch(`${resolveDashscopeApiRoot(opts.baseUrl)}${ASR_GENERATION_PATH}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${opts.apiKey}`,
+        "X-DashScope-SSE": "disable",
+      },
+      body: JSON.stringify({
+        model: QWEN3_ASR_FLASH_MODEL,
+        input: {
+          messages: [
+            {
+              role: "user",
+              content: [{ audio }],
+            },
+          ],
+        },
+        parameters: {
+          asr_options: { enable_itn: false },
+        },
+      }),
+      cache: "no-store",
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return { ok: false, error: `ASR 请求失败：${msg}` };
+  }
+
+  const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!res.ok || !json) {
+    const message = typeof json?.message === "string" ? json.message.trim() : "";
+    const code = typeof json?.code === "string" ? json.code.trim() : "";
+    return { ok: false, error: message || code || `ASR HTTP ${res.status}` };
+  }
+  const usage = parseUsageFromUnknown(json);
+  const usageRaw = json.usage as Record<string, unknown> | undefined;
+  const duration = Number(usageRaw?.seconds ?? usageRaw?.duration);
   return {
     ok: true,
     sentences: parseAsrSentencesFromFlashOutput(json),

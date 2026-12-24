@@ -158,6 +158,16 @@ export function routeGatewayModel(model: string): RoutedModel {
     return { providerKind: "DASHSCOPE", requestKind: "OTHER" };
   }
 
+  if (
+    m === "qwen3-asr-flash" ||
+    m === "qwen3-asr-flash-filetrans" ||
+    m.startsWith("qwen-audio-3.1-asr") ||
+    m === "paraformer-v2" ||
+    m.startsWith("paraformer-")
+  ) {
+    return { providerKind: "DASHSCOPE", requestKind: "OTHER" };
+  }
+
   if (HUNYUAN_MODELS.has(m) || m.startsWith("hunyuan-3d")) {
     return { providerKind: "HUNYUAN", requestKind: "IMAGE" };
   }
