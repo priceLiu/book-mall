@@ -16,6 +16,7 @@ import {
   transcribeVoiceOmniAudio,
   VoiceOmniTranscribeError,
 } from "@/lib/voice/voice-omni-transcribe";
+import { voiceAsrHintsForSourceLang } from "@/lib/voice/voice-asr-lang";
 import { formatSpeakerTranscript } from "@/lib/voice/voice-speaker-transcript";
 import { requireVoiceToolsUser } from "@/lib/voice/voice-sso-guard";
 
@@ -42,6 +43,7 @@ async function readAsrInput(request: Request): Promise<
       format: string;
       sampleRate?: number;
       diarization?: boolean;
+      sourceLang?: string;
     }
   | NextResponse
 > {
@@ -57,6 +59,7 @@ async function readAsrInput(request: Request): Promise<
     const model = String(form.get("modelId") ?? form.get("model") ?? "").trim();
     const sampleRaw = Number(form.get("sampleRate"));
     const diarizationRaw = String(form.get("diarization") ?? "").trim().toLowerCase();
+    const sourceLang = String(form.get("sourceLang") ?? form.get("source_lang") ?? "").trim();
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "缺少录音文件" }, { status: 400 });
     }
@@ -77,6 +80,7 @@ async function readAsrInput(request: Request): Promise<
         : diarizationRaw === "1" || diarizationRaw === "true"
           ? { diarization: true }
           : {}),
+      ...(sourceLang ? { sourceLang } : {}),
     };
   }
 
@@ -87,6 +91,8 @@ async function readAsrInput(request: Request): Promise<
     modelId?: string;
     modelKey?: string;
     diarization?: boolean;
+    sourceLang?: string;
+    source_lang?: string;
   };
   try {
     body = await request.json();
@@ -100,6 +106,9 @@ async function readAsrInput(request: Request): Promise<
     mimeType: "audio/wav",
     format: "wav",
     ...(typeof body.diarization === "boolean" ? { diarization: body.diarization } : {}),
+    ...(String(body.sourceLang ?? body.source_lang ?? "").trim()
+      ? { sourceLang: String(body.sourceLang ?? body.source_lang ?? "").trim() }
+      : {}),
   };
 }
 
@@ -173,6 +182,9 @@ export async function POST(request: Request) {
   }
 
   const calledModel = vendorModel || voiceVendorModelKey(model);
+  const diarizationEnabled =
+    input.diarization === false ? false : voiceModelSupportsDiarization(calledModel);
+  const langHints = voiceAsrHintsForSourceLang(input.sourceLang || "auto");
   try {
     const result = await runGatewayV1AsrTranscribe({
       auth: gwAuth,
@@ -182,10 +194,10 @@ export async function POST(request: Request) {
       audioFormat: input.format,
       sampleRate: input.sampleRate,
       model: calledModel,
-      diarizationEnabled:
-        input.diarization === false
-          ? false
-          : voiceModelSupportsDiarization(calledModel),
+      diarizationEnabled,
+      keepDialect: langHints.keepDialect && !diarizationEnabled,
+      language: langHints.qwen3Language,
+      languageHints: langHints.languageHints,
       logMeta: { clientPage: "voice/transcribe", clientSource: "TOOL" },
     });
     const transcript =

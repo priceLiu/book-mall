@@ -14,13 +14,16 @@ export type VoiceGatewayModel = {
   reason?: string;
 };
 
+const QWEN_AUDIO_31_LANGS = ["zh", "en", "ja", "ko", "yue", "sichuan", "shanghai", "minnan", "beijing"];
+const QWEN3_ASR_LANGS = ["zh", "en", "ja", "ko", "yue", "sichuan", "shanghai", "minnan", "beijing"];
+
 const PRD_MODELS: Array<Omit<VoiceGatewayModel, "enabled" | "reason">> = [
   { modelId: "funasr", name: "FunASR", category: "asr", deployType: "open_source", supportedLangs: ["zh", "en", "ja"], features: ["translate"] },
   { modelId: "whisper", name: "Whisper", category: "asr", deployType: "open_source", supportedLangs: ["zh", "en", "ja", "ko"], features: ["translate"] },
-  { modelId: "qwen-audio-3.1-asr-flash", name: "Qwen Audio 3.1 ASR · 说话人分离", category: "asr", deployType: "closed_api", supportedLangs: ["zh", "en", "ja", "ko", "yue"], features: ["translate", "diarization"] },
-  { modelId: "qwen-audio-3.1-asr-flash-filetrans", name: "Qwen Audio 3.1 ASR · 长音频", category: "asr", deployType: "closed_api", supportedLangs: ["zh", "en", "ja", "ko", "yue"], features: ["translate", "diarization"] },
-  { modelId: "qwen3-asr-flash-filetrans", name: "Qwen3 ASR Flash Filetrans", category: "asr", deployType: "closed_api", supportedLangs: ["zh", "en", "ja", "ko", "yue"], features: ["translate"] },
-  { modelId: "qwen3-asr-flash", name: "Qwen3 ASR Flash", category: "asr", deployType: "closed_api", supportedLangs: ["zh", "en"], features: ["translate"] },
+  { modelId: "qwen-audio-3.1-asr-flash", name: "Qwen Audio 3.1 ASR · 说话人分离", category: "asr", deployType: "closed_api", supportedLangs: QWEN_AUDIO_31_LANGS, features: ["translate", "diarization"] },
+  { modelId: "qwen-audio-3.1-asr-flash-filetrans", name: "Qwen Audio 3.1 ASR · 长音频", category: "asr", deployType: "closed_api", supportedLangs: QWEN_AUDIO_31_LANGS, features: ["translate", "diarization"] },
+  { modelId: "qwen3-asr-flash-filetrans", name: "Qwen3 ASR Flash Filetrans", category: "asr", deployType: "closed_api", supportedLangs: QWEN3_ASR_LANGS, features: ["translate"] },
+  { modelId: "qwen3-asr-flash", name: "Qwen3 ASR Flash", category: "asr", deployType: "closed_api", supportedLangs: QWEN3_ASR_LANGS, features: ["translate"] },
   { modelId: "sensevoice", name: "SenseVoice", category: "asr", deployType: "open_source", supportedLangs: ["zh", "en", "ja", "ko", "yue"], features: ["emotion"] },
   { modelId: "wenet", name: "WeNet", category: "asr", deployType: "open_source", supportedLangs: ["zh", "en"], features: [] },
   { modelId: "nvidia-parakeet-canary", name: "NVIDIA Parakeet / Canary", category: "asr", deployType: "open_source", supportedLangs: ["en"], features: [] },
@@ -37,7 +40,7 @@ const PRD_MODELS: Array<Omit<VoiceGatewayModel, "enabled" | "reason">> = [
   { modelId: "volcengine-asr", name: "火山方舟 ASR", category: "cloud", deployType: "closed_api", supportedLangs: ["zh", "en"], features: ["translate"] },
   { modelId: "baidu-asr", name: "百度智能云语音", category: "cloud", deployType: "closed_api", supportedLangs: ["zh", "en"], features: ["translate"] },
   { modelId: "tencent-asr", name: "腾讯云 ASR", category: "cloud", deployType: "closed_api", supportedLangs: ["zh", "en", "yue"], features: ["translate"] },
-  { modelId: "aliyun-nls-asr", name: "阿里云语音服务", category: "cloud", deployType: "closed_api", supportedLangs: ["zh", "en"], features: ["translate"] },
+  { modelId: "aliyun-nls-asr", name: "阿里云语音服务", category: "cloud", deployType: "closed_api", supportedLangs: ["zh", "en", "sichuan", "shanghai"], features: ["translate"] },
   { modelId: "assemblyai", name: "AssemblyAI", category: "cloud", deployType: "closed_api", supportedLangs: ["en"], features: [] },
 ];
 

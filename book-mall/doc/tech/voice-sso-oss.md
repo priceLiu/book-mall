@@ -46,7 +46,7 @@
 
 ### `POST /api/sso/tools/voice/tts`
 
-按译文语种和原音性别合成整段语音，写入 `voice/{userId}/audio/`。粤语男声用 `Rocky`，女声用 `Kiki`；其他语种同样按男女选音色。多人译文按说话人分段换音色。请求可带 `recordId`；有记录时把 `translation_audio_url`、`translation_audio_lang` 与 `translation_audio_voice` 写回该条历史。内部按厂商字数上限分段合成，保存前合并成一个音频文件。
+按译文语种和原音性别合成整段语音，写入 `voice/{userId}/audio/`。粤语男声用 `Rocky`，女声用 `Kiki`。四川话男声用 `Eric`，女声用 `Sunny`。上海话用 `Jada`，闽南语用 `Roy`，北京话用 `Dylan`；这三档若缺对应性别，用该方言现有音色。其他语种同样按男女选音色。多人译文按说话人分段换音色。请求可带 `recordId`；有记录时把 `translation_audio_url`、`translation_audio_lang` 与 `translation_audio_voice` 写回该条历史。内部按厂商字数上限分段合成，保存前合并成一个音频文件。
 
 ### `GET /api/sso/tools/voice/records/{id}/translation-audio`
 
@@ -54,7 +54,7 @@
 
 ### `POST /api/sso/tools/gateway/asr/transcribe`
 
-语音转写。5 分钟内的录音可以 multipart 直接提交音频，Gateway 用 `qwen-audio-3.1-asr-flash` 识别，与 OSS 上传同时进行。更长录音仍先得到文件地址，再走 `qwen-audio-3.1-asr-flash-filetrans`。请求可带 `diarization=false`：单人识别走这条，关闭说话人分离，返回连贯正文。多人识别默认打开说话人分离。返回的 `transcript` 在识别到不同说话人时按下面格式分段：
+语音转写。5 分钟内的录音可以 multipart 直接提交音频，Gateway 用 `qwen-audio-3.1-asr-flash` 识别，与 OSS 上传同时进行。更长录音仍先得到文件地址，再走 `qwen-audio-3.1-asr-flash-filetrans`。请求可带 `diarization=false`：单人识别走这条，关闭说话人分离，返回连贯正文。多人识别默认打开说话人分离。请求可带 `sourceLang`。源语言是粤语、四川话、上海话、闽南语或北京话，且未开说话人分离时，Qwen Audio 3.1 会保留方言原文。返回的 `transcript` 在识别到不同说话人时按下面格式分段：
 
 ```text
 男1

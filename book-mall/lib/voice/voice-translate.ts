@@ -20,6 +20,10 @@ const LANG_LABEL: Record<string, string> = {
   ja: "日语",
   ko: "韩语",
   yue: "粤语",
+  sichuan: "四川话",
+  shanghai: "上海话",
+  minnan: "闽南语",
+  beijing: "北京话",
   fr: "法语",
   de: "德语",
   es: "西班牙语",
@@ -78,6 +82,14 @@ const LANG_LABEL: Record<string, string> = {
   si: "僧伽罗语",
   am: "阿姆哈拉语",
   auto: "原文语言",
+};
+
+const DIALECT_WRITE_HINT: Record<string, string> = {
+  yue: "请用粤语书写，保留粤语用词和语气，不要改写成普通话。",
+  sichuan: "请用四川话书写，保留四川话用词和语气，不要改写成普通话。",
+  shanghai: "请用上海话书写，保留上海话用词和语气，不要改写成普通话。",
+  minnan: "请用闽南语书写，保留闽南语用词和语气，不要改写成普通话。",
+  beijing: "请用北京话书写，保留北京话用词和语气，不要改写成普通话。",
 };
 
 export class VoiceTranslateError extends Error {
@@ -158,6 +170,7 @@ export async function translateVoiceText(opts: {
   const modelKey = await pickTranslateModelKey();
   const targetLabel = LANG_LABEL[targetLang] ?? targetLang;
   const sourceLabel = LANG_LABEL[opts.sourceLang] ?? "原文语言";
+  const dialectHint = DIALECT_WRITE_HINT[targetLang] ?? "";
   const maxTokens = Math.min(16384, Math.max(2048, Math.ceil(text.length * 2)));
 
   try {
@@ -175,7 +188,7 @@ export async function translateVoiceText(opts: {
           },
           {
             role: "user",
-            content: `将下面文本从${sourceLabel}翻译成${targetLabel}：\n\n${text}`,
+            content: `将下面文本从${sourceLabel}翻译成${targetLabel}。${dialectHint}\n\n${text}`,
           },
         ],
       },

@@ -48,6 +48,12 @@ export async function runGatewayV1AsrTranscribe(opts: {
   cacheKey?: string;
   /** 仅说话人分离模型生效。电商 / 画布字幕不要打开。 */
   diarizationEnabled?: boolean;
+  /** 仅 Qwen Audio 3.1 在未开说话人分离时保留方言原文。 */
+  keepDialect?: boolean;
+  /** Qwen3 ASR 语种提示，如 zh / yue。 */
+  language?: string;
+  /** Qwen Audio 3.1 语种提示。开说话人分离时不生效。 */
+  languageHints?: string[];
   maxWaitMs?: number;
   logMeta?: GatewayV1LogMeta;
 }): Promise<{
@@ -120,6 +126,9 @@ export async function runGatewayV1AsrTranscribe(opts: {
           sampleRate: opts.sampleRate,
           model,
           diarizationEnabled: opts.diarizationEnabled,
+          keepDialect: opts.keepDialect,
+          language: opts.language,
+          languageHints: opts.languageHints,
         })
       : await dashscopeTranscribePublicFileUrl({
           apiKey: cred.apiKey,
@@ -127,6 +136,9 @@ export async function runGatewayV1AsrTranscribe(opts: {
           fileUrl,
           model,
           diarizationEnabled: opts.diarizationEnabled,
+          keepDialect: opts.keepDialect,
+          language: opts.language,
+          languageHints: opts.languageHints,
           maxWaitMs: opts.maxWaitMs,
         });
 

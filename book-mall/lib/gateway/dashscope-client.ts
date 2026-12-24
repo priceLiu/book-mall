@@ -1431,6 +1431,9 @@ export async function dashscopeCreateAsrFiletransTask(opts: {
   model?: string;
   enableWords?: boolean;
   diarizationEnabled?: boolean;
+  keepDialect?: boolean;
+  language?: string;
+  languageHints?: string[];
 }): Promise<{ ok: true; taskId: string } | { ok: false; error: string }> {
   const fileUrl = opts.fileUrl.trim();
   if (!fileUrl) return { ok: false, error: "file_url 不能为空" };
@@ -1438,6 +1441,16 @@ export async function dashscopeCreateAsrFiletransTask(opts: {
   const fileUrlsModel = asrUsesFileUrls(model);
   const diarization =
     Boolean(opts.diarizationEnabled) && asrModelSupportsDiarization(model);
+  const keepDialect =
+    Boolean(opts.keepDialect) &&
+    (model === QWEN_AUDIO_31_ASR_FILETRANS_MODEL || model === QWEN_AUDIO_31_ASR_FLASH_MODEL);
+  const language = opts.language?.trim() || "";
+  const languageHints = (opts.languageHints ?? []).map((item) => item.trim()).filter(Boolean);
+  const fileUrlParameters: Record<string, unknown> = {
+    ...(diarization ? { diarization_enabled: true } : {}),
+    ...(keepDialect ? { keep_dialect: true } : {}),
+    ...(languageHints.length > 0 ? { language_hints: languageHints } : {}),
+  };
   return dashscopeCreateAsyncTask({
     apiKey: opts.apiKey,
     url: ASR_TRANSCRIPTION_URL,
@@ -1445,13 +1458,12 @@ export async function dashscopeCreateAsrFiletransTask(opts: {
       model,
       input: fileUrlsModel ? { file_urls: [fileUrl] } : { file_url: fileUrl },
       parameters: fileUrlsModel
-        ? diarization
-          ? { diarization_enabled: true }
-          : {}
+        ? fileUrlParameters
         : {
             channel_id: [0],
             enable_itn: false,
             enable_words: opts.enableWords ?? false,
+            ...(language ? { language } : {}),
           },
     },
   });
@@ -1557,6 +1569,9 @@ export async function dashscopeTranscribePublicFileUrl(opts: {
   fileUrl: string;
   model?: string;
   diarizationEnabled?: boolean;
+  keepDialect?: boolean;
+  language?: string;
+  languageHints?: string[];
   maxWaitMs?: number;
   baseUrl?: string | null;
 }): Promise<
@@ -1574,6 +1589,7 @@ export async function dashscopeTranscribePublicFileUrl(opts: {
       apiKey: opts.apiKey,
       baseUrl: opts.baseUrl,
       audio: opts.fileUrl,
+      language: opts.language,
     });
   }
   const created = await dashscopeCreateAsrFiletransTask(opts);
@@ -1598,6 +1614,9 @@ export async function dashscopeTranscribeInlineAudio(opts: {
   sampleRate?: number;
   model?: string;
   diarizationEnabled?: boolean;
+  keepDialect?: boolean;
+  language?: string;
+  languageHints?: string[];
 }): Promise<
   | {
       ok: true;
@@ -1617,11 +1636,15 @@ export async function dashscopeTranscribeInlineAudio(opts: {
       apiKey: opts.apiKey,
       baseUrl: opts.baseUrl,
       audio: data,
+      language: opts.language,
     });
   }
   const format = opts.format?.trim() || "wav";
   const diarization =
     Boolean(opts.diarizationEnabled) && model === QWEN_AUDIO_31_ASR_FLASH_MODEL;
+  const keepDialect =
+    Boolean(opts.keepDialect) && model === QWEN_AUDIO_31_ASR_FLASH_MODEL && !diarization;
+  const languageHints = (opts.languageHints ?? []).map((item) => item.trim()).filter(Boolean);
   const sampleRate =
     opts.sampleRate && Number.isFinite(opts.sampleRate) && opts.sampleRate > 0
       ? String(Math.round(opts.sampleRate))
@@ -1650,6 +1673,8 @@ export async function dashscopeTranscribeInlineAudio(opts: {
           format,
           ...(sampleRate ? { sample_rate: sampleRate } : {}),
           ...(diarization ? { speaker_diarization_enabled: true } : {}),
+          ...(keepDialect ? { keep_dialect: true } : {}),
+          ...(!diarization && languageHints.length > 0 ? { language_hints: languageHints } : {}),
         },
       }),
       cache: "no-store",
@@ -1681,6 +1706,7 @@ async function dashscopeTranscribeQwen3AsrFlash(opts: {
   apiKey: string;
   baseUrl?: string | null;
   audio: string;
+  language?: string;
 }): Promise<
   | {
       ok: true;
@@ -1713,7 +1739,10 @@ async function dashscopeTranscribeQwen3AsrFlash(opts: {
           ],
         },
         parameters: {
-          asr_options: { enable_itn: false },
+          asr_options: {
+            enable_itn: false,
+            ...(opts.language?.trim() ? { language: opts.language.trim() } : {}),
+          },
         },
       }),
       cache: "no-store",

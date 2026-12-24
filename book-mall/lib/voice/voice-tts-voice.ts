@@ -2,6 +2,10 @@ export type VoiceSpeakerGender = "male" | "female";
 
 const LANG_VOICES: Record<string, { male: string; female: string }> = {
   yue: { male: "Rocky", female: "Kiki" },
+  sichuan: { male: "Eric", female: "Sunny" },
+  shanghai: { male: "Jada", female: "Jada" },
+  minnan: { male: "Roy", female: "Roy" },
+  beijing: { male: "Dylan", female: "Dylan" },
   zh: { male: "Ethan", female: "Cherry" },
   "zh-TW": { male: "Ethan", female: "Cherry" },
   en: { male: "Aiden", female: "Jennifer" },
@@ -22,7 +26,8 @@ export function qwenVoiceForLangAndGender(
   gender: VoiceSpeakerGender | null | undefined,
 ): string {
   const pair = LANG_VOICES[lang.trim()] ?? { male: "Ethan", female: "Cherry" };
-  return gender === "male" ? pair.male : pair.female;
+  if (gender === "male") return pair.male || pair.female;
+  return pair.female || pair.male;
 }
 
 export function genderFromSpeakerLabel(label: string): VoiceSpeakerGender | null {

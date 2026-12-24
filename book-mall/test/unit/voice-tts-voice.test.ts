@@ -19,6 +19,19 @@ describe("qwenVoiceForLangAndGender", () => {
     expect(qwenVoiceForLangAndGender("en", "male")).toBe("Aiden");
     expect(qwenVoiceForLangAndGender("en", "female")).toBe("Jennifer");
   });
+
+  it("uses dialect voices and falls back when a gender is missing", () => {
+    expect(qwenVoiceForLangAndGender("sichuan", "male")).toBe("Eric");
+    expect(qwenVoiceForLangAndGender("sichuan", "female")).toBe("Sunny");
+    expect(qwenVoiceForLangAndGender("shanghai", "male")).toBe("Jada");
+    expect(qwenVoiceForLangAndGender("shanghai", "female")).toBe("Jada");
+    expect(qwenVoiceForLangAndGender("minnan", "male")).toBe("Roy");
+    expect(qwenVoiceForLangAndGender("minnan", "female")).toBe("Roy");
+    expect(qwenVoiceForLangAndGender("beijing", "male")).toBe("Dylan");
+    expect(qwenVoiceForLangAndGender("beijing", "female")).toBe("Dylan");
+    expect(qwenVoiceForLangAndGender("shanghai", null)).toBe("Jada");
+    expect(qwenVoiceForLangAndGender("beijing", null)).toBe("Dylan");
+  });
 });
 
 describe("parseTranslationTurns", () => {
