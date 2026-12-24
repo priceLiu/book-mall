@@ -7,6 +7,7 @@
 | 内容 | OSS Key |
 |---|---|
 | 录音文件 | `voice/{userId}/audio/{objectId}.{ext}` |
+| 译文语音 | `voice/{userId}/audio/{objectId}.{ext}` |
 | 历史记录 JSON | `voice/{userId}/records/{recordId}.json` |
 
 画布用户上传仍在 `canvas/user-upload/`，电商资源仍在 `ecom/`，一键复刻仍在 `quick-replica/`。
@@ -33,7 +34,7 @@
 
 ### `GET /api/sso/tools/voice/records/{id}`
 
-读取当前用户的一条历史。不存在则 404。记录里带 `recognize_mode`：`single` 为单人识别，`multi` 为多人识别。还可带 `title`、`segments`（`startMs` / `endMs` / `text`）。
+读取当前用户的一条历史。不存在则 404。记录里带 `recognize_mode`：`single` 为单人识别，`multi` 为多人识别。还可带 `title`、`segments`（`startMs` / `endMs` / `text`）、`translation_text`、`translation_audio_url`。
 
 ### `DELETE /api/sso/tools/voice/records/{id}`
 
@@ -42,6 +43,14 @@
 ### `GET /api/sso/tools/voice/records/{id}/audio`
 
 按当前用户读取该条历史对应的 OSS 录音，返回音频字节。Flask 播放源录音走这条，不直连公网 OSS 地址。
+
+### `POST /api/sso/tools/voice/tts`
+
+按译文语种合成整段语音，写入 `voice/{userId}/audio/`。请求可带 `recordId`；有记录时把 `translation_audio_url` 与 `translation_audio_lang` 写回该条历史。内部按厂商字数上限分段合成，保存前合并成一个音频文件。
+
+### `GET /api/sso/tools/voice/records/{id}/translation-audio`
+
+按当前用户读取该条历史已保存的译文语音，返回音频字节。
 
 ### `POST /api/sso/tools/gateway/asr/transcribe`
 

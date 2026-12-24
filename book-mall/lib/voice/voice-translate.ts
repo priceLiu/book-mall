@@ -158,6 +158,7 @@ export async function translateVoiceText(opts: {
   const modelKey = await pickTranslateModelKey();
   const targetLabel = LANG_LABEL[targetLang] ?? targetLang;
   const sourceLabel = LANG_LABEL[opts.sourceLang] ?? "原文语言";
+  const maxTokens = Math.min(16384, Math.max(2048, Math.ceil(text.length * 2)));
 
   try {
     const result = await runGatewayV1ChatCompletions({
@@ -165,11 +166,12 @@ export async function translateVoiceText(opts: {
       body: {
         model: modelKey,
         temperature: 0.2,
+        max_tokens: maxTokens,
         messages: [
           {
             role: "system",
             content:
-              "你是翻译引擎。只输出译文正文，不要解释、不要引号、不要附加原文。",
+              "你是翻译引擎。只输出译文正文，不要解释、不要引号、不要附加原文。若原文含「男1」「女1」「说话人 1」等说话人标记，请原样保留这些标记和原有分段。",
           },
           {
             role: "user",

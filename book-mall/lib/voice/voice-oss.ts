@@ -33,6 +33,8 @@ export type VoiceRecordPayload = {
   status: string;
   transcript_text: string | null;
   translation_text: string | null;
+  translation_audio_url: string | null;
+  translation_audio_lang: string | null;
   segments: VoiceSegment[] | null;
   error_code: string | null;
   error_msg: string | null;
@@ -180,6 +182,47 @@ export function voiceAudioKeyFromUrl(userId: string, fileUrl: string): string | 
   }
 }
 
+export async function getVoiceAudioByUrl(
+  userId: string,
+  fileUrl: string,
+): Promise<{ buf: Buffer; contentType: string } | null> {
+  const key = voiceAudioKeyFromUrl(userId, fileUrl);
+  if (!key) return null;
+  const buf = await getVoiceObject(key);
+  if (!buf) return null;
+  const lower = key.toLowerCase();
+  const contentType = lower.endsWith(".wav")
+    ? "audio/wav"
+    : lower.endsWith(".ogg")
+      ? "audio/ogg"
+      : "audio/mpeg";
+  return { buf, contentType };
+}
+
+export async function getVoiceTranslationAudioObject(
+  userId: string,
+  recordId: string,
+): Promise<{ buf: Buffer; contentType: string } | null> {
+  const record = await getVoiceRecord(userId, recordId);
+  const fileUrl = record?.translation_audio_url?.trim() || "";
+  if (!record || !fileUrl) return null;
+  return getVoiceAudioByUrl(userId, fileUrl);
+}
+
+export async function deleteVoiceAudioByUrl(userId: string, fileUrl: string): Promise<void> {
+  const key = voiceAudioKeyFromUrl(userId, fileUrl);
+  if (!key) return;
+  const cfgRaw = readOssEnv();
+  if ("error" in cfgRaw) throw new Error(cfgRaw.error);
+  const client = await createOssClientFrom(cfgRaw, { timeoutMs: 60_000 });
+  try {
+    await client.delete(key);
+  } catch (e) {
+    const status = e && typeof e === "object" && "status" in e ? Number((e as { status: number }).status) : 0;
+    if (status !== 404) throw e;
+  }
+}
+
 export async function getVoiceAudioObject(
   userId: string,
   recordId: string,
@@ -306,6 +349,8 @@ export function normalizeVoiceRecord(
     status: String(raw.status ?? "uploaded").trim() || "uploaded",
     transcript_text: asNullableString(raw.transcript_text ?? raw.transcriptText),
     translation_text: asNullableString(raw.translation_text ?? raw.translationText),
+    translation_audio_url: asNullableString(raw.translation_audio_url ?? raw.translationAudioUrl),
+    translation_audio_lang: asNullableString(raw.translation_audio_lang ?? raw.translationAudioLang),
     segments: asSegments(raw.segments ?? raw.segments_json),
     error_code: asNullableString(raw.error_code ?? raw.errorCode),
     error_msg: asNullableString(raw.error_msg ?? raw.errorMsg),
@@ -344,6 +389,17 @@ export async function deleteVoiceRecord(userId: string, recordId: string): Promi
   if (audioKey) {
     try {
       await client.delete(audioKey);
+    } catch (e) {
+      const status = e && typeof e === "object" && "status" in e ? Number((e as { status: number }).status) : 0;
+      if (status !== 404) throw e;
+    }
+  }
+  const translationAudioKey = record.translation_audio_url
+    ? voiceAudioKeyFromUrl(userId, record.translation_audio_url)
+    : null;
+  if (translationAudioKey) {
+    try {
+      await client.delete(translationAudioKey);
     } catch (e) {
       const status = e && typeof e === "object" && "status" in e ? Number((e as { status: number }).status) : 0;
       if (status !== 404) throw e;
