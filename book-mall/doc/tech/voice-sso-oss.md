@@ -34,7 +34,7 @@
 
 ### `GET /api/sso/tools/voice/records/{id}`
 
-读取当前用户的一条历史。不存在则 404。记录里带 `recognize_mode`：`single` 为单人识别，`multi` 为多人识别。还可带 `title`、`segments`（`startMs` / `endMs` / `text`）、`translation_text`、`translation_audio_url`。
+读取当前用户的一条历史。不存在则 404。记录里带 `recognize_mode`：`single` 为单人识别，`multi` 为多人识别。还可带 `title`、`segments`（`startMs` / `endMs` / `text`）、`translation_text`、`translation_audio_url`、`translation_audio_lang`、`translation_audio_voice`。
 
 ### `DELETE /api/sso/tools/voice/records/{id}`
 
@@ -46,7 +46,7 @@
 
 ### `POST /api/sso/tools/voice/tts`
 
-按译文语种合成整段语音，写入 `voice/{userId}/audio/`。请求可带 `recordId`；有记录时把 `translation_audio_url` 与 `translation_audio_lang` 写回该条历史。内部按厂商字数上限分段合成，保存前合并成一个音频文件。
+按译文语种和原音性别合成整段语音，写入 `voice/{userId}/audio/`。粤语男声用 `Rocky`，女声用 `Kiki`；其他语种同样按男女选音色。多人译文按说话人分段换音色。请求可带 `recordId`；有记录时把 `translation_audio_url`、`translation_audio_lang` 与 `translation_audio_voice` 写回该条历史。内部按厂商字数上限分段合成，保存前合并成一个音频文件。
 
 ### `GET /api/sso/tools/voice/records/{id}/translation-audio`
 

@@ -61,6 +61,7 @@ export async function POST(request: Request) {
           fileUrl: saved.fileUrl,
           contentType: saved.contentType,
           modelKey: saved.modelKey,
+          voiceKey: saved.voiceKey,
         });
       } catch (e) {
         const status = e instanceof VoiceTtsError ? e.status : 502;

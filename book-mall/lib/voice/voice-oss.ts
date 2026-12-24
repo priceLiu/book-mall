@@ -35,6 +35,7 @@ export type VoiceRecordPayload = {
   translation_text: string | null;
   translation_audio_url: string | null;
   translation_audio_lang: string | null;
+  translation_audio_voice: string | null;
   segments: VoiceSegment[] | null;
   error_code: string | null;
   error_msg: string | null;
@@ -351,6 +352,7 @@ export function normalizeVoiceRecord(
     translation_text: asNullableString(raw.translation_text ?? raw.translationText),
     translation_audio_url: asNullableString(raw.translation_audio_url ?? raw.translationAudioUrl),
     translation_audio_lang: asNullableString(raw.translation_audio_lang ?? raw.translationAudioLang),
+    translation_audio_voice: asNullableString(raw.translation_audio_voice ?? raw.translationAudioVoice),
     segments: asSegments(raw.segments ?? raw.segments_json),
     error_code: asNullableString(raw.error_code ?? raw.errorCode),
     error_msg: asNullableString(raw.error_msg ?? raw.errorMsg),

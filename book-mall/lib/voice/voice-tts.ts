@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { resolveGatewayAuthForBookUser } from "@/lib/gateway/book-gateway-link";
+import { runGatewayV1AudioCaption } from "@/lib/gateway/gateway-v1-caption-service";
 import { pickCredentialForKind } from "@/lib/gateway/proxy-common";
 import { routeGatewayModel } from "@/lib/gateway/model-router";
 import { forwardQwenTtsSpeech } from "@/lib/gateway/qwen-tts-proxy";
@@ -8,7 +9,18 @@ import {
   getVoiceRecord,
   saveVoiceRecord,
   uploadVoiceAudioBuffer,
+  type VoiceRecordPayload,
 } from "@/lib/voice/voice-oss";
+import { parseCaptionerResult } from "@/lib/voice/voice-speaker-gender";
+import {
+  genderFromLabeledText,
+  majorityGender,
+  normalizeSpeakerGender,
+  parseTranslationTurns,
+  qwenVoiceForLangAndGender,
+  translationAudioVoiceKey,
+  type VoiceSpeakerGender,
+} from "@/lib/voice/voice-tts-voice";
 
 const PREFERRED_TTS_MODELS = ["qwen3-tts", "qwen3-tts-flash"];
 const TTS_CHUNK_CHARS = 580;
@@ -153,6 +165,7 @@ async function synthesizeVoiceTtsBuffer(opts: {
   userId: string;
   text: string;
   lang: string;
+  voice: string;
 }): Promise<{ buffer: Buffer; contentType: string; ext: string; modelKey: string }> {
   const text = opts.text.trim();
   if (!text) throw new VoiceTtsError(400, "朗读文本为空");
@@ -173,7 +186,7 @@ async function synthesizeVoiceTtsBuffer(opts: {
     body: {
       model: modelKey,
       input: text.slice(0, TTS_CHUNK_CHARS),
-      voice: "Cherry",
+      voice: opts.voice,
       language_type: qwenLanguageTypeForVoiceLang(opts.lang),
     },
   });
@@ -188,22 +201,97 @@ async function synthesizeVoiceTtsBuffer(opts: {
   };
 }
 
+function genderFromRecordSegments(record: VoiceRecordPayload | null): VoiceSpeakerGender | null {
+  if (!record?.segments?.length) return null;
+  return majorityGender(record.segments.map((segment) => normalizeSpeakerGender(segment.gender)));
+}
+
+async function detectGenderFromOriginalAudio(
+  userId: string,
+  fileUrl: string,
+): Promise<VoiceSpeakerGender | null> {
+  const gwAuth = await resolveGatewayAuthForBookUser(userId);
+  if (!gwAuth) return null;
+  try {
+    const caption = await runGatewayV1AudioCaption({
+      auth: gwAuth,
+      fileUrl,
+      logMeta: { clientPage: "voice/tts", clientSource: "TOOL" },
+    });
+    const annotation = parseCaptionerResult(caption.result);
+    return majorityGender(annotation.speakers.map((speaker) => speaker.gender));
+  } catch {
+    return null;
+  }
+}
+
+async function resolveOriginalGender(opts: {
+  userId: string;
+  text: string;
+  record: VoiceRecordPayload | null;
+}): Promise<VoiceSpeakerGender | null> {
+  const fromTurns =
+    genderFromLabeledText(opts.text) ||
+    genderFromLabeledText(opts.record?.transcript_text || "") ||
+    genderFromLabeledText(opts.record?.translation_text || "");
+  if (fromTurns) return fromTurns;
+  const fromSegments = genderFromRecordSegments(opts.record);
+  if (fromSegments) return fromSegments;
+  const fileUrl = opts.record?.file_url?.trim() || "";
+  if (!fileUrl) return null;
+  return detectGenderFromOriginalAudio(opts.userId, fileUrl);
+}
+
 export async function synthesizeAndSaveTranslationAudio(opts: {
   userId: string;
   text: string;
   lang: string;
   recordId?: string;
-}): Promise<{ fileUrl: string; contentType: string; modelKey: string }> {
-  const chunks = splitVoiceTtsChunks(opts.text);
-  if (chunks.length === 0) throw new VoiceTtsError(400, "朗读文本为空");
+}): Promise<{ fileUrl: string; contentType: string; modelKey: string; voiceKey: string }> {
+  const recordId = (opts.recordId || "").trim();
+  const record = recordId ? await getVoiceRecord(opts.userId, recordId) : null;
+  if (recordId && !record) throw new VoiceTtsError(404, "录音不存在");
+
+  const fallbackGender = await resolveOriginalGender({
+    userId: opts.userId,
+    text: opts.text,
+    record,
+  });
+  const turns = parseTranslationTurns(opts.text).map((turn) => ({
+    ...turn,
+    gender: turn.gender ?? fallbackGender,
+  }));
+  const planned = turns.flatMap((turn) => {
+    const voice = qwenVoiceForLangAndGender(opts.lang, turn.gender);
+    return splitVoiceTtsChunks(turn.text).map((chunk) => ({ chunk, voice }));
+  });
+  if (planned.length === 0) throw new VoiceTtsError(400, "朗读文本为空");
+
+  const voiceKey = translationAudioVoiceKey(
+    opts.lang,
+    planned.map((item) => item.voice),
+  );
+  if (
+    record?.translation_audio_url?.trim() &&
+    record.translation_audio_lang === opts.lang &&
+    record.translation_audio_voice === voiceKey
+  ) {
+    return {
+      fileUrl: record.translation_audio_url,
+      contentType: "audio/wav",
+      modelKey: "qwen3-tts",
+      voiceKey,
+    };
+  }
 
   const parts: Array<{ buffer: Buffer; contentType: string; ext: string }> = [];
   let modelKey = "qwen3-tts";
-  for (const chunk of chunks) {
+  for (const item of planned) {
     const part = await synthesizeVoiceTtsBuffer({
       userId: opts.userId,
-      text: chunk,
+      text: item.chunk,
       lang: opts.lang,
+      voice: item.voice,
     });
     modelKey = part.modelKey;
     parts.push(part);
@@ -217,20 +305,18 @@ export async function synthesizeAndSaveTranslationAudio(opts: {
     ext: merged.ext,
   });
 
-  const recordId = (opts.recordId || "").trim();
-  if (recordId) {
-    const record = await getVoiceRecord(opts.userId, recordId);
-    if (!record) throw new VoiceTtsError(404, "录音不存在");
+  if (record) {
     const previousUrl = record.translation_audio_url?.trim() || "";
     await saveVoiceRecord(opts.userId, {
       ...record,
       translation_audio_url: uploaded.fileUrl,
       translation_audio_lang: opts.lang,
+      translation_audio_voice: voiceKey,
     });
     if (previousUrl && previousUrl !== uploaded.fileUrl) {
       await deleteVoiceAudioByUrl(opts.userId, previousUrl);
     }
   }
 
-  return { fileUrl: uploaded.fileUrl, contentType: merged.contentType, modelKey };
+  return { fileUrl: uploaded.fileUrl, contentType: merged.contentType, modelKey, voiceKey };
 }
