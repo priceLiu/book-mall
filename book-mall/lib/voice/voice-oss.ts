@@ -10,6 +10,14 @@ import {
   readOssEnv,
 } from "@/lib/oss-client";
 
+export type VoiceSegment = {
+  startMs: number;
+  endMs: number;
+  text: string;
+  speakerId?: number;
+  gender?: string;
+};
+
 export type VoiceRecordPayload = {
   id: string;
   user_id: string;
@@ -17,6 +25,7 @@ export type VoiceRecordPayload = {
   recognize_mode: string;
   source_lang: string;
   target_lang: string;
+  title: string | null;
   file_url: string | null;
   format: string | null;
   duration: number | null;
@@ -24,6 +33,7 @@ export type VoiceRecordPayload = {
   status: string;
   transcript_text: string | null;
   translation_text: string | null;
+  segments: VoiceSegment[] | null;
   error_code: string | null;
   error_msg: string | null;
   created_at: string;
@@ -31,7 +41,7 @@ export type VoiceRecordPayload = {
 };
 
 const SAFE_ID = /^[a-zA-Z0-9_-]{1,80}$/;
-const MAX_RECORD_BYTES = 256 * 1024;
+const MAX_RECORD_BYTES = 2 * 1024 * 1024;
 const LIST_PAGE_SIZE = 1000;
 const MAX_LIST_OBJECTS = 500;
 
@@ -182,7 +192,7 @@ export async function getVoiceAudioObject(
   const buf = await getVoiceObject(key);
   if (!buf) return null;
   const format = (record.format || "").trim().toLowerCase();
-  const contentType = format.includes("/")
+  const fallback = format.includes("/")
     ? format
     : format === "mp3"
       ? "audio/mpeg"
@@ -193,7 +203,29 @@ export async function getVoiceAudioObject(
           : format === "m4a"
             ? "audio/mp4"
             : "audio/wav";
-  return { buf, contentType };
+  return { buf, contentType: sniffVoiceAudioContentType(buf, fallback) };
+}
+
+function sniffVoiceAudioContentType(buf: Buffer, fallback: string): string {
+  if (buf.length >= 12 && buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WAVE") {
+    return "audio/wav";
+  }
+  if (buf.length >= 3 && buf.subarray(0, 3).toString("ascii") === "ID3") {
+    return "audio/mpeg";
+  }
+  if (buf.length >= 2 && buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) {
+    return "audio/mpeg";
+  }
+  if (buf.length >= 4 && buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) {
+    return "audio/webm";
+  }
+  if (buf.length >= 4 && buf.subarray(0, 4).toString("ascii") === "OggS") {
+    return "audio/ogg";
+  }
+  if (buf.length >= 8 && buf.subarray(4, 8).toString("ascii") === "ftyp") {
+    return "audio/mp4";
+  }
+  return fallback;
 }
 
 function asNullableString(value: unknown): string | null {
@@ -206,6 +238,42 @@ function asNullableNumber(value: unknown): number | null {
   if (value == null || value === "") return null;
   const num = typeof value === "number" ? value : Number(value);
   return Number.isFinite(num) ? num : null;
+}
+
+function asTitle(value: unknown): string | null {
+  const text = asNullableString(value);
+  if (!text) return null;
+  return text.slice(0, 200);
+}
+
+function asSegments(value: unknown): VoiceSegment[] | null {
+  const raw = typeof value === "string" ? safeJson(value) : value;
+  if (!Array.isArray(raw)) return null;
+  const segments: VoiceSegment[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const text = String(rec.text ?? "").trim();
+    if (!text) continue;
+    const startMs = Math.max(0, Math.round(Number(rec.startMs ?? rec.start_ms ?? 0) || 0));
+    const endRaw = Number(rec.endMs ?? rec.end_ms ?? startMs);
+    const endMs = Math.max(startMs, Math.round(Number.isFinite(endRaw) ? endRaw : startMs));
+    const segment: VoiceSegment = { startMs, endMs, text };
+    const speakerId = Number(rec.speakerId ?? rec.speaker_id);
+    if (Number.isFinite(speakerId)) segment.speakerId = speakerId;
+    const gender = String(rec.gender ?? "").trim();
+    if (gender) segment.gender = gender.slice(0, 16);
+    segments.push(segment);
+  }
+  return segments;
+}
+
+function safeJson(value: string): unknown {
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return null;
+  }
 }
 
 export function normalizeVoiceRecord(
@@ -230,6 +298,7 @@ export function normalizeVoiceRecord(
         : "multi",
     source_lang: String(raw.source_lang ?? raw.sourceLang ?? "auto").trim() || "auto",
     target_lang: String(raw.target_lang ?? raw.targetLang ?? "original").trim() || "original",
+    title: asTitle(raw.title ?? raw.file_name ?? raw.fileName),
     file_url: asNullableString(raw.file_url ?? raw.fileUrl),
     format: asNullableString(raw.format),
     duration: asNullableNumber(raw.duration),
@@ -237,6 +306,7 @@ export function normalizeVoiceRecord(
     status: String(raw.status ?? "uploaded").trim() || "uploaded",
     transcript_text: asNullableString(raw.transcript_text ?? raw.transcriptText),
     translation_text: asNullableString(raw.translation_text ?? raw.translationText),
+    segments: asSegments(raw.segments ?? raw.segments_json),
     error_code: asNullableString(raw.error_code ?? raw.errorCode),
     error_msg: asNullableString(raw.error_msg ?? raw.errorMsg),
     created_at: createdAt,
@@ -261,6 +331,25 @@ export async function saveVoiceRecord(
     contentType: "application/json",
   });
   return record;
+}
+
+export async function deleteVoiceRecord(userId: string, recordId: string): Promise<boolean> {
+  const record = await getVoiceRecord(userId, recordId);
+  if (!record) return false;
+  const cfgRaw = readOssEnv();
+  if ("error" in cfgRaw) throw new Error(cfgRaw.error);
+  const client = await createOssClientFrom(cfgRaw, { timeoutMs: 60_000 });
+  await client.delete(buildVoiceRecordOssKey(userId, recordId));
+  const audioKey = record.file_url ? voiceAudioKeyFromUrl(userId, record.file_url) : null;
+  if (audioKey) {
+    try {
+      await client.delete(audioKey);
+    } catch (e) {
+      const status = e && typeof e === "object" && "status" in e ? Number((e as { status: number }).status) : 0;
+      if (status !== 404) throw e;
+    }
+  }
+  return true;
 }
 
 export async function getVoiceRecord(

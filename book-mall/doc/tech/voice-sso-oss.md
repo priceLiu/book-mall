@@ -33,7 +33,11 @@
 
 ### `GET /api/sso/tools/voice/records/{id}`
 
-读取当前用户的一条历史。不存在则 404。记录里带 `recognize_mode`：`single` 为单人识别，`multi` 为多人识别。
+读取当前用户的一条历史。不存在则 404。记录里带 `recognize_mode`：`single` 为单人识别，`multi` 为多人识别。还可带 `title`、`segments`（`startMs` / `endMs` / `text`）。
+
+### `DELETE /api/sso/tools/voice/records/{id}`
+
+删除当前用户的这条历史 JSON，并删除对应的 `voice/{userId}/audio/` 录音对象。不存在则 404。
 
 ### `GET /api/sso/tools/voice/records/{id}/audio`
 
