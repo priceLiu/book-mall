@@ -119,6 +119,44 @@ async function pickTranslateModelKey(): Promise<string> {
   return first;
 }
 
+/** 翻译不需要推理过程；Qwen3.5/3.6 与 DeepSeek V4 默认开思考，短句也会多等几十秒。 */
+export function translateChatParams(modelKey: string): Record<string, unknown> {
+  const m = modelKey.trim().toLowerCase();
+  if (m.startsWith("deepseek-v4") || m === "deepseek-reasoner") {
+    return { enable_thinking: false, thinking_mode: "disabled" };
+  }
+  return { enable_thinking: false };
+}
+
+const SOURCE_SPEAKER_LABEL_RE = /^(男\s*\d+|女\s*\d+|说话人\s*\d+)$/;
+const TRANSLATED_SPEAKER_LABEL_RE =
+  /^(男\s*\d+|女\s*\d+|说话人\s*\d+|male\s*\d+|female\s*\d+|speaker\s*\d+|man\s*\d+|woman\s*\d+)$/i;
+
+/** 关闭思考后，模型更容易把「男1」译成 Male 1；按原文顺序改回原标签。 */
+export function restoreSpeakerLabels(source: string, translation: string): string {
+  const sourceLabels = source
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => SOURCE_SPEAKER_LABEL_RE.test(line));
+  if (sourceLabels.length === 0) return translation;
+
+  let index = 0;
+  return translation
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+      if (index < sourceLabels.length && TRANSLATED_SPEAKER_LABEL_RE.test(trimmed)) {
+        const restored = sourceLabels[index];
+        index += 1;
+        return restored ?? line;
+      }
+      return line;
+    })
+    .join("\n");
+}
+
 function extractChatText(raw: string): string {
   try {
     const parsed = JSON.parse(raw) as {
@@ -180,11 +218,12 @@ export async function translateVoiceText(opts: {
         model: modelKey,
         temperature: 0.2,
         max_tokens: maxTokens,
+        ...translateChatParams(modelKey),
         messages: [
           {
             role: "system",
             content:
-              "你是翻译引擎。只输出译文正文，不要解释、不要引号、不要附加原文。若原文含「男1」「女1」「说话人 1」等说话人标记，请原样保留这些标记和原有分段。",
+              "你是翻译引擎。只输出译文正文，不要解释、不要引号、不要附加原文。若原文含「男1」「女1」「说话人 1」等说话人标记，必须原样保留这些汉字标记和原有分段，禁止译成 Male、Female、Speaker 或其他语言。",
           },
           {
             role: "user",
@@ -197,7 +236,7 @@ export async function translateVoiceText(opts: {
     if (result.status < 200 || result.status >= 300) {
       throw new VoiceTranslateError(502, "翻译失败");
     }
-    const translation = extractChatText(result.text);
+    const translation = restoreSpeakerLabels(text, extractChatText(result.text));
     if (!translation) {
       throw new VoiceTranslateError(502, "翻译结果为空");
     }

@@ -19,7 +19,8 @@ const LANG_VOICES: Record<string, { male: string; female: string }> = {
   ru: { male: "Alek", female: "Katerina" },
 };
 
-const SPEAKER_LABEL_RE = /^(男\s*\d+|女\s*\d+|说话人\s*\d+|speaker\s*\d+)$/i;
+const SPEAKER_LABEL_RE =
+  /^(男\s*\d+|女\s*\d+|说话人\s*\d+|speaker\s*\d+|male\s*\d+|female\s*\d+|man\s*\d+|woman\s*\d+)$/i;
 
 export function qwenVoiceForLangAndGender(
   lang: string,
@@ -32,8 +33,8 @@ export function qwenVoiceForLangAndGender(
 
 export function genderFromSpeakerLabel(label: string): VoiceSpeakerGender | null {
   const text = label.trim();
-  if (/^男\s*\d+$/.test(text)) return "male";
-  if (/^女\s*\d+$/.test(text)) return "female";
+  if (/^(男|male|man)\s*\d+$/i.test(text)) return "male";
+  if (/^(女|female|woman)\s*\d+$/i.test(text)) return "female";
   return null;
 }
 

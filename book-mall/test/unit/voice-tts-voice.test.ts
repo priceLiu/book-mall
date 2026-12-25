@@ -43,6 +43,10 @@ describe("parseTranslationTurns", () => {
     expect(parseTranslationTurns("男 1\nHello?")).toEqual([
       { label: "男 1", text: "Hello?", gender: "male" },
     ]);
+    expect(parseTranslationTurns("Male 1\nHello?\n\nFemale 1\nHi.")).toEqual([
+      { label: "Male 1", text: "Hello?", gender: "male" },
+      { label: "Female 1", text: "Hi.", gender: "female" },
+    ]);
   });
 
   it("reads a single gender from labeled transcript text", () => {
