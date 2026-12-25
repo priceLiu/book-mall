@@ -457,8 +457,8 @@ export function ImageEditorCanvasStage({
   }, [empty, stageAspect, zoom]);
 
   const frameLayout = useMemo(() => {
-    const padX = posterCanvasFrame ? 8 : 16;
-    const padY = posterCanvasFrame ? 48 : 16;
+    const padX = posterCanvasFrame ? 52 : 16;
+    const padY = posterCanvasFrame ? 96 : 16;
     const availW = Math.max(1, wellBox.w - padX);
     const availH = Math.max(1, wellBox.h - padY);
     const aspect = stageAspect > 0 ? stageAspect : 1;
@@ -497,7 +497,7 @@ export function ImageEditorCanvasStage({
   useEffect(() => {
     if (wellBox.w < 48) return;
     if (posterCanvasFrame) {
-      const base = Math.max(1, wellBox.w - 8);
+      const base = Math.max(1, wellBox.w - 52);
       if (fitAvail !== base) setFitAvail(base);
       return;
     }
@@ -505,10 +505,10 @@ export function ImageEditorCanvasStage({
   }, [fitAvail, posterCanvasFrame, wellBox.w]);
 
   const posterZoomPads = () => ({
-    padX: 8,
-    padY: 48,
-    availW: Math.max(1, wellBox.w - 8),
-    availH: Math.max(1, wellBox.h - 48),
+    padX: 52,
+    padY: 96,
+    availW: Math.max(1, wellBox.w - 52),
+    availH: Math.max(1, wellBox.h - 96),
   });
 
   const internalZoomFromShown = (shown: number) => {
@@ -565,9 +565,9 @@ export function ImageEditorCanvasStage({
       setZoomMenu(false);
       return;
     }
-    const padX = posterCanvasFrame ? 8 : 48;
+    const padX = posterCanvasFrame ? 52 : 48;
     const tallChrome = frameInteract || correctionInteract;
-    const padY = posterCanvasFrame ? 48 : tallChrome ? 136 : 88;
+    const padY = posterCanvasFrame ? 96 : tallChrome ? 136 : 88;
     const availW = Math.max(1, wellBox.w - padX);
     const availH = Math.max(1, wellBox.h - padY);
     const aspect = stageAspect > 0 ? stageAspect : 1;

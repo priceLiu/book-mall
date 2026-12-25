@@ -1,11 +1,16 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 
 import {
   createImageEditorPosterPage,
   type ImageEditorPosterPage,
 } from "@/lib/image-editor-poster-pages";
+import {
+  posterPageThumbCacheKey,
+  renderImageEditorPosterPageThumb,
+} from "@/lib/image-editor-poster-page-thumb";
 import { imageEditorPosterPageThumbStyle } from "@/lib/image-editor-poster-template-thumb-ui";
 import { cn } from "@/lib/utils";
 
@@ -15,10 +20,51 @@ type Props = {
   disabled?: boolean;
   onSelect: (id: string) => void;
   onAddBelow: (page: ImageEditorPosterPage) => void;
+  onDelete: (id: string) => void;
 };
 
-export function ImageEditorPosterPagesPanel({ pages, activeId, disabled, onSelect, onAddBelow }: Props) {
+function PosterPageThumb({ page }: { page: ImageEditorPosterPage }) {
+  const cacheKey = posterPageThumbCacheKey(page);
+  const [src, setSrc] = useState<string | null>(page.imageUrl);
+  const hasLayers = Boolean(page.textOverlayJson?.trim());
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!hasLayers && page.imageUrl) {
+      setSrc(page.imageUrl);
+      return;
+    }
+    if (!hasLayers && !page.imageUrl && !page.bgPreviewUrl) {
+      setSrc(null);
+      return;
+    }
+    void renderImageEditorPosterPageThumb(page).then((url) => {
+      if (!cancelled && url) setSrc(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [cacheKey, hasLayers, page]);
+
+  if (src) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={src} alt="" className="h-full w-full object-contain object-center" />
+    );
+  }
+  return <span className="text-[10px] text-[var(--ie-subtle)]">空白页</span>;
+}
+
+export function ImageEditorPosterPagesPanel({
+  pages,
+  activeId,
+  disabled,
+  onSelect,
+  onAddBelow,
+  onDelete,
+}: Props) {
   const active = pages.find((p) => p.id === activeId) ?? pages[0] ?? null;
+  const canDelete = pages.length > 1;
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-[var(--ie-border-soft)] bg-[var(--ie-cream)] shadow-sm">
@@ -46,7 +92,7 @@ export function ImageEditorPosterPagesPanel({ pages, activeId, disabled, onSelec
         {pages.map((page, index) => {
           const selected = page.id === activeId;
           return (
-            <li key={page.id}>
+            <li key={page.id} className="group relative">
               <button
                 type="button"
                 disabled={disabled}
@@ -62,17 +108,27 @@ export function ImageEditorPosterPagesPanel({ pages, activeId, disabled, onSelec
                   {index + 1}
                 </span>
                 <div
-                  className="relative w-full overflow-hidden rounded bg-white"
+                  className="relative flex w-full items-center justify-center overflow-hidden rounded bg-white"
                   style={imageEditorPosterPageThumbStyle(page.width, page.height)}
                 >
-                  {page.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={page.imageUrl} alt="" className="h-full w-full object-contain object-center" />
-                  ) : (
-                    <span className="text-[10px] text-[var(--ie-subtle)]">空白页</span>
-                  )}
+                  <PosterPageThumb page={page} />
                 </div>
               </button>
+              {canDelete ? (
+                <button
+                  type="button"
+                  title={`删除第 ${index + 1} 页`}
+                  aria-label={`删除第 ${index + 1} 页`}
+                  disabled={disabled}
+                  className="absolute right-2 top-2 z-[2] inline-flex h-6 w-6 items-center justify-center rounded-md bg-[var(--ie-cream)]/95 text-[var(--ie-muted)] shadow-sm transition hover:text-[#dc2626] disabled:opacity-40"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDelete(page.id);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              ) : null}
             </li>
           );
         })}

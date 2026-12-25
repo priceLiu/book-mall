@@ -10,6 +10,7 @@ import { ImageEditorAddPanel } from "@/components/image-editor/image-editor-add-
 import { ImageEditorAdjustPanel } from "@/components/image-editor/image-editor-adjust-panel";
 import { ImageEditorCanvasPanel } from "@/components/image-editor/image-editor-canvas-panel";
 import { ImageEditorCanvasStage } from "@/components/image-editor/image-editor-canvas-stage";
+import { ImageEditorPosterPageChrome } from "@/components/image-editor/image-editor-poster-page-chrome";
 import { ImageEditorTaskProgressBar } from "@/components/image-editor/image-editor-task-progress-bar";
 import { ImageEditorAiFlowerPanel } from "@/components/image-editor/image-editor-ai-flower-panel";
 import { ImageEditorTextInspector } from "@/components/image-editor/image-editor-text-inspector";
@@ -53,10 +54,13 @@ import { ImageEditorToolRail } from "@/components/image-editor/image-editor-tool
 import type { PosterTemplateReplaceMode } from "@/components/image-editor/image-editor-poster-template-replace-dialog";
 import {
   createImageEditorPosterPage,
+  duplicatePosterPage,
   insertPosterPageAfter,
+  removePosterPage,
   type ImageEditorPosterPage,
 } from "@/lib/image-editor-poster-pages";
 import {
+  appendImageEditorTextDocuments,
   fitPosterPagesForSession,
   mergeActivePosterPageSnapshot,
   parsePosterPageTextDocument,
@@ -159,6 +163,7 @@ import {
   expandLegacySellingGroups,
   imageEditorTextTemplateById,
   placeOriginalSellingPoster,
+  placePosterTemplateFlat,
   placePosterTemplateFromDecompose,
   replaceSellingGroupWithDecompose,
 } from "@/lib/image-editor-text-templates";
@@ -343,11 +348,13 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       ? pathname.startsWith("/ecom/poster-design")
       : workspace === "poster";
   const searchParams = useSearchParams();
-  const { alert, confirm, toast } = useDialogs();
+  const { alert, confirm, doubleConfirm, toast } = useDialogs();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [tool, setTool] = useState<ImageEditorToolId>(posterWorkspace ? "pages" : "add");
   const [posterPages, setPosterPages] = useState<ImageEditorPosterPage[]>([]);
   const [posterActivePageId, setPosterActivePageId] = useState<string | null>(null);
+  const posterActivePageIdRef = useRef<string | null>(null);
+  posterActivePageIdRef.current = posterActivePageId;
   const [posterReplacePreset, setPosterReplacePreset] = useState<ImageEditorPosterTemplatePick | null>(null);
   const posterInitRef = useRef(false);
   const posterLiveRef = useRef<ImageEditorPosterPageLive>({
@@ -742,8 +749,8 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     setCustomPresets(readImageEditorCustomPresets());
   }, []);
 
-  useEffect(() => {
-    posterLiveRef.current = {
+  const readPosterLive = useCallback((): ImageEditorPosterPageLive => {
+    const live: ImageEditorPosterPageLive = {
       canvasW,
       canvasH,
       imageUrl,
@@ -753,7 +760,13 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       selectedTextLayerId,
       projectName: posterProjectName || null,
     };
+    posterLiveRef.current = live;
+    return live;
   }, [canvasH, canvasW, displayUrl, imageUrl, posterBgPreviewUrl, posterProjectName, selectedTextLayerId, textDoc]);
+
+  useEffect(() => {
+    readPosterLive();
+  }, [readPosterLive]);
 
   const restorePosterPageToStudio = useCallback(
     (page: ImageEditorPosterPage) => {
@@ -2125,10 +2138,21 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
     [pushPosterTextHistory, textDoc, textExportH, textExportW, toast],
   );
 
+  const posterStudioHasContent = useCallback(() => {
+    if (textDoc.overlay.layers.length > 0) return true;
+    if (!imageUrl) return false;
+    const blank =
+      canvasW > 0 &&
+      canvasH > 0 &&
+      imageUrl.startsWith("data:image/png") &&
+      imageUrl === createSolidCanvasDataUrl(canvasW, canvasH);
+    return !blank;
+  }, [canvasH, canvasW, imageUrl, textDoc.overlay.layers.length]);
+
   const placeOpenedImage = useCallback(
     async (src: string) => {
       if (posterWorkspace) {
-        if (imageUrl) {
+        if (posterStudioHasContent()) {
           localPosterReplaceSrcRef.current = src;
           setLocalPosterReplaceOpen(true);
           return;
@@ -2138,7 +2162,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       }
       applyUrl(src, undefined, undefined, { replaceSource: true });
     },
-    [applyUrl, imageUrl, posterWorkspace],
+    [applyUrl, posterStudioHasContent, posterWorkspace],
   );
 
   const onFile = async (file: File) => {
@@ -3198,12 +3222,139 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
 
   const applyPosterTemplate = useCallback(
     async (preset: ImageEditorPosterTemplatePick, mode: PosterTemplateReplaceMode) => {
+      if (mode === "new-page") {
+        const live = readPosterLive();
+        const activeId = posterActivePageIdRef.current;
+        const blank = createImageEditorPosterPage({
+          width: live.canvasW || preset.width,
+          height: live.canvasH || preset.height,
+          imageUrl: null,
+        });
+        setPosterPages((pages) => {
+          const withSnapshot = mergeActivePosterPageSnapshot(pages, activeId, live);
+          return insertPosterPageAfter(withSnapshot, activeId, blank);
+        });
+        posterActivePageIdRef.current = blank.id;
+        setPosterActivePageId(blank.id);
+        restorePosterPageToStudio(blank);
+        await applyPosterTemplate(preset, "current");
+        return;
+      }
+
       const layered = Boolean(preset.trackId?.trim() && preset.thumbSrc?.trim());
+      const rollback =
+        mode === "append"
+          ? null
+          : { id: posterActivePageIdRef.current, live: readPosterLive() };
       try {
         if (layered) {
           setBusy(true);
           setPosterDecomposeRunning(true);
         }
+
+        if (mode === "append") {
+          const live = readPosterLive();
+          const w = Math.max(200, live.canvasW || preset.width);
+          const h = Math.max(200, live.canvasH || preset.height);
+          let canvasUrl = live.imageUrl ?? live.displayUrl;
+          if (!canvasUrl) {
+            canvasUrl = createSolidCanvasDataUrl(w, h);
+            rememberBlankCanvas(canvasUrl);
+            setImageUrl(canvasUrl);
+            setDisplayUrl(canvasUrl);
+            setNaturalW(w);
+            setNaturalH(h);
+            setCanvasW(w);
+            setCanvasH(h);
+          }
+          const baseDoc = syncTextDocumentExportSize(live.textDoc, w);
+          let placedDoc = baseDoc;
+          if (layered && preset.trackId && preset.thumbSrc) {
+            const posterId = posterTemplateDecomposePosterId(preset.trackId);
+            const src = imageEditorPosterTemplateSrc(preset.thumbSrc);
+            const pack = await ensurePosterTemplateDecompose(posterId, src);
+            markPosterDecomposeComplete();
+            if (posterDecomposePackViable(pack)) {
+              const placed = placePosterTemplateFromDecompose(emptyImageEditorTextDocument(w), {
+                sample: preset.label,
+                posterId,
+                imgW: pack.imgW,
+                imgH: pack.imgH,
+                layers: pack.layers,
+                exportW: w,
+                exportH: h,
+                layersOnlyCanvas: true,
+                templateFallbackSrc: src,
+              });
+              placedDoc = appendImageEditorTextDocuments(baseDoc, placed.doc);
+              setPosterSplitTemplate({ posterId, templateSrc: src, sample: preset.label });
+            } else {
+              const flat = placePosterTemplateFlat(emptyImageEditorTextDocument(w), {
+                sample: preset.label,
+                posterId,
+                src,
+                exportW: w,
+                exportH: h,
+              });
+              placedDoc = appendImageEditorTextDocuments(baseDoc, flat.doc);
+            }
+          } else if (preset.thumbSrc) {
+            const src = imageEditorPosterTemplateSrc(preset.thumbSrc);
+            const flat = placePosterTemplateFlat(emptyImageEditorTextDocument(w), {
+              sample: preset.label,
+              posterId: preset.id,
+              src,
+              exportW: w,
+              exportH: h,
+            });
+            placedDoc = appendImageEditorTextDocuments(baseDoc, flat.doc);
+          }
+          posterTextHistorySkipRef.current = true;
+          setTextDoc(placedDoc);
+          pushPosterTextHistory(placedDoc);
+          queueMicrotask(() => {
+            posterTextHistorySkipRef.current = false;
+          });
+          setSelectedTextLayerId(null);
+          setSelectionIds([]);
+          setEditingTextLayerId(null);
+          const overlayJson = placedDoc.overlay.layers.length ? JSON.stringify(placedDoc.overlay) : null;
+          const extrasJson = Object.keys(placedDoc.extras).length ? JSON.stringify(placedDoc.extras) : null;
+          const activeId = posterActivePageIdRef.current;
+          setPosterPages((pages) => {
+            const merged = mergeActivePosterPageSnapshot(pages, activeId, {
+              ...live,
+              canvasW: w,
+              canvasH: h,
+              imageUrl: canvasUrl,
+              displayUrl: canvasUrl,
+              textDoc: placedDoc,
+            });
+            if (!activeId) return merged;
+            return merged.map((p) =>
+              p.id === activeId
+                ? {
+                    ...p,
+                    width: w,
+                    height: h,
+                    imageUrl: canvasUrl,
+                    textOverlayJson: overlayJson,
+                    textExtrasJson: extrasJson,
+                    selectedTextLayerId: null,
+                    imageOmitted: false,
+                  }
+                : p,
+            );
+          });
+          setTool("templates");
+          toast({
+            title: "已添加到当前页",
+            message: `${preset.label} · ${w}×${h}px`,
+            variant: "success",
+          });
+          return;
+        }
+
         const { url, w, h } = await commitPosterCanvas(
           preset.width,
           preset.height,
@@ -3301,7 +3452,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
           placedDoc && Object.keys(placedDoc.extras).length ? JSON.stringify(placedDoc.extras) : null;
 
         setPosterPages((pages) => {
-          const activeId = posterActivePageId ?? pages[0]?.id ?? null;
+          const activeId = posterActivePageIdRef.current ?? pages[0]?.id ?? null;
           const merged = mergeActivePosterPageSnapshot(pages, activeId, {
             ...posterLiveRef.current,
             canvasW: w,
@@ -3337,6 +3488,23 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
           variant: "success",
         });
       } catch (e) {
+        if (rollback?.id) {
+          restorePosterPageToStudio({
+            id: rollback.id,
+            width: rollback.live.canvasW,
+            height: rollback.live.canvasH,
+            imageUrl: rollback.live.imageUrl ?? rollback.live.displayUrl,
+            bgPreviewUrl: rollback.live.bgPreviewUrl,
+            textOverlayJson: rollback.live.textDoc.overlay.layers.length
+              ? JSON.stringify(rollback.live.textDoc.overlay)
+              : null,
+            textExtrasJson: Object.keys(rollback.live.textDoc.extras).length
+              ? JSON.stringify(rollback.live.textDoc.extras)
+              : null,
+            selectedTextLayerId: rollback.live.selectedTextLayerId,
+            projectName: rollback.live.projectName,
+          });
+        }
         void alert({
           title: layered ? "无法完成分层" : "无法应用模板",
           message: e instanceof Error ? e.message : "请换较小尺寸或稍后重试",
@@ -3349,16 +3517,122 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         }
       }
     },
-    [alert, commitPosterCanvas, markPosterDecomposeComplete, posterActivePageId, toast],
+    [
+      alert,
+      commitPosterCanvas,
+      markPosterDecomposeComplete,
+      pushPosterTextHistory,
+      readPosterLive,
+      rememberBlankCanvas,
+      restorePosterPageToStudio,
+      toast,
+    ],
   );
 
   const openLocalPosterTemplate = useCallback(
     async (src: string, mode: PosterTemplateReplaceMode) => {
       const source = src.trim();
       if (!source) return;
+      if (mode === "new-page") {
+        const live = readPosterLive();
+        const activeId = posterActivePageIdRef.current;
+        const blank = createImageEditorPosterPage({
+          width: live.canvasW,
+          height: live.canvasH,
+          imageUrl: null,
+        });
+        setPosterPages((pages) => {
+          const withSnapshot = mergeActivePosterPageSnapshot(pages, activeId, live);
+          return insertPosterPageAfter(withSnapshot, activeId, blank);
+        });
+        posterActivePageIdRef.current = blank.id;
+        setPosterActivePageId(blank.id);
+        restorePosterPageToStudio(blank);
+        await openLocalPosterTemplateRef.current(source, "current");
+        return;
+      }
       setBusy(true);
       setPosterDecomposeRunning(true);
       try {
+        if (mode === "append") {
+          const live = readPosterLive();
+          const img = await loadImage(source);
+          const w = Math.max(200, live.canvasW || clampPosterCanvasDimension(img.naturalWidth));
+          const h = Math.max(200, live.canvasH || clampPosterCanvasDimension(img.naturalHeight));
+          let canvasUrl = live.imageUrl ?? live.displayUrl;
+          if (!canvasUrl) {
+            canvasUrl = createSolidCanvasDataUrl(w, h);
+            rememberBlankCanvas(canvasUrl);
+            setImageUrl(canvasUrl);
+            setDisplayUrl(canvasUrl);
+            setNaturalW(w);
+            setNaturalH(h);
+            setCanvasW(w);
+            setCanvasH(h);
+          }
+          const posterId = posterMergedImageDecomposePosterId();
+          const pack = await ensurePosterMergedImageDecompose(posterId, source);
+          markPosterDecomposeComplete();
+          if (!posterDecomposePackViable(pack)) {
+            throw new Error("拆层结果不完整，请换一张或稍后重试");
+          }
+          const placed = placePosterTemplateFromDecompose(emptyImageEditorTextDocument(w), {
+            sample: "本地上传",
+            posterId,
+            imgW: pack.imgW,
+            imgH: pack.imgH,
+            layers: pack.layers,
+            exportW: w,
+            exportH: h,
+            layersOnlyCanvas: true,
+            templateFallbackSrc: source,
+          });
+          if (!placed.layerIds.length) throw new Error("未生成可编辑图层");
+          const placedDoc = appendImageEditorTextDocuments(
+            syncTextDocumentExportSize(live.textDoc, w),
+            placed.doc,
+          );
+          posterTextHistorySkipRef.current = true;
+          setTextDoc(placedDoc);
+          pushPosterTextHistory(placedDoc);
+          queueMicrotask(() => {
+            posterTextHistorySkipRef.current = false;
+          });
+          setSelectedTextLayerId(null);
+          setSelectionIds([]);
+          setEditingTextLayerId(null);
+          const overlayJson = JSON.stringify(placedDoc.overlay);
+          const extrasJson = Object.keys(placedDoc.extras).length ? JSON.stringify(placedDoc.extras) : null;
+          const activeId = posterActivePageIdRef.current;
+          setPosterPages((pages) => {
+            const merged = mergeActivePosterPageSnapshot(pages, activeId, {
+              ...live,
+              canvasW: w,
+              canvasH: h,
+              imageUrl: canvasUrl,
+              displayUrl: canvasUrl,
+              textDoc: placedDoc,
+            });
+            if (!activeId) return merged;
+            return merged.map((p) =>
+              p.id === activeId
+                ? {
+                    ...p,
+                    textOverlayJson: overlayJson,
+                    textExtrasJson: extrasJson,
+                    selectedTextLayerId: null,
+                    imageOmitted: false,
+                  }
+                : p,
+            );
+          });
+          toast({
+            title: "已添加到当前页",
+            message: "本地上传图层已加到当前页",
+            variant: "success",
+          });
+          return;
+        }
         const img = await loadImage(source);
         const w = clampPosterCanvasDimension(img.naturalWidth);
         const h = clampPosterCanvasDimension(img.naturalHeight);
@@ -3413,7 +3687,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         const overlayJson = JSON.stringify(placed.doc.overlay);
         const extrasJson = Object.keys(placed.doc.extras).length ? JSON.stringify(placed.doc.extras) : null;
         setPosterPages((pages) => {
-          const activeId = posterActivePageId ?? pages[0]?.id ?? null;
+          const activeId = posterActivePageIdRef.current ?? pages[0]?.id ?? null;
           const merged = mergeActivePosterPageSnapshot(pages, activeId, {
             ...posterLiveRef.current,
             canvasW: cw,
@@ -3471,36 +3745,125 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
         setBusy(false);
       }
     },
-    [alert, commitPosterCanvas, markPosterDecomposeComplete, posterActivePageId, pushPosterTextHistory, toast],
+    [
+      alert,
+      commitPosterCanvas,
+      markPosterDecomposeComplete,
+      pushPosterTextHistory,
+      readPosterLive,
+      rememberBlankCanvas,
+      restorePosterPageToStudio,
+      toast,
+    ],
   );
   openLocalPosterTemplateRef.current = openLocalPosterTemplate;
 
   const selectPosterPage = useCallback(
     (id: string) => {
       if (id === posterActivePageId) return;
-      let target: ImageEditorPosterPage | undefined;
-      setPosterPages((pages) => {
-        const next = mergeActivePosterPageSnapshot(pages, posterActivePageId, posterLiveRef.current);
-        target = next.find((p) => p.id === id);
-        return next;
-      });
+      const live = readPosterLive();
+      const next = mergeActivePosterPageSnapshot(posterPages, posterActivePageId, live);
+      const target = next.find((p) => p.id === id);
       if (!target) return;
+      setPosterPages(next);
       setPosterActivePageId(id);
+      posterActivePageIdRef.current = id;
       restorePosterPageToStudio(target);
     },
-    [posterActivePageId, restorePosterPageToStudio],
+    [posterActivePageId, posterPages, readPosterLive, restorePosterPageToStudio],
   );
 
   const addPosterPageBelow = useCallback(
     (page: ImageEditorPosterPage) => {
-      setPosterPages((pages) => {
-        const withSnapshot = mergeActivePosterPageSnapshot(pages, posterActivePageId, posterLiveRef.current);
-        return insertPosterPageAfter(withSnapshot, posterActivePageId, page);
-      });
+      const live = readPosterLive();
+      const withSnapshot = mergeActivePosterPageSnapshot(posterPages, posterActivePageId, live);
+      setPosterPages(insertPosterPageAfter(withSnapshot, posterActivePageId, page));
       setPosterActivePageId(page.id);
+      posterActivePageIdRef.current = page.id;
       restorePosterPageToStudio(page);
     },
-    [posterActivePageId, restorePosterPageToStudio],
+    [posterActivePageId, posterPages, readPosterLive, restorePosterPageToStudio],
+  );
+
+  const posterPageIndex = posterPages.findIndex((p) => p.id === posterActivePageId);
+  const posterPageCurrent = posterPageIndex >= 0 ? posterPageIndex + 1 : 1;
+
+  const openPosterPagesPanel = useCallback(() => {
+    setPosterPages((pages) => mergeActivePosterPageSnapshot(pages, posterActivePageId, readPosterLive()));
+    setLeftPanelOpen(true);
+    setTool("pages");
+  }, [posterActivePageId, readPosterLive]);
+
+  const goPosterPageByOffset = useCallback(
+    (offset: number) => {
+      const idx = posterPages.findIndex((p) => p.id === posterActivePageId);
+      const next = posterPages[idx + offset];
+      if (!next) return;
+      selectPosterPage(next.id);
+    },
+    [posterActivePageId, posterPages, selectPosterPage],
+  );
+
+  const addBlankPosterPage = useCallback(() => {
+    const active = posterPages.find((p) => p.id === posterActivePageId) ?? posterPages[0];
+    addPosterPageBelow(
+      createImageEditorPosterPage({
+        width: active?.width,
+        height: active?.height,
+        imageUrl: null,
+      }),
+    );
+  }, [addPosterPageBelow, posterActivePageId, posterPages]);
+
+  const duplicateActivePosterPage = useCallback(() => {
+    const snapshotPages = mergeActivePosterPageSnapshot(
+      posterPages,
+      posterActivePageId,
+      readPosterLive(),
+    );
+    const active = snapshotPages.find((p) => p.id === posterActivePageId) ?? snapshotPages[0];
+    if (!active) return;
+    addPosterPageBelow(duplicatePosterPage(active));
+  }, [addPosterPageBelow, posterActivePageId, posterPages, readPosterLive]);
+
+  const deletePosterPage = useCallback(
+    async (id: string) => {
+      const snapshotPages = mergeActivePosterPageSnapshot(
+        posterPages,
+        posterActivePageId,
+        readPosterLive(),
+      );
+      if (snapshotPages.length <= 1) {
+        await alert({
+          title: "无法删除",
+          message: "至少需要保留 1 页。",
+          variant: "error",
+        });
+        return;
+      }
+      const index = snapshotPages.findIndex((p) => p.id === id);
+      if (index < 0) return;
+      const ok = await doubleConfirm({
+        title: `删除第 ${index + 1} 页`,
+        message: "将删除该页画布与图层。",
+        secondTitle: "不可恢复",
+        secondMessage: "删除后该页内容不可恢复。",
+        confirmLabel: "删除",
+      });
+      if (!ok) return;
+      const { pages: next, nextActiveId } = removePosterPage(
+        snapshotPages,
+        id,
+        posterActivePageId,
+      );
+      setPosterPages(next);
+      if (nextActiveId && nextActiveId !== posterActivePageId) {
+        const target = next.find((p) => p.id === nextActiveId);
+        setPosterActivePageId(nextActiveId);
+        if (target) restorePosterPageToStudio(target);
+      }
+    },
+    [alert, doubleConfirm, posterActivePageId, posterPages, readPosterLive, restorePosterPageToStudio],
   );
 
   const placeSticker = useCallback(
@@ -3586,11 +3949,14 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
       case "pages":
         return (
           <ImageEditorPosterPagesPanel
-            pages={posterPages}
+            pages={mergeActivePosterPageSnapshot(posterPages, posterActivePageId, readPosterLive())}
             activeId={posterActivePageId}
             disabled={busy}
             onSelect={selectPosterPage}
             onAddBelow={addPosterPageBelow}
+            onDelete={(id) => {
+              void deletePosterPage(id);
+            }}
           />
         );
       case "templates":
@@ -3598,7 +3964,7 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
           <ImageEditorPosterTemplatePanel
             disabled={busy}
             onRequestTemplate={(p) => {
-              if (!imageUrl) {
+              if (!posterStudioHasContent()) {
                 void applyPosterTemplate(p, "current");
                 return;
               }
@@ -3977,6 +4343,11 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
                 if (layerOpen) closeLayerWorkspace();
                 setLeftPanelOpen(true);
                 if (id === "text") setAiFlowerOpen(false);
+                if (posterWorkspace && (id === "pages" || tool === "pages")) {
+                  setPosterPages((pages) =>
+                    mergeActivePosterPageSnapshot(pages, posterActivePageId, readPosterLive()),
+                  );
+                }
                 setTool(id);
               }}
             />
@@ -4210,6 +4581,24 @@ export function ImageEditorStudio({ workspace = "image" }: { workspace?: ImageEd
                 ) : null
               }
             />
+            {posterWorkspace && posterPages.length > 0 ? (
+              <ImageEditorPosterPageChrome
+                current={posterPageCurrent}
+                total={posterPages.length}
+                disabled={busy || posterDecomposeRunning}
+                canPrev={posterPageIndex > 0}
+                canNext={posterPageIndex >= 0 && posterPageIndex < posterPages.length - 1}
+                canDelete={posterPages.length > 1}
+                onOpenPages={openPosterPagesPanel}
+                onPrev={() => goPosterPageByOffset(-1)}
+                onNext={() => goPosterPageByOffset(1)}
+                onAdd={addBlankPosterPage}
+                onDuplicate={duplicateActivePosterPage}
+                onDelete={() => {
+                  if (posterActivePageId) void deletePosterPage(posterActivePageId);
+                }}
+              />
+            ) : null}
           </div>
 
           <div

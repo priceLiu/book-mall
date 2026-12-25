@@ -32,6 +32,13 @@ export function createImageEditorPosterPage(
   };
 }
 
+export function duplicatePosterPage(page: ImageEditorPosterPage): ImageEditorPosterPage {
+  return {
+    ...page,
+    id: `poster-page-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  };
+}
+
 export function insertPosterPageAfter(
   pages: ImageEditorPosterPage[],
   afterId: string | null,
@@ -43,4 +50,19 @@ export function insertPosterPageAfter(
   const next = [...pages];
   next.splice(idx + 1, 0, page);
   return next;
+}
+
+/** 删除一页；至少保留 1 页。删当前页时落到原位置的下一页，没有则落到上一页。 */
+export function removePosterPage(
+  pages: ImageEditorPosterPage[],
+  pageId: string,
+  activeId: string | null,
+): { pages: ImageEditorPosterPage[]; nextActiveId: string | null } {
+  if (pages.length <= 1) return { pages, nextActiveId: activeId };
+  const idx = pages.findIndex((p) => p.id === pageId);
+  if (idx < 0) return { pages, nextActiveId: activeId };
+  const next = pages.filter((p) => p.id !== pageId);
+  if (activeId !== pageId) return { pages: next, nextActiveId: activeId };
+  const neighbor = next[Math.min(idx, next.length - 1)] ?? next[0] ?? null;
+  return { pages: next, nextActiveId: neighbor?.id ?? null };
 }

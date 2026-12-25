@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { EcomButtonPrimary, EcomButtonSecondary } from "@/components/ui/ecom-button";
 
-export type PosterTemplateReplaceMode = "current" | "all";
+export type PosterTemplateReplaceMode = "append" | "new-page" | "current" | "all";
 
 type Props = {
   open: boolean;
@@ -28,21 +28,34 @@ export function ImageEditorPosterTemplateReplaceDialog({ open, onClose, onChoose
             <Info className="h-6 w-6" aria-hidden />
           </span>
           <DialogTitle className="text-[15px] font-semibold text-[var(--ie-ink)]">
-            使用模板后，当前内容将会被替换
+            这张模板怎么用到页面上
           </DialogTitle>
-          <DialogDescription className="sr-only">选择替换范围</DialogDescription>
+          <DialogDescription className="text-[12px] text-[var(--ie-muted)]">
+            可以加到当前页、做成新页，或替换当前页。
+          </DialogDescription>
         </DialogHeader>
-        <div className="flex gap-3 pt-1">
+        <div className="flex flex-col gap-2 pt-1">
+          <EcomButtonPrimary
+            type="button"
+            className="h-11 w-full max-w-none rounded-xl text-[13px]"
+            onClick={() => onChoose("append")}
+          >
+            添加到当前页
+          </EcomButtonPrimary>
           <EcomButtonSecondary
             type="button"
-            className="h-11 flex-1 rounded-xl text-[13px]"
+            className="h-11 w-full rounded-xl text-[13px]"
+            onClick={() => onChoose("new-page")}
+          >
+            新增页面
+          </EcomButtonSecondary>
+          <EcomButtonSecondary
+            type="button"
+            className="h-11 w-full rounded-xl text-[13px]"
             onClick={() => onChoose("current")}
           >
-            替换当前页面
+            替换当前页
           </EcomButtonSecondary>
-          <EcomButtonPrimary type="button" className="h-11 flex-1 rounded-xl text-[13px]" onClick={() => onChoose("all")}>
-            替换全部页面
-          </EcomButtonPrimary>
         </div>
       </DialogContent>
     </Dialog>

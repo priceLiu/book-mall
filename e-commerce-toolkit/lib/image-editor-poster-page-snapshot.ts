@@ -47,6 +47,30 @@ export function mergeActivePosterPageSnapshot(
   );
 }
 
+/** 把模板图层接到当前页已有图层后面，id 冲突时另起新 id。 */
+export function appendImageEditorTextDocuments(
+  base: ImageEditorTextDocument,
+  incoming: ImageEditorTextDocument,
+): ImageEditorTextDocument {
+  const layers = [...base.overlay.layers];
+  const extras = { ...base.extras };
+  const used = new Set(layers.map((layer) => layer.id));
+  for (const layer of incoming.overlay.layers) {
+    let id = layer.id;
+    if (used.has(id) || extras[id]) {
+      id = `layer-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+    used.add(id);
+    layers.push({ ...layer, id });
+    const extra = incoming.extras[layer.id];
+    if (extra) extras[id] = extra;
+  }
+  return {
+    overlay: { ...base.overlay, layers },
+    extras,
+  };
+}
+
 export function parsePosterPageTextDocument(page: ImageEditorPosterPage): ImageEditorTextDocument {
   const exportW = Math.max(320, page.width);
   if (!page.textOverlayJson) {
