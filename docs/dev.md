@@ -29,6 +29,8 @@ pnpm dev:all:clean                  # 杀占用端口 + 清各子站 .next + 再
 
 **全站架构、端口、Gateway 密钥逻辑**：见 [全站架构图与配置表.md](./全站架构图与配置表.md)。
 
+**AI 工作台**（独立仓库，不加入 `dev:all`）：见 [AI工作台.md](./AI工作台.md)。本地 `cd ai-workbench && npm run setup && npm start`。
+
 ### 平台简易剪辑台 UI 包
 
 **终端用户（线上）**：只打开浏览器使用电商 / 画布，**不需要**也**不能**在本机执行 `pnpm install`；剪辑台 JS 已打进各子站 Next **standalone** 镜像，TTS/合成走 Book API。
@@ -60,6 +62,7 @@ pnpm dev:all:clean                  # 杀占用端口 + 清各子站 .next + 再
 | common-tools（常用工具） | 3010 | http://localhost:3010 |
 | publisher-web（一键发布） | 3011 | http://localhost:3011 |
 | voice_web 前端 / 后端（语音转写，独立仓库） | 5173 / 3012 | http://localhost:5173 |
+| ai-workbench（AI 工作台，独立仓库，桌面应用） | 本机 `127.0.0.1` 动态端口 | 不走 `dev:all`；`cd ai-workbench && npm start` |
 
 ### 电商工具箱 · 穿搭动作迁移 Studio
 

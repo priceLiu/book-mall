@@ -1990,6 +1990,50 @@ const SEED_ITEMS: {
     sortOrder: 961,
     listKind: "PENDING",
   },
+  {
+    title: "AW-100 AI 工作台独立项目与文档",
+    description: "独立仓库 priceLiu/ai-workbench；本地目录 ai-workbench/；功能/部署/升级文档。",
+    docPath: "docs/AI工作台.md",
+    sortOrder: 970,
+    listKind: "PENDING",
+    completed: true,
+  },
+  {
+    title: "AW-101 切断作者回传并改自有升级源",
+    description: "升级只访问自有 GitHub；不发送安装编号；检查失败不阻塞本地使用。",
+    docPath: "docs/AI工作台.md",
+    sortOrder: 971,
+    listKind: "PENDING",
+    completed: true,
+  },
+  {
+    title: "AW-102 自有 GitHub 仓库与首个 Release",
+    description: "仓库已建 priceLiu/ai-workbench。待推送 GitHub Actions 工作流，并发布含 mac-update.json / windows-update.json 的首个安装包。",
+    docPath: "docs/AI工作台.md",
+    sortOrder: 972,
+    listKind: "PENDING",
+  },
+  {
+    title: "AW-103 Book 首页入口与 SSO app=workbench",
+    description: "Book 首页产品入口、SSO 换票；未登录先走 Book 登录。",
+    docPath: "docs/AI工作台.md",
+    sortOrder: 973,
+    listKind: "PENDING",
+  },
+  {
+    title: "AW-104 Gateway 模型接入（禁止厂商直连）",
+    description: "工作台内模型调用改走 Book 关联的 sk-gw 与 Gateway，禁止业务直连厂商。",
+    docPath: "docs/AI工作台.md",
+    sortOrder: 974,
+    listKind: "PENDING",
+  },
+  {
+    title: "AW-105 与 Book 素材/账号后续整合",
+    description: "账号互通、OSS 素材带入与回写；遵守产品前缀隔离。",
+    docPath: "docs/AI工作台.md",
+    sortOrder: 975,
+    listKind: "PENDING",
+  },
 ];
 
 async function main() {

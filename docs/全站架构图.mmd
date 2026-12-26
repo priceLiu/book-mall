@@ -26,6 +26,7 @@ flowchart TB
     CT["common-tools :3010"]
     PW["publisher-web :3011"]
     VW["voice_web :5173 / :3012"]
+    AW["ai-workbench desktop · 127.0.0.1"]
   end
 
   subgraph bg ["Async / Background"]
@@ -37,6 +38,7 @@ flowchart TB
 
   U --> BM
   U --> TW & FW & SW & CW & GWC & PO & EC & QR & DR & CT & PW & VW
+  U --> AW
 
   TW & CW & SW & PO & EC & QR & DR & CT & PW & VW -->|"Book SSO tools_token"| BM
   TW & CW & SW & PO & EC & QR & CT & VW -->|"introspect / gateway proxy"| BM

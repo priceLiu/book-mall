@@ -26,6 +26,7 @@ flowchart TB
     CT["常用工具"]
     PW["一键发布"]
     VW["语音转写"]
+    AW["AI 工作台"]
   end
 
   subgraph bg ["异步 / 后台"]
@@ -37,6 +38,7 @@ flowchart TB
 
   U --> BM
   U --> TW & FW & SW & CW & GWC & PO & EC & QR & DR & CT & PW & VW
+  U --> AW
 
   TW & CW & SW & PO & EC & QR & DR & CT & PW & VW -->|"主站 SSO（tools_token）"| BM
   TW & CW & SW & PO & EC & QR & CT & VW -->|"准入 introspect / Gateway 代理"| BM
