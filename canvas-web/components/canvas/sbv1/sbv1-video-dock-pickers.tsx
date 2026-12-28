@@ -59,6 +59,7 @@ import {
 import {
   buildSbv1VideoEngineSettingsPatch,
   collectSbv1DockVideoModels,
+  SBV1_DOCK_VIDEO_MODEL_KEYS,
 } from "./sbv1-video-generate-settings-modal";
 import {
   isSbv1MotionControlModelKey,
@@ -280,7 +281,14 @@ export function Sbv1VideoDockModelPicker({
     ];
     if (keys.length === 0) return all;
     const set = new Set(keys.map((k) => k.toLowerCase()));
-    const filtered = all.filter((e) => set.has(e.model.modelKey.toLowerCase()));
+    const allowed = new Set(
+      SBV1_DOCK_VIDEO_MODEL_KEYS.map((k) => k.toLowerCase()),
+    );
+    const filtered = all.filter(
+      (e) =>
+        set.has(e.model.modelKey.toLowerCase()) ||
+        allowed.has(e.model.modelKey.toLowerCase()),
+    );
     return filtered.length > 0 ? filtered : all;
   }, [providers, catalog, refLinkCount]);
   const label = sbv1VideoModelTriggerLabel(data, providers);

@@ -29,6 +29,12 @@ export const SBV1_IMAGE_MODEL_KEYS = [
   "doubao-seedream-5-0-lite",
   "doubao-seedream-5-5",
   "doubao-seedream-4-5",
+  "nano-banana-3",
+  "nano-banana-3-layer-decomposition",
+  "gpt-image-2-6-flare",
+  "gpt-image-2-6-sunburst",
+  "gpt-image-2-6-economy",
+  "muse/image-2-0",
 ] as const;
 
 export type Sbv1ImageQuality = "low" | "standard" | "high";

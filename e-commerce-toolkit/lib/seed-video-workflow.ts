@@ -1245,6 +1245,16 @@ export function resolveProductionModeLabel(project: SeedVideoProject): string {
   return "种草视频成片";
 }
 
+function isKie2026StoryboardVideoModel(modelKey: string): boolean {
+  const k = modelKey.trim().toLowerCase();
+  return (
+    k.includes("seedance") ||
+    k.startsWith("kling-4") ||
+    k.startsWith("happywan/") ||
+    k === "muse/video-2-0"
+  );
+}
+
 export function filterVideoModelsForMode(
   modelKeys: string[],
   direct: boolean,
@@ -1252,11 +1262,11 @@ export function filterVideoModelsForMode(
   const wan30Keys = new Set(["wan3.0-video", "wan3.0-video-prime"]);
   const isWan30 = (k: string) => wan30Keys.has(k);
   if (direct) {
-    // 方案①整图成片：种草素材须走 R2V；同时保留 wan3.0 t2v / Seedance 备选
+    // 方案①整图成片：种草素材须走 R2V；同时保留 wan3.0 t2v / Seedance / 2026 KIE 备选
     return modelKeys.filter(
       (k) =>
         isWan30(k) ||
-        k.includes("seedance") ||
+        isKie2026StoryboardVideoModel(k) ||
         k.includes("t2v") ||
         k.includes("r2v") ||
         k.includes("i2v"),
@@ -1268,7 +1278,7 @@ export function filterVideoModelsForMode(
       (k.includes("r2v") ||
         k.includes("i2v") ||
         k.includes("kling") ||
-        k.includes("seedance")),
+        isKie2026StoryboardVideoModel(k)),
   );
 }
 

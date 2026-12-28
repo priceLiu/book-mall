@@ -45,6 +45,29 @@ const CANVAS_HIDDEN_IMAGE_MODEL_KEYS = new Set([
   "seedream-4.5",
 ]);
 
+function sortCanvasModelsByDisplayName<
+  T extends { displayName?: string; modelKey: string },
+>(models: T[]): T[] {
+  return [...models].sort((a, b) => {
+    const left = (a.displayName || a.modelKey)
+      .replace(/\(kie\)/gi, "")
+      .replace(/[-_./]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const right = (b.displayName || b.modelKey)
+      .replace(/\(kie\)/gi, "")
+      .replace(/[-_./]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const byName = left.localeCompare(right, "zh-CN", {
+      numeric: true,
+      sensitivity: "base",
+    });
+    if (byName !== 0) return byName;
+    return a.modelKey.localeCompare(b.modelKey, "en", { numeric: true });
+  });
+}
+
 export function stripCanvasSupersededImageModels(
   providers: CanvasProviderDto[],
 ): CanvasProviderDto[] {
@@ -146,7 +169,10 @@ function rowToModelDto(
   return {
     id: `${providerId}::${row.modelKey}`,
     modelKey: row.modelKey,
-    displayName: meta.displayName || row.displayName,
+    displayName:
+      meta.displayName && meta.displayName !== row.modelKey
+        ? meta.displayName
+        : row.displayName || meta.displayName,
     role: meta.role,
     description: meta.description ?? row.description ?? null,
     paramsSchema: meta.paramsSchema ?? null,
@@ -257,7 +283,7 @@ export function mergeKnownBailianImageModelsForCanvas(
       ),
     );
   }
-  bailian.models.sort((a, b) => a.sortOrder - b.sortOrder);
+  bailian.models = sortCanvasModelsByDisplayName(bailian.models);
   return out;
 }
 
@@ -322,7 +348,7 @@ export function mergeKnownVolcengineImageModelsForCanvas(
     );
     existing.add(meta.modelKey);
   }
-  volc.models.sort((a, b) => a.sortOrder - b.sortOrder);
+  volc.models = sortCanvasModelsByDisplayName(volc.models);
   return out;
 }
 
@@ -387,7 +413,7 @@ export function mergeKnownMinimaxSpeechModelsForCanvas(
       ),
     );
   }
-  minimax.models.sort((a, b) => a.sortOrder - b.sortOrder);
+  minimax.models = sortCanvasModelsByDisplayName(minimax.models);
   return out;
 }
 
@@ -422,7 +448,7 @@ export async function buildCanvasProvidersFromRegistry(
   });
 
   for (const p of byProvider.values()) {
-    p.models.sort((a, b) => a.sortOrder - b.sortOrder);
+    p.models = sortCanvasModelsByDisplayName(p.models);
   }
 
   let providers = [...byProvider.values()];

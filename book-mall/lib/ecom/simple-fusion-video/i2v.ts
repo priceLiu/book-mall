@@ -229,6 +229,7 @@ export async function runSimpleFusionI2v(opts: {
     });
     const { taskId, logId } = await ecomGwCreateKieJob(opts.userId, {
       model,
+      gatewayModelKey: modelKey,
       input,
       clientPage: opts.clientPage,
     });

@@ -33,7 +33,13 @@ export async function loadEcomStoryboardGatewayModels(
 
   if (persona === "PLATFORM_CREDIT") {
     const [chatModels, imageModels, videoModels] = await Promise.all([
-      listModelsForApp({ appTag: "ecom", role: "LLM", persona: "PLATFORM_CREDIT", boundKinds: [] }),
+      listModelsForApp({
+        appTag: "ecom",
+        sceneKey: "ecom-storyboard-chat",
+        role: "LLM",
+        persona: "PLATFORM_CREDIT",
+        boundKinds: [],
+      }),
       listModelsForApp({
         appTag: "ecom",
         sceneKey: "ecom-storyboard-image",
@@ -41,7 +47,13 @@ export async function loadEcomStoryboardGatewayModels(
         persona: "PLATFORM_CREDIT",
         boundKinds: [],
       }),
-      listModelsForApp({ appTag: "ecom", role: "VIDEO", persona: "PLATFORM_CREDIT", boundKinds: [] }),
+      listModelsForApp({
+        appTag: "ecom",
+        sceneKey: "ecom-storyboard-video",
+        role: "VIDEO",
+        persona: "PLATFORM_CREDIT",
+        boundKinds: [],
+      }),
     ]);
     return {
       chatModels: registryRowsToEcomModels(chatModels),
@@ -55,7 +67,13 @@ export async function loadEcomStoryboardGatewayModels(
   const gw = await resolveEcomGatewayAuthForUser(userId);
   const boundKinds = gw?.credentials.map((c) => c.providerKind) ?? [];
   const [chatModels, imageModels, videoModels] = await Promise.all([
-    listModelsForApp({ appTag: "ecom", role: "LLM", persona: "BYOK", boundKinds }),
+    listModelsForApp({
+      appTag: "ecom",
+      sceneKey: "ecom-storyboard-chat",
+      role: "LLM",
+      persona: "BYOK",
+      boundKinds,
+    }),
     listModelsForApp({
       appTag: "ecom",
       sceneKey: "ecom-storyboard-image",
@@ -63,7 +81,13 @@ export async function loadEcomStoryboardGatewayModels(
       persona: "BYOK",
       boundKinds,
     }),
-    listModelsForApp({ appTag: "ecom", role: "VIDEO", persona: "BYOK", boundKinds }),
+    listModelsForApp({
+      appTag: "ecom",
+      sceneKey: "ecom-storyboard-video",
+      role: "VIDEO",
+      persona: "BYOK",
+      boundKinds,
+    }),
   ]);
 
   return {

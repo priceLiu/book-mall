@@ -5,6 +5,7 @@ import {
 } from "@/lib/canvas/dashscope-sbv1-t2v";
 import { BAILIAN_R2V_MODEL_IDS } from "@/lib/canvas/providers/bailian-r2v";
 import { isVolcengineStoryVideoModelKey } from "@/lib/canvas/canvas-video-volcengine";
+import { KIE_2026_VIDEO_MODEL_KEYS } from "@/lib/gateway/kie-2026-12-models";
 
 /** 火山方舟 Seedance 多图参考成片 */
 export const STORYBOARD_VOLCENGINE_VIDEO_MODELS = [
@@ -13,7 +14,7 @@ export const STORYBOARD_VOLCENGINE_VIDEO_MODELS = [
 ] as const;
 
 /** KIE 多图参考成片（Seedance 等；可灵 3.0 已迁百炼） */
-export const STORYBOARD_KIE_VIDEO_MODELS = ["bytedance/seedance-2"] as const;
+export const STORYBOARD_KIE_VIDEO_MODELS = [...KIE_2026_VIDEO_MODEL_KEYS] as const;
 
 /** 百炼 DashScope · 可灵 3.0 图/文生视频 */
 export const STORYBOARD_KLING30_VIDEO_MODELS = [
@@ -68,12 +69,17 @@ export function isStoryboardKieVideoModel(modelKey: string): boolean {
   const k = modelKey.trim().toLowerCase();
   if (isStoryboardKling30VideoModel(modelKey)) return false;
   return (
-    k === "bytedance/seedance-2" ||
+    (KIE_2026_VIDEO_MODEL_KEYS as readonly string[]).includes(k) ||
     k.includes("bytedance/seedance")
   );
 }
 
 export function resolveStoryboardKieVideoUpstreamModel(modelKey: string): string {
+  const k = modelKey.trim();
+  if ((KIE_2026_VIDEO_MODEL_KEYS as readonly string[]).includes(k.toLowerCase())) {
+    return k;
+  }
+  if (k.toLowerCase().includes("bytedance/seedance")) return k;
   return "bytedance/seedance-2";
 }
 
@@ -131,7 +137,7 @@ export function resolveStoryboardVideoModel(modelKey?: string): string {
   if ((STORYBOARD_VIDEO_MODELS as readonly string[]).includes(k)) return k;
   if (isStoryboardWan30VideoModel(k)) return k;
   if (isStoryboardKling30VideoModel(k)) return "kling-3.0/video";
-  if (isStoryboardKieVideoModel(k)) return "bytedance/seedance-2";
+  if (isStoryboardKieVideoModel(k)) return resolveStoryboardKieVideoUpstreamModel(k);
   if (isStoryboardBailianR2vVideoModel(k)) return k;
   throw new Error(
     `视频模型「${raw}」暂不支持电商分镜成片；请在模型列表中选择已绑定的 R2V（如 happyhorse-1.1-r2v、wan2.7-r2v）或 Seedance / Wan 3.0。`,

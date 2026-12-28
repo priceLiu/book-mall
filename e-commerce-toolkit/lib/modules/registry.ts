@@ -116,6 +116,16 @@ export const ECOM_MODULES: EcomModuleDef[] = [
     tile: "parchment",
   },
   {
+    id: "ecom-music",
+    title: "电商音乐",
+    tagline: "生成 / 延续 / 翻唱 / 分轨 · KIE Music API",
+    href: "/ecom/music",
+    kind: "video",
+    toolKey: "ecom-toolkit__music",
+    action: "generate",
+    tile: "dark",
+  },
+  {
     id: "image-layer",
     title: "图片处理",
     tagline: "背景与主体 · 擦除重绘 · AI 拆层",

@@ -29,8 +29,9 @@ import { formatStoryboardImageModelTypeLabel } from "@/lib/storyboard-image-mode
 import { formatStoryboardVideoModelTypeLabel } from "@/lib/storyboard-video-model-type";
 import type { StoryboardGatewayModel } from "@/lib/storyboard-types";
 import { cn } from "@/lib/utils";
+import { compareModelDisplayName } from "@/lib/compare-model-display-name";
 
-export type EcomGatewayPickerMode = "image" | "video" | "chat";
+export type EcomGatewayPickerMode = "image" | "video" | "chat" | "music";
 
 export function countGatewayModelAdjustableParams(
   mode: EcomGatewayPickerMode,
@@ -38,7 +39,7 @@ export function countGatewayModelAdjustableParams(
   videoTarget: "panel" | "fullSheet",
   lockedRatio?: boolean,
 ): number {
-  if (mode === "chat") return 0;
+  if (mode === "chat" || mode === "music") return mode === "music" ? 1 : 0;
   if (mode === "image") {
     if (lockedRatio) return 1;
     return imagePickerUsesAspectRatioOnly(modelKey) ? 1 : 2;
@@ -88,6 +89,7 @@ function modelVideoDurationLabel(
 
 function modelRefCountLabel(mode: EcomGatewayPickerMode, modelKey: string): string {
   if (mode === "chat") return "文本 / 多模态对话";
+  if (mode === "music") return "音乐生成 / 编辑";
   return formatStoryboardModelRefCountLabel(modelKey, mode);
 }
 
@@ -96,6 +98,7 @@ function modelTypeLabel(mode: EcomGatewayPickerMode, model: StoryboardGatewayMod
     if (model.role === "LLM") return "文本模型";
     return model.role || "助手";
   }
+  if (mode === "music") return "音乐模型";
   if (mode === "video") return formatStoryboardVideoModelTypeLabel(model.modelKey);
   return formatStoryboardImageModelTypeLabel(model.modelKey, model.role);
 }
@@ -182,7 +185,7 @@ export function EcomGatewayModelMediaFilterBar({
   value,
   onChange,
 }: {
-  mode: Exclude<EcomGatewayPickerMode, "chat">;
+  mode: Exclude<EcomGatewayPickerMode, "chat" | "music">;
   models: StoryboardGatewayModel[];
   value: StoryboardModelMediaFilter;
   onChange: (next: StoryboardModelMediaFilter) => void;
@@ -228,7 +231,15 @@ export function buildEcomGatewayModelGroups(
   const platformFlat = models.some((m) => m.platformOffering);
   const groups: { kind: string; models: StoryboardGatewayModel[] }[] = [];
   if (platformFlat) {
-    groups.push({ kind: "platform", models: visibleModels });
+    groups.push({
+      kind: "platform",
+      models: [...visibleModels].sort((a, b) =>
+        compareModelDisplayName(
+          a.displayName || a.modelKey,
+          b.displayName || b.modelKey,
+        ),
+      ),
+    });
   } else {
     for (const m of visibleModels) {
       const kind = m.sourceLabel?.trim() || m.providerKind || "UNKNOWN";
@@ -238,6 +249,14 @@ export function buildEcomGatewayModelGroups(
         groups.push(g);
       }
       g.models.push(m);
+    }
+    for (const g of groups) {
+      g.models.sort((a, b) =>
+        compareModelDisplayName(
+          a.displayName || a.modelKey,
+          b.displayName || b.modelKey,
+        ),
+      );
     }
   }
   return groups;
@@ -274,7 +293,7 @@ export function EcomGatewayModelGroupedList({
   const groups = buildEcomGatewayModelGroups(models, visibleModels);
   return (
     <div className="space-y-4">
-      {!hideTypeFilter && mode !== "chat" ? (
+      {!hideTypeFilter && mode !== "chat" && mode !== "music" ? (
         <EcomGatewayModelMediaFilterBar
           mode={mode}
           models={models}

@@ -47,6 +47,12 @@ export const ECOM_IMAGE_PROCESSING_MODEL_KEYS = [
   "nano-banana-pro",
   "seedream-4.5",
   "nano-banana-2",
+  "nano-banana-3",
+  "nano-banana-3-layer-decomposition",
+  "gpt-image-2-6-flare",
+  "gpt-image-2-6-sunburst",
+  "gpt-image-2-6-economy",
+  "muse/image-2-0",
   ECOM_OUTPAINT_MODEL_KEY,
   ECOM_WANX_PAINTING_MODEL_KEY,
   ECOM_WAN_I2I_MODEL_KEY,
@@ -126,7 +132,9 @@ export function isKieGenerativeImageModelKey(modelKey: string): boolean {
     modelKey === "google/nano-banana-edit" ||
     modelKey === "nano-banana-2" ||
     modelKey === "seedream-4.5" ||
-    modelKey === "seedream-5-lite"
+    modelKey === "seedream-5-lite" ||
+    modelKey.startsWith("gpt-image-2-6") ||
+    modelKey === "muse/image-2-0"
   );
 }
 

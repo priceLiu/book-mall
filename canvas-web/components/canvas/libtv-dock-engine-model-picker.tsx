@@ -121,12 +121,14 @@ export function LibtvDockEngineModelPicker({
         rect={rect}
         placement={dropdownPlacement}
         estimatedHeight={360}
-        className={LIBTV_DOCK_MODEL_POPOVER_CLASS}
+        containScroll
+        fillHeight
+        className={`${LIBTV_DOCK_MODEL_POPOVER_CLASS} flex min-h-0 flex-col overflow-hidden`}
       >
-        <p className="px-3 pb-1.5 pt-0.5 text-[13px] font-medium text-white/75">
+        <p className="shrink-0 px-3 pb-1.5 pt-0.5 text-[13px] font-medium text-white/75">
           选择模型
         </p>
-        <div className="max-h-[min(52vh,420px)] space-y-3 overflow-y-auto px-1.5 pb-1">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-1.5 pb-1">
           {modelGroups.map((group) => (
             <section key={group.providerId}>
               <p className="sticky top-0 z-[1] bg-[#1c1c1e] px-2 py-1 text-[10px] font-medium tracking-wide text-white/45">

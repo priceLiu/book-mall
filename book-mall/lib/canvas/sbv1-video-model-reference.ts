@@ -47,7 +47,16 @@ const SINGLE_I2V_KEYS = new Set([
   "grok-imagine-video-1-5-preview",
 ]);
 
-const KIE_MULTI_REF_KEYS = new Set(["bytedance/seedance-2"]);
+const KIE_MULTI_REF_KEYS = new Set([
+  "bytedance/seedance-2",
+  "bytedance/seedance-2-5",
+  "kling-4.0",
+  "kling-4.0-flash",
+  "kling-4.5-preview",
+  "happywan/video",
+  "happywan/video-prime",
+  "muse/video-2-0",
+]);
 
 const DASHSCOPE_T2V_KEYS = new Set([
   "wan2.6-t2v",
@@ -184,10 +193,20 @@ export function getSbv1VideoModelRefCaps(
   }
 
   if (KIE_MULTI_REF_KEYS.has(k)) {
+    const maxRefsOmni =
+      k === "bytedance/seedance-2-5"
+        ? 30
+        : k.startsWith("happywan/")
+          ? 50
+          : k === "muse/video-2-0"
+            ? 20
+            : k.startsWith("kling-4")
+              ? 10
+              : 9;
     return {
-      supportedModes: ["omni"],
+      supportedModes: ["omni", "first_last"],
       refApi: "bailian_r2v_media",
-      maxRefsOmni: 8,
+      maxRefsOmni,
     };
   }
 

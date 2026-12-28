@@ -68,6 +68,7 @@ import {
   ecomModelKeysForTemplate,
   fetchEcomModelTemplateCatalog,
 } from "@/lib/model-template-catalog";
+import { compareModelDisplayName } from "@/lib/compare-model-display-name";
 
 /** 弹层默认尺寸（可被 `contentClassName` 覆盖） */
 export const STORYBOARD_MODEL_PICKER_DIALOG_CLASS =
@@ -171,6 +172,7 @@ function pickerTitle(
   videoTarget?: "panel" | "fullSheet",
 ) {
   if (mode === "chat") return "选择助手模型";
+  if (mode === "music") return "选择音乐模型";
   if (mode === "image") {
     return typeof panelIndex === "number" ? `镜头 ${panelIndex} · 重新生图` : "生成全部分镜图";
   }
@@ -301,7 +303,14 @@ export function StoryboardModelPickerDialog({
   }, [open, value, nativeOverlay]);
 
   const visibleModels = useMemo(() => {
-    if (mode === "chat") return models;
+    if (mode === "chat" || mode === "music") {
+      return [...models].sort((a, b) =>
+        compareModelDisplayName(
+          a.displayName || a.modelKey,
+          b.displayName || b.modelKey,
+        ),
+      );
+    }
     const typed = hideTypeFilter
       ? models
       : models.filter((m) =>
@@ -311,6 +320,11 @@ export function StoryboardModelPickerDialog({
       typed,
       templateModelKeys,
       hideTypeFilter,
+    ).sort((a, b) =>
+      compareModelDisplayName(
+        a.displayName || a.modelKey,
+        b.displayName || b.modelKey,
+      ),
     );
   }, [hideTypeFilter, models, mode, mediaFilter, templateModelKeys]);
 
@@ -540,9 +554,11 @@ export function StoryboardModelPickerDialog({
           <p className="text-sm text-[var(--ecom-muted)]">
             {mode === "chat"
               ? "正在加载助手模型…"
-              : mode === "video"
-                ? "正在加载视频模型…"
-                : "正在加载 Gateway 生图模型…"}
+              : mode === "music"
+                ? "正在加载音乐模型…"
+                : mode === "video"
+                  ? "正在加载视频模型…"
+                  : "正在加载 Gateway 生图模型…"}
           </p>
         </div>
       ) : !hasAnyModel ? (
@@ -551,7 +567,9 @@ export function StoryboardModelPickerDialog({
             {modelsEmptyHint ??
               (mode === "chat"
                 ? "暂无可用助手模型，请先在 Gateway 绑定凭证。"
-                : `暂无可用${mode === "image" ? "生图" : "视频"}模型，请先在 Gateway 绑定凭证。`)}
+                : mode === "music"
+                  ? "暂无可用音乐模型，请先在 Gateway 绑定凭证。"
+                  : `暂无可用${mode === "image" ? "生图" : "视频"}模型，请先在 Gateway 绑定凭证。`)}
           </p>
           {onRetryLoadModels ? (
             <EcomButtonSecondary
@@ -576,7 +594,7 @@ export function StoryboardModelPickerDialog({
             visibleModels={visibleModels}
             selectedKey={draftKey}
             onSelect={setDraftKey}
-            hideTypeFilter={hideTypeFilter || mode === "chat"}
+            hideTypeFilter={hideTypeFilter || mode === "chat" || mode === "music"}
             mediaFilter={mediaFilter}
             onMediaFilterChange={setMediaFilter}
             videoTarget={videoTarget}

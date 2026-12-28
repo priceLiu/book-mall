@@ -8,6 +8,7 @@ import marketPresentation from "@/config/gateway-market-presentation.json";
 export type MarketTaskTag =
   | "text-to-image"
   | "image-to-image"
+  | "text-to-video"
   | "image-to-video"
   | "video-to-video"
   | "motion-control"
@@ -29,7 +30,7 @@ function normalizeTaskTag(raw: string): MarketTaskTag | null {
     "image-to-image": "image-to-image",
     "image-to-video": "image-to-video",
     "video-to-video": "video-to-video",
-    "text-to-video": "image-to-video",
+    "text-to-video": "text-to-video",
     "motion-control": "motion-control",
     "video-upscale": "video-upscale",
     "text-to-music": "text-to-music",
@@ -73,10 +74,14 @@ export function marketTaskTagsForModel(input: {
   if (k === "wan2.7-image-pro") return ["text-to-image", "image-to-image"];
   if (k === "google/nano-banana") return ["text-to-image", "image-to-image"];
   if (k === "4o-image") return ["text-to-image", "image-to-image"];
-  if (k === "nano-banana-2") return ["text-to-image", "image-to-image"];
+  if (k === "nano-banana-2" || k === "nano-banana-3" || k.startsWith("gpt-image-2-6") || k === "muse/image-2-0") {
+    return ["text-to-image", "image-to-image"];
+  }
 
   if (k === "wan3.0-video" || k === "wan3.0-video-prime") return ["image-to-video"];
-  if (k === "bytedance/seedance-2") return ["image-to-video", "video-to-video"];
+  if (k === "bytedance/seedance-2" || k === "bytedance/seedance-2-5" || k.startsWith("kling-4") || k.startsWith("happywan/") || k === "muse/video-2-0") {
+    return ["text-to-video", "image-to-video", "video-to-video"];
+  }
   if (k === "bytedance/seedance-2-mini") return ["image-to-video", "video-to-video"];
 
   if (k === "veo3" || k === "veo3.1" || k === "veo3_fast") {
@@ -139,8 +144,61 @@ export function gatewayRouteDisplayName(
     "google/nano-banana": "NanoBanana Gemini 2.5 Flash T2I",
     "google/nano-banana-edit": "NanoBanana Gemini 2.5 Flash I2I",
     "4o-image": "4o Image T2I/I2I",
-    "bytedance/seedance-2": "Seedance 2.0 (KIE)",
+    "nano-banana-2": "Nano Banana 2",
+    "flux-2-pro": "Flux 2 Pro",
+    "qwen-text-to-image": "Qwen Text to Image",
+    "seedream-4.5": "Seedream 4.5",
+    "seedream-5-lite": "Seedream 5 Lite",
+    "happyhorse-1.0-t2v": "HappyHorse 1.0 T2V",
+    "happyhorse-1.0-i2v": "HappyHorse 1.0 I2V",
+    "happyhorse-1.0-r2v": "HappyHorse 1.0 R2V",
+    "happyhorse-1.0-video-edit": "HappyHorse 1.0 Video Edit",
+    "happyhorse-1.1-t2v": "HappyHorse 1.1 T2V",
+    "happyhorse-1.1-i2v": "HappyHorse 1.1 I2V",
+    "happyhorse-1.1-r2v": "HappyHorse 1.1 R2V",
+    "kling-2.6/motion-control": "Kling 2.6 Motion Control",
+    "pixverse-c1-t2v": "PixVerse C1 T2V",
+    "pixverse-c1-it2v": "PixVerse C1 I2V",
+    "pixverse-v6-t2v": "PixVerse V6 T2V",
+    "pixverse-v6-it2v": "PixVerse V6 I2V",
+    "veo-2": "Veo 2",
+    "wan/2-6-video-to-video": "Wan 2.6 Video to Video",
+    "wan2.5-i2v-preview": "Wan 2.5 I2V Preview",
+    "wan2.5-t2v-preview": "Wan 2.5 T2V Preview",
+    "wan2.6-i2v": "Wan 2.6 I2V",
+    "wan2.6-i2v-flash": "Wan 2.6 I2V Flash",
+    "wan2.6-r2v-flash": "Wan 2.6 R2V Flash",
+    "wan2.6-t2v": "Wan 2.6 T2V",
+    "wan2.7-i2v-2026-04-25": "Wan 2.7 I2V 2026-04-25",
+    "wan2.7-t2v": "Wan 2.7 T2V",
+    "wan2.7-t2v-2026-04-25": "Wan 2.7 T2V 2026-04-25",
+    "bytedance/seedance-2": "Seedance 2.0",
     "bytedance/seedance-2-mini": "Seedance 2.0 Mini (KIE)",
+    "bytedance/seedance-2-5": "Seedance 2.5",
+    "nano-banana-3": "Nano Banana 3",
+    "nano-banana-3-layer-decomposition": "Nano Banana 3 Layer Decomposition",
+    "gpt-image-2-6-flare": "GPT Image 2.6 Flare",
+    "gpt-image-2-6-sunburst": "GPT Image 2.6 Sunburst",
+    "gpt-image-2-6-economy": "GPT Image 2.6 Economy",
+    "muse/image-2-0": "Muse Image 2.0",
+    "kling-4.0": "Kling 4.0",
+    "kling-4.0-flash": "Kling 4.0 Flash",
+    "kling-4.5-preview": "Kling 4.5 Preview",
+    "happywan/video": "HappyWan",
+    "happywan/video-prime": "HappyWan Prime",
+    "muse/video-2-0": "Muse Video 2.0",
+    "gpt-6-3-astra": "GPT 6.3 Astra",
+    "ai-music-api/generate": "Music API Generate",
+    "ai-music-api/extend": "Music API Extend",
+    "ai-music-api/upload-and-cover-audio": "Music API Cover",
+    "ai-music-api/upload-and-extend-audio": "Music API Upload Extend",
+    "ai-music-api/add-vocals": "Music API Add Vocals",
+    "ai-music-api/add-instrumental": "Music API Add Instrumental",
+    "ai-music-api/mashup": "Music API Mashup",
+    "ai-music-api/replace-section": "Music API Replace Section",
+    "ai-music-api/separate-vocals": "Music API Separate Vocals",
+    "ai-music-api/generate-midi-from-audio": "Music API MIDI",
+    "ai-music-api/convert-to-wav-format": "Music API WAV",
     veo3: "Veo 3",
     "veo3.1": "Veo 3.1",
     "hailuo/2-3-image-to-video-standard": "Hailuo 2.3 I2V Standard",

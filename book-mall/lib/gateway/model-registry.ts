@@ -453,10 +453,23 @@ export async function listModelsForApp(input: ListModelsForAppInput): Promise<Re
   return result;
 }
 
+function normalizeModelSortName(name: string): string {
+  return name
+    .replace(/\(kie\)/gi, "")
+    .replace(/[-_./]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function sortRegistryRows(rows: RegistryModelRow[]): RegistryModelRow[] {
   return [...rows].sort((a, b) => {
-    if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
-    return a.displayName.localeCompare(b.displayName, "zh");
+    const byName = normalizeModelSortName(a.displayName).localeCompare(
+      normalizeModelSortName(b.displayName),
+      "zh-CN",
+      { numeric: true, sensitivity: "base" },
+    );
+    if (byName !== 0) return byName;
+    return a.modelKey.localeCompare(b.modelKey, "en", { numeric: true });
   });
 }
 

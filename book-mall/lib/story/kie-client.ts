@@ -310,7 +310,7 @@ export function extractKieResultUrl(record: KieRecordResponse): string | null {
         const first = urls.find((u) => typeof u === "string" && u);
         if (typeof first === "string") return first;
       }
-      for (const key of ["url", "imageUrl", "videoUrl", "output"]) {
+      for (const key of ["url", "imageUrl", "videoUrl", "audioUrl", "audio_url", "output"]) {
         const v = obj[key];
         if (typeof v === "string" && /^https?:\/\//i.test(v)) return v;
       }

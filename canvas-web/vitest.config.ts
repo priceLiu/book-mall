@@ -128,6 +128,7 @@ export default defineConfig({
       "test/unit/resolve-camera-shot-mentions.test.ts",
       "test/unit/libtv-dock-scale.test.ts",
       "test/unit/libtv-dock-engine-models.test.ts",
+      "test/unit/sbv1-dock-video-model-keys.test.ts",
       "test/unit/libtv-voice-preview.test.ts",
       "test/unit/libtv-audio-run-text.test.ts",
       "test/unit/libtv-audio-voice-clone-defaults.test.ts",

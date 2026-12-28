@@ -9,7 +9,21 @@ export function mergeSeedVideoGatewayVideoModels(
   rows: EcomStoryboardGatewayModel[],
   boundKinds: GatewayProviderKind[],
 ): EcomStoryboardGatewayModel[] {
-  if (!isGatewayProviderBound(boundKinds, "BAILIAN")) return rows;
+  const sortByName = (list: EcomStoryboardGatewayModel[]) =>
+    [...list].sort((a, b) => {
+      const left = (a.displayName || a.modelKey)
+        .replace(/\(kie\)/gi, "")
+        .replace(/[-_./]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const right = (b.displayName || b.modelKey)
+        .replace(/\(kie\)/gi, "")
+        .replace(/[-_./]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      return left.localeCompare(right, "zh-CN", { numeric: true, sensitivity: "base" });
+    });
+  if (!isGatewayProviderBound(boundKinds, "BAILIAN")) return sortByName(rows);
   const seen = new Set(rows.map((r) => r.modelKey));
   const merged = [...rows];
   for (const m of BAILIAN_R2V_KNOWN_MODELS) {
@@ -24,5 +38,5 @@ export function mergeSeedVideoGatewayVideoModels(
       credentialBound: true,
     });
   }
-  return merged;
+  return sortByName(merged);
 }

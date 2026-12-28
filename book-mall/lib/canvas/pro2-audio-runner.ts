@@ -39,6 +39,7 @@ import {
   GENERATION_PIPELINE_INFLIGHT_STATUSES,
 } from "@/lib/generation/traffic-control/constants";
 import { isPro2GatewaySyncTtsModelKey } from "./pro2-audio-tts-models";
+import { kieMusicAllowsEmptyPrompt } from "@/lib/gateway/kie-2026-12-models";
 
 async function ensureUserInflightCapacity(userId: string): Promise<void> {
   const max = getCanvasUserInflightMax();
@@ -237,7 +238,7 @@ export async function runPro2AudioNode(
       "音频节点缺少模型配置，请在 Dock 选择 TTS / 音乐模型",
     );
   }
-  if (!mergedPrompt.trim()) {
+  if (!mergedPrompt.trim() && !kieMusicAllowsEmptyPrompt(modelKey)) {
     throw new CanvasProjectError("EMPTY_PROMPT", "音频节点提示词为空");
   }
 

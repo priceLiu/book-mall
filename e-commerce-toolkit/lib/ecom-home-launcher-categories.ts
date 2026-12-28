@@ -21,6 +21,7 @@ const ECOM_HOME_ECOM_MODULE_IDS: readonly string[] = [
   "image-editor",
   "model-shot",
   "model-tryon",
+  "ecom-music",
 ];
 
 const ECOM_HOME_MARKETING_MODULE_IDS: readonly string[] = [

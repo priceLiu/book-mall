@@ -41,6 +41,7 @@ import {
 } from "@/lib/canvas/libtv-dock-engine-models";
 import { useModelTemplateCatalog } from "@/lib/canvas/use-model-template-catalog";
 import { resolveDockAllowedModelKeys } from "@/lib/canvas/resolve-dock-allowed-model-keys";
+import { compareModelDisplayName } from "@/lib/canvas/compare-model-display-name";
 import {
   collapseEnginePickerVideoGroups,
   sbv1VideoModelFamilyMatches,
@@ -183,7 +184,12 @@ export function EnginePicker({
               (!stableReqCaps?.length ||
                 modelHasStoryCapabilities(m.modelKey, stableReqCaps)),
           )
-          .sort((a, b) => a.sortOrder - b.sortOrder),
+          .sort((a, b) =>
+            compareModelDisplayName(
+              hideKieVendorLabel(a.displayName || a.modelKey),
+              hideKieVendorLabel(b.displayName || b.modelKey),
+            ),
+          ),
       }))
       .filter((g) => g.models.length > 0);
     const sorted = sortEnginePickerProviderGroups(groups);

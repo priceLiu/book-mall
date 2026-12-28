@@ -61,6 +61,7 @@ import {
   ENHANCER_STYLE_OPTIONS,
   maxEditorUploadImages,
 } from "@/lib/image-processing-presets";
+import { compareModelDisplayName } from "@/lib/compare-model-display-name";
 import { cn } from "@/lib/utils";
 
 const ASPECT_OPTIONS = ["1:1", "16:9", "9:16", "4:5", "3:4", "4:3"] as const;
@@ -404,7 +405,14 @@ export function ImageProcessingStudio() {
   useEffect(() => {
     fetchImageProcessingModels()
       .then((data) => {
-        setModels(data.imageModels);
+        setModels(
+          [...data.imageModels].sort((a, b) =>
+            compareModelDisplayName(
+              a.displayName || a.modelKey,
+              b.displayName || b.modelKey,
+            ),
+          ),
+        );
         setParamProfiles(data.paramProfiles);
         setRetouchModel(data.defaults.retouch);
         setEditorModel(data.defaults.editor || "doubao-seedream-5-0-260128");

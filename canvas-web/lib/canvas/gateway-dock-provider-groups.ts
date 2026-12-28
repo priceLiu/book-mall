@@ -4,6 +4,7 @@
 import type { CanvasProviderDto } from "@/lib/canvas-providers-api";
 import type { LibtvDockEngineModelEntry } from "./libtv-dock-engine-models";
 import { hideKieVendorLabel, type GatewayModelRole } from "./gateway-model-role";
+import { compareModelDisplayName } from "./compare-model-display-name";
 import {
   GATEWAY_BAILIAN_PROVIDER_ID,
   GATEWAY_DEEPSEEK_PROVIDER_ID,
@@ -94,7 +95,12 @@ export function groupLibtvDockEngineModelsByProvider(
 
   return providerIds.map((providerId) => {
     const items = byProvider.get(providerId) ?? [];
-    items.sort((a, b) => a.model.sortOrder - b.model.sortOrder);
+    items.sort((a, b) =>
+      compareModelDisplayName(
+        hideKieVendorLabel(a.model.displayName || a.model.modelKey),
+        hideKieVendorLabel(b.model.displayName || b.model.modelKey),
+      ),
+    );
     const alias = items[0]?.provider.alias ?? providerId;
     return {
       providerId,

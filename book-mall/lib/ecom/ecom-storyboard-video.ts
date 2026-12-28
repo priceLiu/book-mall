@@ -467,6 +467,7 @@ export async function ecomSubmitStoryboardFullVideoJob(opts: {
     });
     const created = await ecomGwCreateKieJob(opts.userId, {
       model,
+      gatewayModelKey: modelKey,
       input,
       clientPage,
     });
@@ -914,9 +915,12 @@ export async function ecomGenerateStoryboardPanelVideo(opts: {
   const provider = resolveStoryboardVideoProvider(modelKey);
   const resolution = resolveVideoResolution(opts.resolution);
   const generateAudio = resolveEcomVideoGenerateAudio(modelKey, opts.generateAudio);
+  const kieDurationCap = getStoryboardVideoInvokeRules(modelKey).apiMaxDurationSec;
   const panelDurationCap = isStoryboardWan30VideoModel(modelKey)
     ? 30
-    : 8;
+    : provider === "kie" && kieDurationCap
+      ? kieDurationCap
+      : 8;
   const requestedPanelSec = Math.round(
     typeof opts.durationSec === "number"
       ? opts.durationSec
@@ -981,9 +985,25 @@ export async function ecomGenerateStoryboardPanelVideo(opts: {
 
     let taskId: string;
     let logId: string;
-    let pollProvider: "bailian" | "volcengine" | "dashscope";
+    let pollProvider: "bailian" | "volcengine" | "dashscope" | "kie";
 
-    if (provider === "bailian") {
+    if (provider === "kie") {
+      const { model, input } = buildCanvasVideoKieInput({
+        modelKey: resolveStoryboardKieVideoUpstreamModel(modelKey),
+        prompt,
+        imageUrl: panelFirstFrame,
+        referenceImageUrls: refUrls,
+        options: { resolution, duration: durationSec, generateAudio },
+        aspectRatio,
+      });
+      ({ taskId, logId } = await ecomGwCreateKieJob(opts.userId, {
+        model,
+        gatewayModelKey: modelKey,
+        input,
+        clientPage,
+      }));
+      pollProvider = "kie";
+    } else if (provider === "bailian") {
       ({ taskId, logId } = await ecomGwCreateBailianR2vJob(opts.userId, {
         model: modelKey,
         prompt,

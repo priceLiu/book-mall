@@ -75,6 +75,8 @@ const KIE_CHAT_MODELS = new Set([
   "gpt-5.5",
   "gpt-6-1-sol",
   "gpt-6.1-sol",
+  "gpt-6-3-astra",
+  "gpt-6.3-astra",
 ]);
 
 const KIE_JOB_PREFIXES = [
@@ -87,6 +89,8 @@ const KIE_JOB_PREFIXES = [
   "kling",
   "veo",
   "grok-imagine",
+  "happywan/",
+  "muse/",
   "topaz/",
   "motion-control",
 ];
@@ -325,6 +329,8 @@ export function routeGatewayModel(model: string): RoutedModel {
   if (
     m.startsWith("seedream-") ||
     m.startsWith("gpt-image-") ||
+    m.startsWith("nano-banana-3") ||
+    m === "muse/image-2-0" ||
     m.startsWith("flux-") ||
     m === "qwen-text-to-image" ||
     m === "google/nano-banana" ||
@@ -366,7 +372,12 @@ export function routeGatewayModel(model: string): RoutedModel {
     return { providerKind: "KIE", requestKind: "VIDEO" };
   }
 
-  if (m.startsWith("happyhorse/")) {
+  if (
+    m.startsWith("happyhorse/") ||
+    m.startsWith("happywan/") ||
+    m === "muse/video-2-0" ||
+    m.startsWith("kling-4.")
+  ) {
     return { providerKind: "KIE", requestKind: "VIDEO" };
   }
 
@@ -404,7 +415,11 @@ export function routeGatewayModel(model: string): RoutedModel {
     };
   }
 
-  if (isKieSunoModelKey(raw) || isKieSunoModelKey(m)) {
+  if (
+    isKieSunoModelKey(raw) ||
+    isKieSunoModelKey(m) ||
+    m.startsWith("ai-music-api/")
+  ) {
     return { providerKind: "KIE", requestKind: "MUSIC" };
   }
 

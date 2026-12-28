@@ -147,15 +147,35 @@ export function getStoryboardVideoInvokeRules(modelKey: string): StoryboardVideo
   }
 
   if (isStoryboardKieVideoModel(key)) {
+    const k = key.trim().toLowerCase();
+    const maxTotalImages =
+      k === "bytedance/seedance-2-5"
+        ? 30
+        : k.startsWith("happywan/")
+          ? 50
+          : k === "muse/video-2-0"
+            ? 20
+            : k.startsWith("kling-4")
+              ? 10
+              : 9;
+    const apiMaxDurationSec =
+      k === "bytedance/seedance-2-5"
+        ? 30
+        : k.startsWith("kling-4.5")
+          ? 45
+          : k.startsWith("kling-4")
+            ? 20
+            : 15;
     return {
       modelKey: key,
       provider: "kie",
       strategy: "kie_flat_rich",
-      maxTotalImages: 8,
+      maxTotalImages,
       supportsFullSheet: true,
       hasFirstFrameRole: false,
+      apiMaxDurationSec,
       strategyNote:
-        "KIE Seedance：reference_image_urls 故事版首位，再产品/角色/场景，有余量再补关键分镜。",
+        "KIE 全模态视频：reference 图故事版首位，再产品/角色/场景；首帧字段不与 reference 混用。",
     };
   }
 

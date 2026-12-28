@@ -3,7 +3,6 @@ import {
   isKieSunoModelKey,
   KIE_ELEVENLABS_TTS_MODEL_KEY,
   KIE_ELEVENLABS_V3_MODEL_KEY,
-  KIE_SUNO_API_MODEL_KEY,
 } from "@/lib/gateway/kie-audio-models";
 
 export function buildKieAudioCreateInput(args: {
@@ -41,10 +40,12 @@ export function buildKieAudioCreateInput(args: {
 
   if (isKieSunoModelKey(modelKey)) {
     return {
+      ...params,
       prompt: text,
       customMode: params.customMode === true,
+      custom_mode: params.custom_mode === true || params.customMode === true,
       instrumental: params.instrumental === true,
-      model: String(params.model ?? "V5"),
+      model: String(params.model ?? "V6"),
       ...(typeof params.style === "string" && params.style.trim()
         ? { style: params.style.trim() }
         : {}),
@@ -67,6 +68,7 @@ export function kieAudioUsesSunoEndpoint(modelKey: string): boolean {
 
 export function normalizeKieAudioModelKey(modelKey: string): string {
   const k = modelKey.trim();
-  if (isKieSunoModelKey(k)) return KIE_SUNO_API_MODEL_KEY;
+  if (k.toLowerCase().startsWith("ai-music-api/")) return k;
+  if (isKieSunoModelKey(k)) return "ai-music-api/generate";
   return k;
 }

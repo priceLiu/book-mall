@@ -153,6 +153,10 @@ import {
   normalizeKieAudioModelKey,
 } from "./kie-audio-builders";
 import { STORY_VIDEO_MODEL_IDS } from "@/lib/story/story-ai-constants";
+import {
+  isKie2026VideoModel,
+  kieMusicAllowsEmptyPrompt,
+} from "@/lib/gateway/kie-2026-12-models";
 import { BAILIAN_R2V_MODEL_IDS } from "./providers/bailian-r2v";
 import { modelHasStoryCapabilities } from "./story-model-capabilities";
 import { storyEngineSystemFallback } from "./story-engine-prompts";
@@ -2087,8 +2091,13 @@ export async function runVideoEngineNode(
     portraitAssetRefs.length > 0 ||
     wan30ReferenceVideoUrls.length > 0 ||
     wan30ReferenceAudioUrls.length > 0;
+  const isKie2026Video = isKie2026VideoModel(modelKey);
   const isTextToVideoOnly =
-    (isDashscopeT2v || isKlingT2v || isVolcengineT2v || isMinimaxT2v) &&
+    (isDashscopeT2v ||
+      isKlingT2v ||
+      isVolcengineT2v ||
+      isMinimaxT2v ||
+      isKie2026Video) &&
     !hasAttachedVideoRefs;
   const motionVideoUrls = isMotionControl || isVideoOnlyV2v
     ? (Array.isArray(params.reference_video_urls)
@@ -2202,6 +2211,7 @@ export async function runVideoEngineNode(
     if (
       !isVolcengineStoryVideoModelKey(effectiveModelKey) &&
       !isMinimaxCanvasVideoModelKey(effectiveModelKey) &&
+      !isKie2026VideoModel(effectiveModelKey) &&
       !isMotionControl &&
       !isVideoOnlyV2v &&
       !isDashscopeT2v
@@ -2565,12 +2575,40 @@ export async function runVideoEngineNode(
       );
     }
   } else {
+    const kieVideoUrls = [
+      ...(kieMainFrame && isLikelyVideoUrl(kieMainFrame) ? [kieMainFrame] : []),
+      ...kieReferenceImageUrls.filter((u) => isLikelyVideoUrl(u)),
+      ...(Array.isArray(params.reference_video_urls)
+        ? (params.reference_video_urls as unknown[]).filter(
+            (u): u is string => typeof u === "string" && /^https?:\/\//.test(u),
+          )
+        : []),
+    ];
+    const kieAudioUrls = [
+      ...kieReferenceImageUrls.filter((u) =>
+        /\.(mp3|wav|ogg|m4a|aac|flac)(\?|#|$)/i.test(u) || u.includes("/node-audio/"),
+      ),
+      ...(Array.isArray(params.reference_audio_urls)
+        ? (params.reference_audio_urls as unknown[]).filter(
+            (u): u is string => typeof u === "string" && /^https?:\/\//.test(u),
+          )
+        : []),
+    ];
+    const kieImageMain =
+      kieMainFrame && !isLikelyVideoUrl(kieMainFrame) ? kieMainFrame : null;
+    const kieImageRefs = kieReferenceImageUrls.filter(
+      (u) =>
+        !isLikelyVideoUrl(u) &&
+        !(/\.(mp3|wav|ogg|m4a|aac|flac)(\?|#|$)/i.test(u) || u.includes("/node-audio/")),
+    );
     const built = buildCanvasVideoKieInput({
       modelKey: effectiveModelKey,
       prompt: expandedPrompt,
-      imageUrl: kieMainFrame,
-      referenceImageUrls: kieReferenceImageUrls,
+      imageUrl: kieImageMain,
+      referenceImageUrls: kieImageRefs,
       lastFrameUrl: kieLastFrame || undefined,
+      videoUrls: kieVideoUrls,
+      audioUrls: kieAudioUrls,
       options: {
         resolution: String(params.resolution ?? "1080p"),
         duration: Number(params.duration ?? 5),
@@ -2821,7 +2859,7 @@ export async function runKieAudioEngineNode(
     String(data.modelKey ?? node.modelKey ?? ""),
   );
   const promptRaw = String(data.prompt ?? data.dockInput ?? "");
-  const params = (data.params as Record<string, unknown>) ?? {};
+  const params = { ...((data.params as Record<string, unknown>) ?? {}) };
 
   if (!providerId) {
     throw new CanvasProjectError("INVALID_INPUT", "audio-engine 缺少 providerId");
@@ -2834,9 +2872,23 @@ export async function runKieAudioEngineNode(
   const expandedPrompt = [promptRaw.trim(), ...upstreamText]
     .filter(Boolean)
     .join("\n\n");
-  if (!expandedPrompt.trim()) {
+  if (!expandedPrompt.trim() && !kieMusicAllowsEmptyPrompt(modelKey)) {
     throw new CanvasProjectError("EMPTY_PROMPT", "audio-engine prompt 为空");
   }
+
+  const audioMediaUrls = [
+    ...(node.imageInputs ?? []),
+    ...(Array.isArray(params.audio_urls) ? (params.audio_urls as unknown[]) : []),
+    params.upload_url,
+    params.audio_url,
+    params.sourceAudioUrl,
+  ].filter((u): u is string => typeof u === "string" && /^https?:\/\//.test(u));
+  if (audioMediaUrls[0] && !params.upload_url) params.upload_url = audioMediaUrls[0];
+  if (audioMediaUrls[0] && !params.audio_url) params.audio_url = audioMediaUrls[0];
+  if (audioMediaUrls.length > 1 && !params.upload_url_list) {
+    params.upload_url_list = audioMediaUrls.slice(0, 2);
+  }
+  if (audioMediaUrls.length) params.audio_urls = audioMediaUrls;
 
   await shouldCanvasUseGateway(userId, providerId, modelKey);
 

@@ -133,6 +133,7 @@ async function runKlingMotionControlGenerate(opts: {
   const clientPage = ecomClientPage(opts.userId, opts.projectId, ECOM_OUTFIT_VIDEO_TOOL_KEY);
   const { taskId, logId } = await ecomGwCreateKieJob(opts.userId, {
     model,
+    gatewayModelKey: opts.modelKey,
     input,
     clientPage: `${clientPage}/shot-generate-motion`,
   });
@@ -150,6 +151,7 @@ async function runWan26VideoToVideoGenerate(opts: {
   const clientPage = ecomClientPage(opts.userId, opts.projectId, ECOM_OUTFIT_VIDEO_TOOL_KEY);
   const { taskId, logId } = await ecomGwCreateKieJob(opts.userId, {
     model: "wan/2-6-video-to-video",
+    gatewayModelKey: "wan/2-6-video-to-video",
     input: {
       prompt: opts.prompt,
       video_urls: [opts.referenceClipUrl],

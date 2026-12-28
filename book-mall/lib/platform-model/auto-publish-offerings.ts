@@ -254,14 +254,16 @@ export async function autoPublishPlatformOfferings(input?: {
     published++;
   }
 
-  const validKeys = new Set(defs.map((d) => d.canonicalModelKey));
-  await prisma.appModelOffering.updateMany({
-    where: {
-      status: { not: "DEPRECATED" },
-      canonicalModelKey: { notIn: [...validKeys] },
-    },
-    data: { status: "DEPRECATED" },
-  });
+  if (!input?.canonicalKeys) {
+    const validKeys = new Set(GATEWAY_CANONICAL_REGISTRY.map((d) => d.canonicalModelKey));
+    await prisma.appModelOffering.updateMany({
+      where: {
+        status: { not: "DEPRECATED" },
+        canonicalModelKey: { notIn: [...validKeys] },
+      },
+      data: { status: "DEPRECATED" },
+    });
+  }
 
   return { published, skipped, warnings };
 }

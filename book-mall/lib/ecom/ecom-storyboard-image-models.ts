@@ -4,6 +4,10 @@ import {
   WAN27_IMAGE_MODEL,
 } from "@/lib/gateway/dashscope-client";
 import { isKieGptImageModelKey } from "@/lib/canvas/providers/kie";
+import {
+  isKie2026ImageModel,
+  KIE_2026_IMAGE_MODEL_KEYS,
+} from "@/lib/gateway/kie-2026-12-models";
 
 /** 阿里 DashScope 万相多图 messages 参考（经 Gateway） */
 export const STORYBOARD_DASHSCOPE_IMAGE_MODELS = [
@@ -24,7 +28,11 @@ export const STORYBOARD_MULTIMODAL_SYNC_IMAGE_MODELS = [
 export const STORYBOARD_KLING_IMAGE_MODELS = ["kling-3.0-image"] as const;
 
 /** KIE 多图 image_input 参考（经 Gateway） */
-export const STORYBOARD_KIE_IMAGE_MODELS = ["nano-banana-pro", "gpt-image-2"] as const;
+export const STORYBOARD_KIE_IMAGE_MODELS = [
+  "nano-banana-pro",
+  "gpt-image-2",
+  ...KIE_2026_IMAGE_MODEL_KEYS,
+] as const;
 
 export const STORYBOARD_IMAGE_MODELS = [
   ...STORYBOARD_DASHSCOPE_IMAGE_MODELS,
@@ -73,6 +81,7 @@ export function resolveStoryboardKieModel(modelKey?: string): string {
   const raw = modelKey?.trim() ?? "";
   const k = raw.toLowerCase();
   if (isKieGptImageModelKey(k)) return raw;
+  if (isKie2026ImageModel(k)) return raw;
   if (k === "nano-banana" || k === "nanobanana") return "nano-banana-pro";
   if ((STORYBOARD_KIE_IMAGE_MODELS as readonly string[]).includes(k)) {
     return k;
@@ -101,7 +110,8 @@ export function isStoryboardKieImageModel(modelKey: string): boolean {
     k.includes("nano-banana") ||
     k === "nanobanana" ||
     isKieGptImageModelKey(k) ||
-    isKieSeedreamImageModelKey(k)
+    isKieSeedreamImageModelKey(k) ||
+    isKie2026ImageModel(k)
   );
 }
 
@@ -111,6 +121,7 @@ export function resolveKieEcomImageModelKey(modelKey: string): string {
   const k = raw.toLowerCase();
   if (isKieSeedreamImageModelKey(k)) return raw;
   if (isKieGptImageModelKey(k)) return raw;
+  if (isKie2026ImageModel(k)) return raw;
   if (k === "nano-banana-2") return raw;
   return resolveStoryboardKieModel(raw);
 }

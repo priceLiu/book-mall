@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildKieCodexResponsesBody,
+  chatCompletionsJsonToOpenAiSse,
   isKieCodexChatModel,
   kieCodexResponseToChatCompletions,
 } from "@/lib/gateway/kie-codex-chat";
@@ -11,6 +12,7 @@ describe("kie-codex-chat", () => {
     expect(isKieCodexChatModel("gpt-5-5")).toBe(true);
     expect(isKieCodexChatModel("GPT-5.5")).toBe(true);
     expect(isKieCodexChatModel("gpt-6-1-sol")).toBe(true);
+    expect(isKieCodexChatModel("gpt-6-3-astra")).toBe(true);
     expect(isKieCodexChatModel("gemini-3-flash")).toBe(false);
   });
 
@@ -36,6 +38,29 @@ describe("kie-codex-chat", () => {
         content: [{ type: "input_text", text: "写一集大纲" }],
       },
     ]);
+  });
+
+  it("keeps gpt-6-3-astra on the KIE Codex upstream model", () => {
+    const body = buildKieCodexResponsesBody({
+      model: "gpt-6.3-astra",
+      messages: [{ role: "user", content: "hello" }],
+      reasoning_effort: "high",
+    });
+    expect(body.model).toBe("gpt-6-3-astra");
+    expect(body.stream).toBe(false);
+    expect(body.reasoning).toEqual({ effort: "high" });
+  });
+
+  it("wraps chat/completions JSON as OpenAI SSE for stream callers", () => {
+    const sse = chatCompletionsJsonToOpenAiSse(
+      JSON.stringify({
+        model: "gpt-6-3-astra",
+        choices: [{ message: { content: "Astra via KIE" } }],
+        usage: { prompt_tokens: 3, completion_tokens: 4, total_tokens: 7 },
+      }),
+    );
+    expect(sse).toContain('"content":"Astra via KIE"');
+    expect(sse).toContain("data: [DONE]");
   });
 
   it("converts codex response to chat/completions", () => {

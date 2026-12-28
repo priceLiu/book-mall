@@ -260,6 +260,7 @@ export const STORY_LLM_MODEL_KEYS = [
   "qwen3-vl-plus",
   "qwen-plus",
   "qwen-max",
+  "gpt-6-3-astra",
 ] as const;
 
 /** 剧本节点（story-pro2-script-hub）Dock 默认 LLM */
@@ -276,6 +277,13 @@ export const STORY_VIDEO_MODEL_KEYS = [
   "grok-imagine-video-1-5-preview",
   "wan3.0-video",
   "wan3.0-video-prime",
+  "bytedance/seedance-2-5",
+  "kling-4.0",
+  "kling-4.0-flash",
+  "kling-4.5-preview",
+  "happywan/video",
+  "happywan/video-prime",
+  "muse/video-2-0",
   "MiniMax/MiniMax-H3-t2v",
   "MiniMax/MiniMax-H3-i2v",
   "MiniMax/MiniMax-H3-fl2v",
@@ -349,6 +357,12 @@ export const STORY_PRO_FRAME_IMAGE_MODEL_KEYS = [
   /** 混元经 Gateway HUNYUAN，非 KIE，但支持专业版三视图/静帧 */
   "hunyuan-3d-pro",
   "hunyuan-3d-express",
+  "nano-banana-3",
+  "nano-banana-3-layer-decomposition",
+  "gpt-image-2-6-flare",
+  "gpt-image-2-6-sunburst",
+  "gpt-image-2-6-economy",
+  "muse/image-2-0",
 ] as const;
 
 /** 仅单参考图（image_url），无 @ 多角色时可选 */

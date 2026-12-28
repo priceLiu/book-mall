@@ -89,7 +89,8 @@ export async function ecomGenerateSeedVideoShot(opts: {
   const resolution = resolveVideoResolution(opts.resolution);
   const generateAudio = resolveEcomVideoGenerateAudio(modelKey, opts.generateAudio);
   const durationMin = isStoryboardMinimaxVideoModel(modelKey) ? 4 : 3;
-  const durationCap = 15;
+  const kieDurationCap = getStoryboardVideoInvokeRules(modelKey).apiMaxDurationSec;
+  const durationCap = provider === "kie" && kieDurationCap ? kieDurationCap : 15;
   const durationSec = Math.max(
     durationMin,
     Math.min(durationCap, Math.round(opts.durationSec ?? shot.durationSec ?? 7)),
@@ -238,7 +239,12 @@ export async function ecomGenerateSeedVideoShot(opts: {
         options: { resolution, duration: durationSec, generateAudio },
         aspectRatio,
       });
-      const created = await ecomGwCreateKieJob(opts.userId, { model, input, clientPage });
+      const created = await ecomGwCreateKieJob(opts.userId, {
+        model,
+        gatewayModelKey: modelKey,
+        input,
+        clientPage,
+      });
       taskId = created.taskId;
       logId = created.logId;
       pollProvider = "kie";

@@ -24,6 +24,14 @@ import {
 import { prepareKieChatMessages } from "@/lib/gateway/kie-chat-media";
 import { buildKieGrokTextToImageCreateArgs } from "@/lib/canvas/kie-grok-builders";
 import { KIE_AUDIO_GATEWAY_MODELS } from "@/lib/gateway/kie-audio-models";
+import {
+  buildKie2026ImageCreateArgs,
+  KIE_2026_IMAGE_MODEL_KEYS,
+  KIE_2026_VIDEO_MODEL_KEYS,
+  KIE_GPT_63_ASTRA_KEY,
+  KIE_MUSIC_API_MODELS,
+  kie2026ModelDisplayName,
+} from "@/lib/gateway/kie-2026-12-models";
 
 import {
   CanvasGatewayError,
@@ -864,7 +872,7 @@ export const KIE_KNOWN_MODELS: CanvasGatewayListModelsResult["models"] = [
   },
   {
     modelKey: "bytedance/seedance-2",
-    displayName: "Seedance 2 (KIE)",
+    displayName: "Seedance 2.0",
     role: "VIDEO",
     description: "字节豆包 · 分镜图驱动视频。",
     paramsSchema: [
@@ -1131,6 +1139,38 @@ export const KIE_KNOWN_MODELS: CanvasGatewayListModelsResult["models"] = [
     ] satisfies CanvasParamSchema,
     defaultParams: { resolution: "1080p", duration: 5 },
   },
+  {
+    modelKey: KIE_GPT_63_ASTRA_KEY,
+    displayName: "GPT 6.3 Astra",
+    role: "LLM",
+    description: "KIE · 文本/图像/文件输入 · Codex responses",
+    paramsSchema: GPT_55_LLM_PARAMS,
+    defaultParams: GPT_55_LLM_DEFAULTS,
+  },
+  ...KIE_2026_IMAGE_MODEL_KEYS.map((modelKey) => ({
+    modelKey,
+    displayName: kie2026ModelDisplayName(modelKey),
+    role: "IMAGE" as const,
+    description: "KIE 2026-12 图片模型，按参考图自动切换文生图/图生图。",
+    paramsSchema: STD_IMAGE_ASPECT_SCHEMA,
+    defaultParams: { aspect_ratio: "1:1" },
+  })),
+  ...KIE_2026_VIDEO_MODEL_KEYS.filter((k) => k !== "bytedance/seedance-2").map((modelKey) => ({
+    modelKey,
+    displayName: kie2026ModelDisplayName(modelKey),
+    role: "VIDEO" as const,
+    description: "KIE 2026-12 视频模型，按输入切换文生/首帧/参考。",
+    paramsSchema: [] as CanvasParamSchema,
+    defaultParams: {},
+  })),
+  ...KIE_MUSIC_API_MODELS.map((modelKey) => ({
+    modelKey,
+    displayName: kie2026ModelDisplayName(modelKey),
+    role: "LLM" as const,
+    description: "KIE Music API",
+    paramsSchema: [] as CanvasParamSchema,
+    defaultParams: {},
+  })),
   ...KIE_AUDIO_GATEWAY_MODELS.map((m) => ({
     modelKey: m.modelKey,
     displayName: m.displayName,
@@ -1247,6 +1287,13 @@ export function buildKieImageCreateArgs(args: {
     (u): u is string => typeof u === "string" && /^https?:\/\//.test(u),
   );
   const hasRefs = imageUrls.length > 0;
+  const kie2026 = buildKie2026ImageCreateArgs({
+    modelKey: args.modelKey,
+    prompt: args.prompt,
+    imageUrls,
+    params,
+  });
+  if (kie2026) return kie2026;
 
   if (args.modelKey === "grok-imagine/text-to-image") {
     return buildKieGrokTextToImageCreateArgs({
@@ -1504,7 +1551,7 @@ export class KieGateway implements CanvasProviderGateway {
       if (!r.ok) {
         throw new CanvasGatewayError(
           "PROVIDER_HTTP_ERROR",
-          `KIE GPT-6.1 Sol HTTP ${r.status}: ${text.slice(0, 400)}`,
+          `KIE Codex ${req.modelKey} HTTP ${r.status}: ${text.slice(0, 400)}`,
         );
       }
       let parsed: unknown = null;
@@ -1513,7 +1560,7 @@ export class KieGateway implements CanvasProviderGateway {
       } catch {
         throw new CanvasGatewayError(
           "PROVIDER_INVALID_RESPONSE",
-          `non-JSON KIE GPT-6.1 Sol body: ${text.slice(0, 200)}`,
+          `non-JSON KIE Codex ${req.modelKey} body: ${text.slice(0, 200)}`,
         );
       }
       throwIfKieEnvelopeError(parsed);

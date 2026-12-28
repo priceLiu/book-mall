@@ -17,9 +17,13 @@ import {
   GATEWAY_VOLCENGINE_PROVIDER_ID,
   PLATFORM_OFFERING_PROVIDER_ID,
 } from "@/lib/canvas/system-providers";
-import { STORY_PRO_VIDEO_MINIMAX_MODEL_KEYS } from "@/lib/canvas/story-prompts";
 import { collapseSbv1DockVideoModelEntries } from "@/lib/canvas/sbv1-video-model-families";
+import {
+  SBV1_DOCK_EXTRA_VIDEO_MODEL_KEYS,
+  SBV1_DOCK_VIDEO_MODEL_KEYS,
+} from "@/lib/canvas/sbv1-dock-video-model-keys";
 import { hideKieVendorLabel, ENGINE_PICKER_MODAL_BG } from "@/lib/canvas/gateway-model-role";
+import { compareModelDisplayName } from "@/lib/canvas/compare-model-display-name";
 import type { CanvasProviderDto, CanvasProviderModelDto } from "@/lib/canvas-providers-api";
 import { useUserProviders } from "@/lib/canvas/use-user-providers";
 import { DynamicParamForm } from "@/components/canvas/dynamic-param-form";
@@ -59,33 +63,6 @@ const RESOLUTION_OPTIONS = [
   { id: "1080p", label: "1080p" },
 ] as const;
 
-/**
- * 视频合成 dock 可选模型（统一选择器 · 单列列表）。
- * - Volcengine Seedance：SBV1_VOLCENGINE_GATEWAY_MODEL_KEYS
- * - KIE 可灵 i2v / 多镜头 / 动作控制：经 KIE Gateway 成片
- * - 百炼 R2V 多参 / 全能参考：经 runRefVideoEngineNode
- */
-const SBV1_DOCK_EXTRA_VIDEO_MODEL_KEYS = [
-  "kling-3.0/video",
-  "kling/v3-turbo-image-to-video",
-  "wan/2-7-image-to-video",
-  "kling-2.6/motion-control",
-  "kling-3.0/motion-control",
-  /** HappyHorse 1.0 · 文/图/参考生视频（百炼 DashScope） */
-  "happyhorse-1.0-t2v",
-  "happyhorse-1.0-i2v",
-  "happyhorse-1.0-r2v",
-  "happyhorse-1.1-t2v",
-  "happyhorse-1.1-i2v",
-  "happyhorse-1.1-r2v",
-  "wan2.7-r2v",
-  "wan2.6-t2v",
-  "wan2.7-t2v",
-  "wan3.0-video",
-  "wan3.0-video-prime",
-  ...STORY_PRO_VIDEO_MINIMAX_MODEL_KEYS,
-] as const;
-
 const SBV1_DOCK_VIDEO_PROVIDER_IDS = [
   GATEWAY_SBV1_VOLCENGINE_PROVIDER_ID,
   GATEWAY_VOLCENGINE_PROVIDER_ID,
@@ -95,10 +72,7 @@ const SBV1_DOCK_VIDEO_PROVIDER_IDS = [
   PLATFORM_OFFERING_PROVIDER_ID,
 ];
 
-export const SBV1_DOCK_VIDEO_MODEL_KEYS = [
-  ...SBV1_VOLCENGINE_GATEWAY_MODEL_KEYS,
-  ...SBV1_DOCK_EXTRA_VIDEO_MODEL_KEYS,
-] as const;
+export { SBV1_DOCK_VIDEO_MODEL_KEYS };
 
 export type Sbv1VideoEngineSettingsPatchInput = {
   referenceMode: Sbv1ReferenceMode;
@@ -174,6 +148,12 @@ export function collectSbv1DockVideoModels(
       out.push({ providerId: p.id, model: m });
     }
   }
+  out.sort((a, b) =>
+    compareModelDisplayName(
+      a.model.displayName || a.model.modelKey,
+      b.model.displayName || b.model.modelKey,
+    ),
+  );
   return collapseSbv1DockVideoModelEntries(out);
 }
 

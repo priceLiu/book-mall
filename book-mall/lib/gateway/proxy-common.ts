@@ -30,10 +30,7 @@ import {
   CanvasGatewayError,
   type CanvasChatMessage,
 } from "@/lib/canvas/providers/types";
-import {
-  buildKieCodexResponsesBody,
-  kieCodexResponseToChatCompletions,
-} from "./kie-codex-chat";
+import { chatCompletionsJsonToOpenAiSseStream } from "./kie-codex-chat";
 import { forwardQwenTtsSpeech, isQwenTtsModel } from "./qwen-tts-proxy";
 import {
   forwardCosyVoiceTtsSpeech,
@@ -781,6 +778,36 @@ export async function forwardChatCompletionsStream(opts: {
   const cred = await getDecryptedCredentialApiKey(opts.credentialId);
   if (!cred) throw new Error("凭证不可用");
 
+  const streamModelKey =
+    typeof opts.body.model === "string" ? opts.body.model : "";
+  if (cred.providerKind === "KIE" && isKieCodexChatModel(streamModelKey)) {
+    // Codex 走 /codex/v1/responses，返回 Responses JSON；电商/画布流式解析器只认 OpenAI SSE delta。
+    const result = await forwardChatCompletions({
+      credentialId: opts.credentialId,
+      providerKind: opts.providerKind,
+      body: { ...opts.body, stream: false },
+      baseUrlOverride: opts.baseUrlOverride,
+    });
+    if (result.status >= 300) {
+      const encoder = new TextEncoder();
+      return {
+        status: result.status,
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(result.text));
+            controller.close();
+          },
+        }),
+        durationMs: result.durationMs,
+      };
+    }
+    return {
+      status: 200,
+      body: chatCompletionsJsonToOpenAiSseStream(result.text),
+      durationMs: result.durationMs,
+    };
+  }
+
   const base = resolveOpenAiCompatibleBaseUrl(
     cred.providerKind,
     opts.baseUrlOverride || cred.baseUrl,
@@ -788,23 +815,11 @@ export async function forwardChatCompletionsStream(opts: {
   let url = `${base}/chat/completions`;
 
   if (cred.providerKind === "KIE") {
-    const modelKey =
-      typeof opts.body.model === "string" ? opts.body.model : "gemini-3-flash";
-    if (isKieCodexChatModel(modelKey)) {
-      url = `${base}/codex/v1/responses`;
-    } else {
-      url = `${base}/${resolveKieGeminiChatPath(modelKey)}/v1/chat/completions`;
-    }
+    const modelKey = streamModelKey || "gemini-3-flash";
+    url = `${base}/${resolveKieGeminiChatPath(modelKey)}/v1/chat/completions`;
   }
 
-  let requestBody = resolveGatewayChatCompletionsBody(opts.providerKind, opts.body);
-  if (
-    cred.providerKind === "KIE" &&
-    typeof opts.body.model === "string" &&
-    isKieCodexChatModel(opts.body.model)
-  ) {
-    requestBody = { ...buildKieCodexResponsesBody(requestBody), stream: false };
-  }
+  const requestBody = resolveGatewayChatCompletionsBody(opts.providerKind, opts.body);
   const bearerKey =
     cred.providerKind === "VOLCENGINE"
       ? resolveVolcengineArkApiKey(cred.apiKey)

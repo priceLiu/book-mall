@@ -1139,6 +1139,7 @@ async function runKieTextToImage(opts: {
   );
   const { taskId, logId } = await ecomGwCreateKieJob(opts.userId, {
     model,
+    gatewayModelKey: apiModel,
     input,
     clientPage,
   });

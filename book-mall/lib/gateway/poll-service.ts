@@ -26,11 +26,7 @@ import {
   type KieRecordResponse,
   type KieRecordState,
 } from "@/lib/story/kie-client";
-import {
-  createKieSunoTaskWithKey,
-  getKieSunoTaskWithKey,
-  type KieSunoGenerateInput,
-} from "@/lib/story/kie-suno-client";
+import { getKieSunoTaskWithKey } from "@/lib/story/kie-suno-client";
 import { isKieSunoModelKey } from "@/lib/gateway/kie-audio-models";
 import {
   bailianR2vCreateTask,
@@ -933,16 +929,17 @@ export async function submitKieJobForLog(opts: {
   const baseUrl = resolveKieApiRoot(cred.baseUrl);
 
   if (isKieSunoModelKey(opts.model)) {
-    const input = opts.input as KieSunoGenerateInput;
-    const { taskId } = await createKieSunoTaskWithKey(
+    const { buildKieMusicCreateArgs } = await import("@/lib/gateway/kie-2026-12-models");
+    const built = buildKieMusicCreateArgs({
+      modelKey: opts.model,
+      prompt: String((opts.input as { prompt?: string }).prompt ?? ""),
+      params: opts.input,
+    });
+    const { taskId } = await createKieTaskWithKey(
       cred.apiKey,
       {
-        prompt: String(input.prompt ?? ""),
-        customMode: input.customMode === true,
-        instrumental: input.instrumental === true,
-        model: typeof input.model === "string" ? input.model : undefined,
-        style: typeof input.style === "string" ? input.style : undefined,
-        title: typeof input.title === "string" ? input.title : undefined,
+        model: built.model,
+        input: built.input as never,
         callBackUrl: opts.callBackUrl ?? null,
       },
       baseUrl,
@@ -1019,7 +1016,7 @@ export async function pollKieTaskForLog(opts: {
   if (!cred) throw new Error("凭证不可用");
   const { resolveKieApiRoot } = await import("@/lib/gateway/model-router");
   const baseUrl = resolveKieApiRoot(cred.baseUrl);
-  if (opts.model && isKieSunoModelKey(opts.model)) {
+  if (opts.model && isKieSunoModelKey(opts.model) && opts.model.startsWith("legacy-suno/")) {
     const suno = await getKieSunoTaskWithKey(cred.apiKey, opts.taskId, baseUrl);
     const st = (suno.status ?? "").trim().toLowerCase();
     const state: KieRecordState =

@@ -501,21 +501,27 @@ export async function ecomGwCreateKieJob(
   bookUserId: string,
   opts: {
     model: string;
+    /** 用户选模键；上游 model 与登记键不同时必须传入（如 GPT Image 2.6 / Kling 4.x） */
+    gatewayModelKey?: string;
     input: Record<string, unknown>;
     clientPage?: string;
   },
 ): Promise<{ taskId: string; logId: string }> {
   const auth = await requireEcomGatewayAuth(bookUserId);
-  const route = routeGatewayModel(opts.model);
+  const model = opts.model.trim();
+  const gatewayModelKey = opts.gatewayModelKey?.trim() || model;
+  const route = routeGatewayModel(gatewayModelKey);
   const credentialId = pickCredentialForKind(auth.credentials, "KIE");
   if (!credentialId) {
     throw new GatewayRequiredError("Gateway Key 未绑定 KIE 凭证");
   }
+  if (route.providerKind !== "KIE") {
+    throw new GatewayRequiredError(`模型 ${gatewayModelKey} 不是 KIE 任务`);
+  }
 
-  const model = opts.model.trim();
   return ecomGwCreateTaskInProcess(
     bookUserId,
-    { model, input: opts.input, callBackUrl: null },
+    { model, gatewayModelKey, input: opts.input, callBackUrl: null },
     opts.clientPage,
   );
 }

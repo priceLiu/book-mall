@@ -39,6 +39,8 @@ export function getImageGenMaxRefs(modelKey: string): number {
   if (isEcomStoryboardImageEditModel(key)) {
     return ecomStoryboardImageEditMaxRefs(key);
   }
+  if (key.trim().toLowerCase() === "nano-banana-3") return 14;
+  if (key.trim().toLowerCase() === "muse/image-2-0") return 10;
   if (isStoryboardKieImageModel(key)) return 8;
   if (isStoryboardKlingImageModel(key)) return 10;
   if (isWan26ImageModel(key)) return 5;

@@ -48,13 +48,13 @@ const ALREADY_SEEDED = new Set([
 ]);
 
 describe("MISSING_MODEL_COST_SEEDS", () => {
-  it("覆盖注册表内原先缺成本的 81 个 canonical", () => {
+  it("覆盖注册表内原先缺成本的 canonical", () => {
     const registryKeys = new Set(GATEWAY_CANONICAL_REGISTRY.map((c) => c.canonicalModelKey));
     const covered = new Set([
       ...ALREADY_SEEDED,
       ...MISSING_MODEL_COST_SEEDS.map((r) => r.canonicalModelKey),
     ]);
-    expect(MISSING_MODEL_COST_SEEDS).toHaveLength(110);
+    expect(MISSING_MODEL_COST_SEEDS).toHaveLength(135);
     for (const key of registryKeys) {
       expect(covered.has(key)).toBe(true);
     }

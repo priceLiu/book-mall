@@ -290,6 +290,7 @@ export async function generateEcomImage(opts: {
     });
     const { taskId, logId } = await ecomGwCreateKieJob(opts.userId, {
       model,
+      gatewayModelKey: resolveKieEcomImageModelKey(opts.modelKey),
       input,
       clientPage,
     });

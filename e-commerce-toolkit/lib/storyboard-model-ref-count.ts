@@ -30,9 +30,13 @@ export function resolveStoryboardVideoMaxRefImages(modelKey: string): number {
   );
   if (!needsRefs) return 0;
 
+  if (k === "bytedance/seedance-2-5") return 30;
+  if (k.startsWith("happywan/")) return 50;
+  if (k === "muse/video-2-0") return 20;
+  if (k.startsWith("kling-4")) return 10;
   if (/doubao-seedance|seedance-2|bytedance\/seedance/i.test(k)) {
     if (/volcengine|doubao-seedance/i.test(k)) return 9;
-    return 8;
+    return 9;
   }
 
   if (isStoryboardKling30KieVideoModel(k)) return 4;

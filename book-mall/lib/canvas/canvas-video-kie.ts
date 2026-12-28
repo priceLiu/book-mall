@@ -11,6 +11,10 @@ import {
   buildKieGrokImageToVideoCreateArgs,
   buildKieGrokVideo15PreviewCreateArgs,
 } from "@/lib/canvas/kie-grok-builders";
+import {
+  buildKie2026VideoCreateArgs,
+  isKie2026VideoModel,
+} from "@/lib/gateway/kie-2026-12-models";
 
 export function buildCanvasVideoKieInput(args: {
   modelKey: string;
@@ -20,10 +24,39 @@ export function buildCanvasVideoKieInput(args: {
   referenceImageUrls?: string[];
   /** Kling 3.0 · multi_shots=false 时 image_urls[1] 为尾帧 */
   lastFrameUrl?: string | null;
+  videoUrls?: string[];
+  audioUrls?: string[];
   options?: StoryVideoOptions;
   aspectRatio?: "16:9" | "9:16" | "1:1";
 }): { model: string; input: Record<string, unknown> } {
   const requested = args.modelKey;
+  const kie2026ExtraRefs = args.referenceImageUrls ?? [];
+  const kie2026 = buildKie2026VideoCreateArgs({
+    modelKey: requested,
+    prompt: args.prompt,
+    imageUrls: [
+      ...(args.imageUrl ? [args.imageUrl] : []),
+      ...kie2026ExtraRefs,
+    ],
+    videoUrls: args.videoUrls,
+    audioUrls: args.audioUrls,
+    params: {
+      ...(args.options ?? {}),
+      aspect_ratio: args.aspectRatio,
+      first_frame_url:
+        args.lastFrameUrl && args.imageUrl
+          ? args.imageUrl
+          : isKie2026VideoModel(args.modelKey) &&
+              args.imageUrl &&
+              kie2026ExtraRefs.length === 0 &&
+              !(args.videoUrls ?? []).length
+            ? args.imageUrl
+            : undefined,
+      last_frame_url: args.lastFrameUrl ?? undefined,
+      generate_audio: args.options?.generateAudio,
+    },
+  });
+  if (kie2026) return kie2026;
   if (!(STORY_VIDEO_MODEL_IDS as readonly string[]).includes(requested)) {
     throw new Error(`unsupported video model: ${requested}`);
   }

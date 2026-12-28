@@ -1,5 +1,7 @@
 /** 图像处理 · 前端预设选项（与 book-mall presets 对齐） */
 
+import { compareModelDisplayName } from "@/lib/compare-model-display-name";
+
 export const DEFAULT_NEGATIVE_PROMPT_PLACEHOLDER =
   "模糊、低质量、带水印、失真……";
 
@@ -104,9 +106,15 @@ export const GENERATIVE_MODEL_OPTIONS = [
 
 export const POSTER_MODEL_OPTIONS = [
   { id: "doubao-seedream-5-0-lite", label: "Seedream 5.0 Lite" },
-  { id: "lib-nano-pro", label: "KIE NanoBanana Pro" },
+  { id: "lib-nano-pro", label: "NanoBanana Pro" },
   { id: "google/nano-banana", label: "NanoBanana Gemini 2.5 Flash Image" },
-] as const;
+  { id: "nano-banana-3", label: "Nano Banana 3" },
+  { id: "nano-banana-3-layer-decomposition", label: "Nano Banana 3 Layer Decomposition" },
+  { id: "gpt-image-2-6-flare", label: "GPT Image 2.6 Flare" },
+  { id: "gpt-image-2-6-sunburst", label: "GPT Image 2.6 Sunburst" },
+  { id: "gpt-image-2-6-economy", label: "GPT Image 2.6 Economy" },
+  { id: "muse/image-2-0", label: "Muse Image 2.0" },
+].sort((a, b) => compareModelDisplayName(a.label, b.label));
 
 /** Seedream + KIE 文生图面板共用 */
 export const T2I_MODEL_OPTIONS = POSTER_MODEL_OPTIONS;

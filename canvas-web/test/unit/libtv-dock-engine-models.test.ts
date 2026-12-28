@@ -80,8 +80,8 @@ describe("libtv-dock-engine-models · Gateway TTS role", () => {
     });
 
     expect(entries.map((e) => e.model.modelKey)).toEqual([
-      "qwen3-tts",
       "elevenlabs/text-to-dialogue-v3",
+      "qwen3-tts",
     ]);
   });
 
@@ -165,5 +165,81 @@ describe("resolveDockAllowedModelKeys", () => {
         "doubao-seedream-4-5",
       ]),
     );
+  });
+});
+
+describe("collectLibtvDockEngineModels · name sort", () => {
+  it("orders Nano Banana 2 before Nano Banana 3", () => {
+    const providers = [
+      mockProvider([
+        {
+          id: "gateway:kie::nano-banana-3",
+          modelKey: "nano-banana-3",
+          displayName: "Nano Banana 3",
+          role: "IMAGE",
+          description: null,
+          paramsSchema: null,
+          defaultParams: null,
+          enabled: true,
+          sortOrder: 1,
+        },
+        {
+          id: "gateway:kie::nano-banana-2",
+          modelKey: "nano-banana-2",
+          displayName: "Nano Banana 2",
+          role: "IMAGE",
+          description: null,
+          paramsSchema: null,
+          defaultParams: null,
+          enabled: true,
+          sortOrder: 99,
+        },
+      ]),
+    ];
+    const entries = collectLibtvDockEngineModels(providers, {
+      role: "IMAGE",
+      allowedModelKeys: ["nano-banana-3", "nano-banana-2"],
+    });
+    expect(entries.map((e) => e.model.displayName)).toEqual([
+      "Nano Banana 2",
+      "Nano Banana 3",
+    ]);
+  });
+
+  it("orders hyphenated Nano Banana 2 before Nano Banana 3", () => {
+    const providers = [
+      mockProvider([
+        {
+          id: "gateway:kie::nano-banana-3",
+          modelKey: "nano-banana-3",
+          displayName: "Nano Banana 3",
+          role: "IMAGE",
+          description: null,
+          paramsSchema: null,
+          defaultParams: null,
+          enabled: true,
+          sortOrder: 1,
+        },
+        {
+          id: "gateway:kie::nano-banana-2",
+          modelKey: "nano-banana-2",
+          displayName: "nano-banana-2",
+          role: "IMAGE",
+          description: null,
+          paramsSchema: null,
+          defaultParams: null,
+          enabled: true,
+          sortOrder: 99,
+        },
+      ]),
+    ];
+    const entries = collectLibtvDockEngineModels(providers, {
+      role: "IMAGE",
+      allowedModelKeys: ["nano-banana-3", "nano-banana-2"],
+    });
+    expect(entries.map((e) => e.model.displayName)).toEqual([
+      "nano-banana-2",
+      "Nano Banana 3",
+    ]);
   });
 });

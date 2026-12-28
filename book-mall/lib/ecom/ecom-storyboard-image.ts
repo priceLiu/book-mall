@@ -320,6 +320,7 @@ async function generateOneKieImage(opts: {
 
   const { taskId, logId } = await ecomGwCreateKieJob(opts.userId, {
     model,
+    gatewayModelKey: apiModel,
     input,
     clientPage,
   });
@@ -586,6 +587,7 @@ async function generatePanelImageWithKie(opts: {
 
   const { taskId, logId } = await ecomGwCreateKieJob(opts.userId, {
     model,
+    gatewayModelKey: apiModel,
     input,
     clientPage,
   });

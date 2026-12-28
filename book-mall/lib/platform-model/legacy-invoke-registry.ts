@@ -23,6 +23,13 @@ import {
   KIE_ELEVENLABS_V3_MODEL_KEY,
   KIE_SUNO_API_MODEL_KEY,
 } from "@/lib/gateway/kie-audio-models";
+import {
+  KIE_2026_IMAGE_MODEL_KEYS,
+  KIE_2026_VIDEO_MODEL_KEYS,
+  KIE_GPT_63_ASTRA_KEY,
+  KIE_MUSIC_API_MODELS,
+  kie2026ModelDisplayName,
+} from "@/lib/gateway/kie-2026-12-models";
 
 type CanonicalModelDef = {
   canonicalModelKey: string;
@@ -167,7 +174,7 @@ function bailianVideo(modelKey: string, sortOrder: number): CanonicalModelDef {
 function kieImage(modelKey: string, sortOrder: number): CanonicalModelDef {
   return {
     canonicalModelKey: modelKey,
-    displayName: modelKey,
+    displayName: kie2026ModelDisplayName(modelKey),
     mediaKind: "TEXT_TO_IMAGE",
     role: "IMAGE",
     requestKind: "IMAGE",
@@ -183,7 +190,7 @@ function kieImage(modelKey: string, sortOrder: number): CanonicalModelDef {
 function kieVideo(modelKey: string, sortOrder: number): CanonicalModelDef {
   return {
     canonicalModelKey: modelKey,
-    displayName: modelKey,
+    displayName: kie2026ModelDisplayName(modelKey),
     mediaKind: "IMAGE_TO_VIDEO",
     role: "VIDEO",
     requestKind: "VIDEO",
@@ -226,7 +233,7 @@ function kieMusic(
     mediaKind: "TEXT_LLM",
     role: "LLM",
     requestKind: "MUSIC",
-    appTags: ["canvas", "story", "tool"],
+    appTags: ["canvas", "story", "tool", "ecom"],
     sortOrder,
     primaryVendor: "kie",
     billingKind: "PER_CALL",
@@ -560,7 +567,7 @@ export const LEGACY_INVOKE_MODEL_REGISTRY: CanonicalModelDef[] = [
   },
   {
     canonicalModelKey: "kie-seedance-2.0",
-    displayName: "Seedance 2.0 (KIE)",
+    displayName: "Seedance 2.0",
     description: "KIE · bytedance/seedance-2 · 图/视频/音频多参考生视频",
     mediaKind: "IMAGE_TO_VIDEO",
     role: "VIDEO",
@@ -711,8 +718,37 @@ export const LEGACY_INVOKE_MODEL_REGISTRY: CanonicalModelDef[] = [
     "kie-suno-api",
     KIE_SUNO_API_MODEL_KEY,
     "Suno API",
-    "KIE · Suno 文生音乐 · V5 系列",
+    "KIE · 兼容旧键，上游 ai-music-api/generate",
     72.5,
+  ),
+  {
+    canonicalModelKey: "gpt-6-3-astra",
+    displayName: "GPT 6.3 Astra",
+    description: "KIE · 文本/图像/文件 · Codex responses",
+    mediaKind: "TEXT_LLM",
+    role: "LLM",
+    requestKind: "CHAT",
+    appTags: [...VISUAL, "prompt-optimizer"],
+    sortOrder: 13.5,
+    primaryVendor: "kie",
+    billingKind: "PER_1K_TOKENS",
+    unitLabel: "元/百万 tokens",
+    routes: [{ vendor: "kie", modelKey: KIE_GPT_63_ASTRA_KEY, providerKind: "KIE" }],
+  },
+  ...KIE_2026_IMAGE_MODEL_KEYS.map((modelKey, i) =>
+    kieImage(modelKey, 24 + i * 0.01),
+  ),
+  ...KIE_2026_VIDEO_MODEL_KEYS.filter((k) => k !== "bytedance/seedance-2").map(
+    (modelKey, i) => kieVideo(modelKey, 76.8 + i * 0.01),
+  ),
+  ...KIE_MUSIC_API_MODELS.map((modelKey, i) =>
+    kieMusic(
+      modelKey.replaceAll("/", "-"),
+      modelKey,
+      kie2026ModelDisplayName(modelKey),
+      "KIE Music API",
+      72.8 + i * 0.01,
+    ),
   ),
   kieTts(
     "kie-elevenlabs-v3",

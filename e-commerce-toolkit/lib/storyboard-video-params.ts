@@ -112,8 +112,17 @@ export function resolveStoryboardVideoFullSheetDurationRange(
   if (isStoryboardKling30KieVideoModel(k)) {
     return { min: 4, max: 15, label: "4–15s" };
   }
+  if (k === "bytedance/seedance-2-5") {
+    return { min: 4, max: 30, label: "4–30s" };
+  }
+  if (k.startsWith("kling-4.5")) {
+    return { min: 3, max: 45, label: "3–45s" };
+  }
+  if (k.startsWith("kling-4")) {
+    return { min: 3, max: 20, label: "3–20s" };
+  }
   if (isStoryboardSeedanceKieVideoModel(k)) {
-    return { min: 5, max: 15, label: "5–15s" };
+    return { min: 4, max: 15, label: "4–15s" };
   }
   if (/doubao-seedance|seedance-1\.5/i.test(k)) {
     return { min: 5, max: 10, label: "5–10s" };
@@ -142,8 +151,17 @@ export function resolveStoryboardVideoPanelDurationRange(
   if (isStoryboardWan30VideoModel(k)) {
     return { min: 3, max: 30, label: "3–30s" };
   }
+  if (k === "bytedance/seedance-2-5") {
+    return { min: 4, max: 30, label: "4–30s" };
+  }
+  if (k.startsWith("kling-4.5")) {
+    return { min: 3, max: 45, label: "3–45s" };
+  }
+  if (k.startsWith("kling-4")) {
+    return { min: 3, max: 20, label: "3–20s" };
+  }
   if (isStoryboardSeedanceKieVideoModel(k)) {
-    return { min: 5, max: 15, label: "5–15s" };
+    return { min: 4, max: 15, label: "4–15s" };
   }
   if (/doubao-seedance|seedance|bytedance\/seedance/i.test(k)) {
     return { min: 5, max: 10, label: "5–10s" };
@@ -166,7 +184,14 @@ export type StoryboardVideoAspectRatio = "16:9" | "9:16" | "1:1";
 
 export function isStoryboardSeedanceKieVideoModel(modelKey: string): boolean {
   const k = modelKey.trim().toLowerCase();
-  return k === "bytedance/seedance-2" || k.includes("bytedance/seedance");
+  return (
+    k === "bytedance/seedance-2" ||
+    k === "bytedance/seedance-2-5" ||
+    k.includes("bytedance/seedance") ||
+    k.startsWith("kling-4") ||
+    k.startsWith("happywan/") ||
+    k === "muse/video-2-0"
+  );
 }
 
 /** 弹层可调「生成配音/音效」的视频模型 */

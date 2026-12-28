@@ -32,6 +32,7 @@ import {
   Boxes,
   History,
   BookOpen,
+  Music,
 } from "lucide-react";
 import {
   buildPortalNavItems,
@@ -205,6 +206,10 @@ const ECOM_NAV_SECTIONS: ReadonlyArray<{
     ],
   },
   {
+    subheading: "音乐",
+    links: [{ kind: "module", id: "ecom-music" }],
+  },
+  {
     subheading: "模特与修图",
     links: [
       { kind: "module", id: "model-shot" },
@@ -227,6 +232,9 @@ function moduleNavLink(id: string): EcomSidebarNavLink | null {
   const guideHref = feishuGuideUrlForModuleId(id);
   if (id === "film-pull") {
     return link(m.title, m.href, Clapperboard, { guideHref });
+  }
+  if (id === "ecom-music") {
+    return link(m.title, m.href, Music, { guideHref });
   }
   const icon = m.kind === "video" ? videoModuleIcon(id) : imageModuleIcon(id);
   return link(m.title, m.href, icon, { guideHref });

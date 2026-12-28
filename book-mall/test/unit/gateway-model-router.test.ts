@@ -248,4 +248,45 @@ describe("routeGatewayModel · 对外 API 示例模型", () => {
   it("文档占位 kie-video 不是合法模型", () => {
     expect(() => routeGatewayModel("kie-video")).toThrow(/未知 Gateway 模型/);
   });
+
+  it("gpt-6-3-astra 走 KIE Chat", () => {
+    expect(routeGatewayModel("gpt-6-3-astra")).toEqual({
+      providerKind: "KIE",
+      requestKind: "CHAT",
+    });
+    expect(routeGatewayModel("gpt-6.3-astra")).toEqual({
+      providerKind: "KIE",
+      requestKind: "CHAT",
+    });
+  });
+
+  it("2026-12 KIE 生图 / 生视频选模键可路由", () => {
+    for (const key of [
+      "nano-banana-3",
+      "nano-banana-3-layer-decomposition",
+      "gpt-image-2-6-flare",
+      "gpt-image-2-6-sunburst",
+      "gpt-image-2-6-economy",
+      "muse/image-2-0",
+    ]) {
+      expect(routeGatewayModel(key)).toEqual({
+        providerKind: "KIE",
+        requestKind: "IMAGE",
+      });
+    }
+    for (const key of [
+      "bytedance/seedance-2-5",
+      "kling-4.0",
+      "kling-4.0-flash",
+      "kling-4.5-preview",
+      "happywan/video",
+      "happywan/video-prime",
+      "muse/video-2-0",
+    ]) {
+      expect(routeGatewayModel(key)).toEqual({
+        providerKind: "KIE",
+        requestKind: "VIDEO",
+      });
+    }
+  });
 });

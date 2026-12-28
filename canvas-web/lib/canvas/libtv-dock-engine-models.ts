@@ -8,6 +8,7 @@ import {
   type StoryModelCapability,
 } from "@/lib/canvas/story-model-capabilities";
 import { hideKieVendorLabel } from "@/lib/canvas/gateway-model-role";
+import { compareModelDisplayName } from "@/lib/canvas/compare-model-display-name";
 import type { GatewayModelRole } from "@/lib/canvas/gateway-model-role";
 import {
   collapseLibtvDockVideoModelEntries,
@@ -107,10 +108,16 @@ export function collectLibtvDockEngineModels(
       out.push({ providerId: provider.id, provider, model });
     }
   }
+  const sorted = [...out].sort((a, b) =>
+    compareModelDisplayName(
+      hideKieVendorLabel(a.model.displayName || a.model.modelKey),
+      hideKieVendorLabel(b.model.displayName || b.model.modelKey),
+    ),
+  );
   if (opts.role === "VIDEO") {
-    return collapseLibtvDockVideoModelEntries(out);
+    return collapseLibtvDockVideoModelEntries(sorted);
   }
-  return out;
+  return sorted;
 }
 
 export function resolveLibtvDockEngineModelDisplayName(

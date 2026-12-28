@@ -40,7 +40,9 @@ export function getVisionMaxInputImagesClient(modelKey: string): number {
 export function getImageGenMaxRefsClient(modelKey: string): number {
   const key = modelKey.trim().toLowerCase();
   if (/qwen-image-edit|qwen-image-3\.0-pro/i.test(key)) return 3;
-  if (/seedream|nano-banana|flux|kie/i.test(key)) return 8;
+  if (key === "nano-banana-3") return 14;
+  if (key === "muse/image-2-0") return 10;
+  if (/seedream|nano-banana|flux|kie|gpt-image-2-6/i.test(key)) return 8;
   if (/kling/i.test(key)) return 10;
   if (/wan2\.[67]|wanx/i.test(key)) return 5;
   return 6;

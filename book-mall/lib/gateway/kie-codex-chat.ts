@@ -7,13 +7,17 @@ export const KIE_CODEX_CHAT_MODEL_KEYS = new Set([
   "gpt-5.5",
   "gpt-6-1-sol",
   "gpt-6.1-sol",
+  "gpt-6-3-astra",
+  "gpt-6.3-astra",
 ]);
 
 export function isKieCodexChatModel(modelKey: string): boolean {
   return KIE_CODEX_CHAT_MODEL_KEYS.has(modelKey.trim().toLowerCase());
 }
 
-export function resolveKieCodexUpstreamModel(_modelKey: string): string {
+export function resolveKieCodexUpstreamModel(modelKey: string): string {
+  const k = modelKey.trim().toLowerCase();
+  if (k === "gpt-6-3-astra" || k === "gpt-6.3-astra") return "gpt-6-3-astra";
   return "gpt-6-1-sol";
 }
 
@@ -79,6 +83,7 @@ export function buildKieCodexResponsesBody(
     effortRaw === "medium" ||
     effortRaw === "high" ||
     effortRaw === "xhigh" ||
+    effortRaw === "max" ||
     effortRaw === "low"
       ? effortRaw
       : "low";
@@ -110,6 +115,62 @@ function extractCodexOutputText(parsed: Record<string, unknown>): string {
     }
   }
   return parts.join("\n").trim();
+}
+
+/** 非流式 chat/completions JSON → OpenAI SSE，供电商/画布流式解析器读取 */
+export function chatCompletionsJsonToOpenAiSse(jsonText: string): string {
+  let content = "";
+  let usage: unknown;
+  let model = "";
+  try {
+    const parsed = JSON.parse(jsonText) as {
+      model?: string;
+      choices?: { message?: { content?: string } }[];
+      usage?: unknown;
+    };
+    content =
+      typeof parsed.choices?.[0]?.message?.content === "string"
+        ? parsed.choices[0].message.content
+        : "";
+    usage = parsed.usage;
+    model = typeof parsed.model === "string" ? parsed.model : "";
+  } catch {
+    content = jsonText;
+  }
+  const id = "chatcmpl-kie-codex";
+  const first = {
+    id,
+    object: "chat.completion.chunk",
+    model,
+    choices: [
+      {
+        index: 0,
+        delta: { role: "assistant", content },
+        finish_reason: null,
+      },
+    ],
+  };
+  const last = {
+    id,
+    object: "chat.completion.chunk",
+    model,
+    choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+    ...(usage ? { usage } : {}),
+  };
+  return `data: ${JSON.stringify(first)}\n\ndata: ${JSON.stringify(last)}\n\ndata: [DONE]\n\n`;
+}
+
+export function chatCompletionsJsonToOpenAiSseStream(
+  jsonText: string,
+): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  const payload = chatCompletionsJsonToOpenAiSse(jsonText);
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(payload));
+      controller.close();
+    },
+  });
 }
 
 /** KIE codex JSON → OpenAI chat/completions JSON（供 Gateway 与 Canvas 复用） */

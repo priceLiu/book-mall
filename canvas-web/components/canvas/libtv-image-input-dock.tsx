@@ -29,7 +29,11 @@ import {
   listDockImageMentionRunIssues,
 } from "@/lib/canvas/dock-mention-ref-urls";
 import { usePruneStaleDockMentions } from "@/lib/canvas/use-prune-stale-dock-mentions";
-import { pickDefaultSbv1ImageEngine, resolveDockImageEnginePick } from "@/lib/canvas/sbv1-image-models";
+import {
+  pickDefaultSbv1ImageEngine,
+  resolveDockImageEnginePick,
+  SBV1_IMAGE_MODEL_KEYS,
+} from "@/lib/canvas/sbv1-image-models";
 import {
   CANVAS_IMAGE_EDIT_MODEL_KEYS,
   canvasImageEditModelLabel,
@@ -435,7 +439,7 @@ function LibtvImageInputDockBody({
       ? CANVAS_IMAGE_EDIT_MODEL_KEYS
       : isFrameFreestanding || pro2Data.pro2MediaRole === "frame"
         ? PRO2_FRAME_IMAGE_MODEL_KEYS
-        : undefined;
+        : [...SBV1_IMAGE_MODEL_KEYS];
 
   useEffect(() => {
     if (!storeNode || !isEraseSession) return;

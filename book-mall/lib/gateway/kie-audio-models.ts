@@ -22,7 +22,7 @@ const ELEVEN_KEYS = new Set([
 
 export function isKieSunoModelKey(modelKey: string): boolean {
   const k = modelKey.trim().toLowerCase();
-  return SUNO_KEYS.has(k) || k.startsWith("suno/");
+  return SUNO_KEYS.has(k) || k.startsWith("suno/") || k.startsWith("ai-music-api/");
 }
 
 export function isKieElevenLabsMarketModelKey(modelKey: string): boolean {
@@ -48,14 +48,16 @@ export const KIE_SUNO_GATEWAY_MODEL = {
       label: "Suno 版本",
       type: "select" as const,
       options: [
-        { value: "V5", label: "V5" },
-        { value: "V4_5PLUS", label: "V4.5 Plus" },
-        { value: "V4_5", label: "V4.5" },
+        { value: "V6", label: "V6" },
+        { value: "V6_MINI", label: "V6 Mini" },
+        { value: "V6_WILD", label: "V6 Wild" },
+        { value: "V6_1", label: "V6.1" },
+        { value: "V6_1_WILD", label: "V6.1 Wild" },
       ],
-      defaultValue: "V5",
+      defaultValue: "V6",
     },
   ],
-  defaultParams: { instrumental: false, model: "V5" },
+  defaultParams: { instrumental: false, model: "V6" },
 };
 
 export const KIE_ELEVENLABS_V3_GATEWAY_MODEL = {
