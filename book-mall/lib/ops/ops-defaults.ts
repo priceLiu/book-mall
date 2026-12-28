@@ -11,6 +11,7 @@ export const DEFAULT_OPS_PROJECTS = [
   { id: "director-web", name: "3D导演台", cwd: "director-web", healthUrl: "https://director.ai-code8.com", cloudbaseService: "director-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
   { id: "common-tools", name: "常用工具", cwd: "common-tools", healthUrl: "https://com.ai-code8.com", cloudbaseService: "common-tools", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
   { id: "publisher-web", name: "一键发布", cwd: "publisher-web", healthUrl: "https://publish.ai-code8.com", cloudbaseService: "publisher-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
-  { id: "voice_web", name: "语音转写", cwd: "voice_web", healthUrl: "https://voice.ai-code8.com", cloudbaseService: "voice_web", typecheckCmd: "", buildCmd: "" },
-  { id: "ai-workbench", name: "XXAI", cwd: "ai-workbench", healthUrl: "", cloudbaseService: "", typecheckCmd: "npm run typecheck", buildCmd: "", autoFix: false },
+  { id: "voice_web", name: "语音转写", cwd: "voice_web", healthUrl: "https://voice.ai-code8.com", cloudbaseService: "voice-web-frontend", typecheckCmd: "pnpm --dir frontend exec tsc --noEmit", buildCmd: "pnpm --dir frontend build" },
+  { id: "ai-workbench", name: "XXAI", cwd: "ai-workbench", healthUrl: "http://127.0.0.1:3119", cloudbaseService: "", typecheckCmd: "npm run typecheck", buildCmd: "npm run build" },
+  { id: "ops-console", name: "运维台", cwd: "ops-console", healthUrl: "http://127.0.0.1:3013", cloudbaseService: "", typecheckCmd: "npm test", buildCmd: "npm test" },
 ] as const;

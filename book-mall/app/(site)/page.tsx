@@ -3,6 +3,7 @@ import { CommunitySection } from "@/components/layout/sections/community";
 import { FeaturesSection } from "@/components/layout/sections/features";
 import { SiteHomeGatewayModelsSection } from "@/components/layout/site-home/site-home-gateway-models-section";
 import { SiteHomePlatformNavSection } from "@/components/layout/site-home/site-home-platform-nav-section";
+import { SiteHomeDesktopDownloadsSection } from "@/components/layout/site-home/site-home-desktop-downloads-section";
 import { FooterSection } from "@/components/layout/sections/footer";
 import { SiteHomeHeroSection } from "@/components/layout/site-home/site-home-hero";
 import { getSiteHomeSnapshotForRender } from "@/lib/static-snapshots/site-home-snapshot-service";
@@ -59,6 +60,7 @@ export default async function Home() {
         background={snapshot.payload.hero.background}
       />
       <SiteHomePlatformNavSection platformApps={platformApps} />
+      <SiteHomeDesktopDownloadsSection />
       <div className="site-home-below-hero">
         <SiteHomeGatewayModelsSection
           models={snapshot.payload.gatewayModels}

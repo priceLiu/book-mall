@@ -43,9 +43,31 @@ export async function ensureDefaultOpsProjects() {
         enabled: true,
         updatedAt: new Date(),
       },
-      update: {},
+      update: {
+        name: project.name,
+        cwd: project.cwd,
+        healthUrl: project.healthUrl,
+        cloudbaseService: project.cloudbaseService,
+        typecheckCmd: project.typecheckCmd,
+        buildCmd: project.buildCmd,
+        autoFix: "autoFix" in project ? Boolean(project.autoFix) : true,
+        updatedAt: new Date(),
+      },
     });
   }
+}
+
+export async function reportOpsIncident(input: {
+  projectId: string;
+  fingerprint: string;
+  kind: "SYSTEM" | "VENDOR_BALANCE" | "USER" | "VENDOR_TRANSIENT" | "UNKNOWN";
+  title: string;
+  summary: string;
+  failCode: string;
+  affectedUsers: number;
+}) {
+  await ensureDefaultOpsProjects();
+  return upsertIncident(input);
 }
 
 async function upsertIncident(input: {

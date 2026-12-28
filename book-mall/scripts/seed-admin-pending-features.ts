@@ -2100,10 +2100,11 @@ const SEED_ITEMS: {
   },
   {
     title: "OC-108 自有 GitHub 仓库与安装包",
-    description: "创建 priceLiu/ops-console 并发布本机安装包。",
+    description: "创建 priceLiu/ops-console，并提供完整包与增量清单；Book 首页给出下载入口。",
     docPath: "docs/运维台.md",
     sortOrder: 988,
     listKind: "PENDING",
+    completed: true,
   },
   {
     title: "OC-109 CloudBase 生产定时探测",
@@ -2125,6 +2126,30 @@ const SEED_ITEMS: {
     docPath: "docs/运维台产品需求文档PRD.md",
     sortOrder: 991,
     listKind: "PENDING",
+  },
+  {
+    title: "OC-112 CloudBase 服务管理页",
+    description: "运维台列出 CloudBase 全部服务，支持单服务手动构建与状态查询。语音转写按 CloudBase 管理。",
+    docPath: "docs/运维台产品需求文档PRD.md",
+    sortOrder: 992,
+    listKind: "PENDING",
+    completed: true,
+  },
+  {
+    title: "OC-113 云构建失败在 main 上修复并重建",
+    description: "云自动构建失败时在当前上线版本直接修复，本机验证后 push 重建直到成功；其他系统故障仍走修复分支。",
+    docPath: "docs/运维台产品需求文档PRD.md",
+    sortOrder: 993,
+    listKind: "PENDING",
+    completed: true,
+  },
+  {
+    title: "OC-114 桌面应用监控与增量或完整更新",
+    description: "监控 XXAI 与运维台；Book 首页提供下载。能增量则增量，否则完整包。",
+    docPath: "docs/运维台产品需求文档PRD.md",
+    sortOrder: 994,
+    listKind: "PENDING",
+    completed: true,
   },
 ];
 
