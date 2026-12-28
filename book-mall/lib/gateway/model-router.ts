@@ -73,6 +73,8 @@ const KIE_CHAT_MODELS = new Set([
   "claude-opus-4-5",
   "gpt-5-5",
   "gpt-5.5",
+  "gpt-6-1-sol",
+  "gpt-6.1-sol",
 ]);
 
 const KIE_JOB_PREFIXES = [
@@ -643,20 +645,25 @@ export function resolveKieApiRoot(baseUrl?: string | null): string {
   if (!raw) return fallback;
   raw = raw.replace(/\/codex\/v1.*$/i, "");
   raw = raw.replace(
-    /\/gemini-[0-9.]+(?:-[a-z]+)?(?:-preview)?\/v\d+.*$/i,
+    /\/gemini-[0-9.]+(?:-[a-z0-9]+)*(?:-preview)?\/v\d+.*$/i,
     "",
   );
   raw = raw.replace(/\/chat\/completions$/i, "");
   return raw.replace(/\/$/, "") || fallback;
 }
 
-/** KIE Gemini Chat 端点路径段（OpenAI 兼容 /{segment}/v1/chat/completions） */
+/** KIE Gemini Chat 端点路径段（OpenAI 兼容 /{segment}/v1/chat/completions）
+ * Gemini 2.5 / 3 Flash 通道已 422；旧键改走当前 Flash 档 Gemini 4 Hydrogen。
+ */
 export function resolveKieGeminiChatPath(modelKey: string): string {
   const m = modelKey.trim().toLowerCase();
-  if (m.includes("2.5") && m.includes("flash")) {
-    return "gemini-2.5-flash";
+  if (m.includes("4-neon") || m.includes("4 neon")) {
+    return "gemini-4-neon-openai";
   }
-  return "gemini-3-flash";
+  if (m.includes("4-hydrogen") || m.includes("4 hydrogen")) {
+    return "gemini-4-hydrogen-openai";
+  }
+  return "gemini-4-hydrogen-openai";
 }
 
 export {

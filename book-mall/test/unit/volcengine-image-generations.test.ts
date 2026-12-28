@@ -6,6 +6,7 @@ import {
   extractVolcengineImageGenerationImages,
   resolveSeedreamSequentialImageGeneration,
 } from "@/lib/gateway/volcengine-image-generations-proxy";
+import { resolveVolcengineModelKey } from "@/lib/gateway/volcengine-chat-models";
 
 describe("extractVolcengineImageGenerationImages", () => {
   it("reads OpenAI-style data[].url", () => {
@@ -60,12 +61,27 @@ describe("resolveSeedreamSequentialImageGeneration", () => {
     ).toBeNull();
   });
 
-  it("uses disabled/auto for Seedream Lite batch", () => {
-    expect(resolveSeedreamSequentialImageGeneration("doubao-seedream-5-0-lite")).toBe(
-      "disabled",
+  it("omits sequential mode after Lite remap to Seedream 5.0 Pro", () => {
+    expect(resolveSeedreamSequentialImageGeneration("doubao-seedream-5-0-lite")).toBeNull();
+    expect(
+      resolveSeedreamSequentialImageGeneration("doubao-seedream-5-0-lite", 3),
+    ).toBeNull();
+  });
+});
+
+describe("resolveVolcengineModelKey · retired Seedream", () => {
+  it("maps Lite and 4.5 keys to official Seedream 5.0 Pro replacement", () => {
+    expect(resolveVolcengineModelKey("doubao-seedream-5-0-lite")).toBe(
+      "doubao-seedream-5-0-pro-260628",
     );
-    expect(resolveSeedreamSequentialImageGeneration("doubao-seedream-5-0-lite", 3)).toBe(
-      "auto",
+    expect(resolveVolcengineModelKey("doubao-seedream-5-0-260128")).toBe(
+      "doubao-seedream-5-0-pro-260628",
+    );
+    expect(resolveVolcengineModelKey("doubao-seedream-4-5")).toBe(
+      "doubao-seedream-5-0-pro-260628",
+    );
+    expect(resolveVolcengineModelKey("doubao-seedream-4-5-251128")).toBe(
+      "doubao-seedream-5-0-pro-260628",
     );
   });
 });

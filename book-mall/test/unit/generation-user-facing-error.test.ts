@@ -68,4 +68,13 @@ describe("generation user-facing taxonomy", () => {
       }),
     ).toBe(USER_MESSAGE_VENDOR_QUEUE);
   });
+
+  it("copyright restriction → VENDOR_INPUT", () => {
+    expect(
+      classifyGenerationUserFacingBucket({
+        failMessage:
+          "The request failed because the output image may be related to copyright restrictions.",
+      }),
+    ).toBe("VENDOR_INPUT");
+  });
 });

@@ -45,16 +45,19 @@ export const VOLCENGINE_MODEL_UPSTREAM: Record<string, string> = {
   "Doubao-Seedance-1.5-pro": "doubao-seedance-1-5-pro-251215",
   "doubao-seedance-2.0": "doubao-seedance-2-0-260128",
   "Doubao-Seedance-2.0": "doubao-seedance-2-0-260128",
-  /** Seedream 5.0 Lite / Pro · Gateway 归口键 → 方舟 images/generations model */
-  "doubao-seedream-5-0-lite": "doubao-seedream-5-0-260128",
-  "Doubao-Seedream-5.0-lite": "doubao-seedream-5-0-260128",
+  /** Seedream 5.0 Lite / 4.5 已于 2026-11-24 关停，官方替换为 5.0 Pro */
+  "doubao-seedream-5-0-lite": "doubao-seedream-5-0-pro-260628",
+  "Doubao-Seedream-5.0-lite": "doubao-seedream-5-0-pro-260628",
+  "doubao-seedream-5-0-260128": "doubao-seedream-5-0-pro-260628",
+  "doubao-seedream-5-0-lite-260128": "doubao-seedream-5-0-pro-260628",
   "doubao-seedream-5-0-pro": "doubao-seedream-5-0-pro-260628",
   "Doubao-Seedream-5.0-pro": "doubao-seedream-5-0-pro-260628",
   /** Seedream 5.5 · 文生图/图生图/图层拆分/RGBA（须在方舟控制台开通） */
   "doubao-seedream-5-5": "doubao-seedream-5-5-261028",
   "Doubao-Seedream-5.5": "doubao-seedream-5-5-261028",
-  "doubao-seedream-4-5": "doubao-seedream-4-5-251128",
-  "Doubao-Seedream-4.5": "doubao-seedream-4-5-251128",
+  "doubao-seedream-4-5": "doubao-seedream-5-0-pro-260628",
+  "Doubao-Seedream-4.5": "doubao-seedream-5-0-pro-260628",
+  "doubao-seedream-4-5-251128": "doubao-seedream-5-0-pro-260628",
 };
 
 export const VOLCENGINE_SEEDREAM_55_GATEWAY_KEY = "doubao-seedream-5-5";
@@ -177,7 +180,7 @@ export const VOLCENGINE_IMAGE_KNOWN_MODELS: CanvasGatewayListedModel[] = [
     displayName: "Doubao Seedream 4.5",
     role: "IMAGE",
     description:
-      "火山方舟 · 文生图/图生图（上游 doubao-seedream-4-5-251128）",
+      "火山方舟 · Seedream 4.5 已下线，请求改走官方替换型号 5.0 Pro（doubao-seedream-5-0-pro-260628）",
     paramsSchema: [],
     defaultParams: {},
   },
@@ -185,7 +188,8 @@ export const VOLCENGINE_IMAGE_KNOWN_MODELS: CanvasGatewayListedModel[] = [
     modelKey: "doubao-seedream-5-0-lite",
     displayName: "Doubao Seedream 5.0 Lite",
     role: "IMAGE",
-    description: "火山方舟 · 文生图/图生图（上游 doubao-seedream-5-0-260128）",
+    description:
+      "火山方舟 · Seedream 5.0 Lite 已下线，请求改走官方替换型号 5.0 Pro（doubao-seedream-5-0-pro-260628）",
     paramsSchema: [],
     defaultParams: {},
   },

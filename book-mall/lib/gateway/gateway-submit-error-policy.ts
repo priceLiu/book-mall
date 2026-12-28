@@ -19,6 +19,7 @@ export const CONTENT_POLICY_MARKERS = [
   "安全",
   "违规",
   "敏感",
+  "copyright",
 ] as const;
 
 export const INVALID_INPUT_MARKERS = [

@@ -27,7 +27,7 @@ import {
   type VolcengineImageGenerationsParams,
 } from "@/lib/gateway/volcengine-image-generations-proxy";
 
-const SEEDREAM_50_LITE = "doubao-seedream-5-0-260128";
+const SEEDREAM_50_LITE = "doubao-seedream-5-0-lite";
 
 export class GatewayV1VolcengineImageError extends Error {
   readonly status: number;

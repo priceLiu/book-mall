@@ -224,7 +224,9 @@ const CORE_GATEWAY_CANONICAL_REGISTRY: CanonicalModelDef[] = [
   },
   {
     canonicalModelKey: "gemini-flash",
-    displayName: "Gemini Flash Chat",
+    displayName: "Gemini 4 Hydrogen Chat",
+    description:
+      "KIE Gemini Flash 旧键（gemini-3-flash / preview / 2.5）已关闭，上游改走 Gemini 4 Hydrogen",
     mediaKind: "TEXT_LLM",
     role: "LLM",
     requestKind: "CHAT",
@@ -241,8 +243,8 @@ const CORE_GATEWAY_CANONICAL_REGISTRY: CanonicalModelDef[] = [
   },
   {
     canonicalModelKey: "gpt-5-5-chat",
-    displayName: "GPT-5.5 Chat",
-    description: "OpenAI GPT-5.5 · 复杂推理 / 剧本脚本",
+    displayName: "GPT-6.1 Sol Chat",
+    description: "OpenAI GPT-6.1 Sol · 复杂推理 / 剧本脚本（兼容旧键 gpt-5-5）",
     mediaKind: "TEXT_LLM",
     role: "LLM",
     requestKind: "CHAT",
@@ -253,6 +255,7 @@ const CORE_GATEWAY_CANONICAL_REGISTRY: CanonicalModelDef[] = [
     unitLabel: "元/百万 tokens",
     routes: dedupeRoutes([
       { vendor: "kie", modelKey: "gpt-5-5", providerKind: "KIE" },
+      { vendor: "kie", modelKey: "gpt-6-1-sol", providerKind: "KIE" },
     ]),
   },
   {
@@ -864,7 +867,8 @@ const CORE_GATEWAY_CANONICAL_REGISTRY: CanonicalModelDef[] = [
   {
     canonicalModelKey: "doubao-seedream-5-0-lite",
     displayName: "Doubao Seedream 5.0 Lite",
-    description: "火山方舟 · 文生图/图生图（doubao-seedream-5-0-260128）",
+    description:
+      "火山方舟 · Seedream 5.0 Lite 已下线，请求改走官方替换型号 5.0 Pro（doubao-seedream-5-0-pro-260628）",
     mediaKind: "TEXT_TO_IMAGE",
     role: "IMAGE",
     requestKind: "IMAGE",

@@ -63,6 +63,7 @@ const CONTENT_POLICY_MARKERS = [
   "安全",
   "违规",
   "敏感",
+  "copyright",
 ] as const;
 
 const INVALID_INPUT_MARKERS = [

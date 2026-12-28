@@ -41,4 +41,12 @@ describe("isContentPolicyFailMessage", () => {
       isContentPolicyFailMessage("flagged as sensitive"),
     ).toBe(true);
   });
+
+  it("detects vendor copyright restriction", () => {
+    expect(
+      isContentPolicyFailMessage(
+        "The request failed because the output image may be related to copyright restrictions.",
+      ),
+    ).toBe(true);
+  });
 });

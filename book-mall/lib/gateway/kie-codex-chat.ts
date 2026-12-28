@@ -1,13 +1,20 @@
-/** KIE GPT-5.5 · /codex/v1/responses ↔ OpenAI chat/completions 适配 */
+/** KIE GPT Codex · /codex/v1/responses ↔ OpenAI chat/completions 适配
+ * GPT-5.5 已于上游退役；旧键继续可用，实际上游固定为 GPT-6.1 Sol。
+ */
 
-export const KIE_CODEX_CHAT_MODEL_KEYS = new Set(["gpt-5-5", "gpt-5.5"]);
+export const KIE_CODEX_CHAT_MODEL_KEYS = new Set([
+  "gpt-5-5",
+  "gpt-5.5",
+  "gpt-6-1-sol",
+  "gpt-6.1-sol",
+]);
 
 export function isKieCodexChatModel(modelKey: string): boolean {
   return KIE_CODEX_CHAT_MODEL_KEYS.has(modelKey.trim().toLowerCase());
 }
 
 export function resolveKieCodexUpstreamModel(_modelKey: string): string {
-  return "gpt-5-5";
+  return "gpt-6-1-sol";
 }
 
 type OpenAiMessage = {
@@ -77,7 +84,7 @@ export function buildKieCodexResponsesBody(
       : "low";
 
   return {
-    model: resolveKieCodexUpstreamModel(String(body.model ?? "gpt-5-5")),
+    model: resolveKieCodexUpstreamModel(String(body.model ?? "gpt-6-1-sol")),
     stream: false,
     input: input.length ? input : [{ role: "user", content: [{ type: "input_text", text: "" }] }],
     reasoning: { effort },

@@ -269,37 +269,37 @@ const GPT_55_LLM_DEFAULTS = {
 export const KIE_KNOWN_MODELS: CanvasGatewayListModelsResult["models"] = [
   {
     modelKey: "google/gemini-3-flash-preview",
-    displayName: "Gemini 3 Flash Preview (KIE)",
+    displayName: "Gemini 4 Hydrogen (KIE)",
     role: "LLM",
     description:
-      "与 story-web 生成故事大纲同款；多模态理解 + 文本生成（KIE gemini-3-flash 端点）。",
+      "旧键 google/gemini-3-flash-preview；KIE 原 Flash 通道已关闭，请求改走 Gemini 4 Hydrogen。",
     paramsSchema: GEMINI_3_FLASH_LLM_PARAMS,
     defaultParams: GEMINI_3_FLASH_LLM_DEFAULTS,
   },
   {
     modelKey: "gemini-3-flash",
-    displayName: "Gemini 3 Flash (KIE)",
+    displayName: "Gemini 4 Hydrogen (KIE)",
     role: "LLM",
     description:
-      "多模态视觉理解 + 文本生成。上游连接产品图 / 风格图 / 参数即可直接出设计方案。",
+      "旧键 gemini-3-flash；多模态视觉理解 + 文本生成，上游改走 Gemini 4 Hydrogen。",
     paramsSchema: GEMINI_3_FLASH_LLM_PARAMS,
     defaultParams: GEMINI_3_FLASH_LLM_DEFAULTS,
   },
   {
     modelKey: "gemini-2.5-flash",
-    displayName: "Gemini 2.5 Flash (KIE)",
+    displayName: "Gemini 4 Hydrogen (KIE)",
     role: "LLM",
     description:
-      "Google Gemini 2.5 Flash · 快速多模态 · 提示词优化 / Story 文案推荐。",
+      "旧键 gemini-2.5-flash；KIE 原通道已关闭，请求改走 Gemini 4 Hydrogen。",
     paramsSchema: GEMINI_3_FLASH_LLM_PARAMS,
     defaultParams: GEMINI_3_FLASH_LLM_DEFAULTS,
   },
   {
     modelKey: "gpt-5-5",
-    displayName: "GPT-5.5 Chat (KIE)",
+    displayName: "GPT-6.1 Sol Chat (KIE)",
     role: "LLM",
     description:
-      "OpenAI GPT-5.5 · 复杂推理 / 工业化剧本与分镜脚本；经 KIE codex responses 端点。",
+      "旧键 gpt-5-5；GPT-5.5 已退役，请求改走 GPT-6.1 Sol（KIE codex responses）。",
     paramsSchema: GPT_55_LLM_PARAMS,
     defaultParams: GPT_55_LLM_DEFAULTS,
   },
@@ -1448,7 +1448,7 @@ export class KieGateway implements CanvasProviderGateway {
         max_tokens: 16,
       };
       const r = await gatewayFetch(
-        `${this.baseUrl}/gemini-3-flash/v1/chat/completions`,
+        `${this.baseUrl}/${resolveKieGeminiChatPath("gemini-3-flash")}/v1/chat/completions`,
         {
           method: "POST",
           headers: {
@@ -1504,7 +1504,7 @@ export class KieGateway implements CanvasProviderGateway {
       if (!r.ok) {
         throw new CanvasGatewayError(
           "PROVIDER_HTTP_ERROR",
-          `KIE GPT-5.5 HTTP ${r.status}: ${text.slice(0, 400)}`,
+          `KIE GPT-6.1 Sol HTTP ${r.status}: ${text.slice(0, 400)}`,
         );
       }
       let parsed: unknown = null;
@@ -1513,7 +1513,7 @@ export class KieGateway implements CanvasProviderGateway {
       } catch {
         throw new CanvasGatewayError(
           "PROVIDER_INVALID_RESPONSE",
-          `non-JSON KIE GPT-5.5 body: ${text.slice(0, 200)}`,
+          `non-JSON KIE GPT-6.1 Sol body: ${text.slice(0, 200)}`,
         );
       }
       throwIfKieEnvelopeError(parsed);

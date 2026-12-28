@@ -7,9 +7,10 @@ import {
 } from "@/lib/gateway/kie-codex-chat";
 
 describe("kie-codex-chat", () => {
-  it("detects gpt-5-5 model keys", () => {
+  it("detects retired gpt-5-5 and current gpt-6-1-sol keys", () => {
     expect(isKieCodexChatModel("gpt-5-5")).toBe(true);
     expect(isKieCodexChatModel("GPT-5.5")).toBe(true);
+    expect(isKieCodexChatModel("gpt-6-1-sol")).toBe(true);
     expect(isKieCodexChatModel("gemini-3-flash")).toBe(false);
   });
 
@@ -22,7 +23,7 @@ describe("kie-codex-chat", () => {
       ],
       reasoning_effort: "medium",
     });
-    expect(body.model).toBe("gpt-5-5");
+    expect(body.model).toBe("gpt-6-1-sol");
     expect(body.stream).toBe(false);
     expect(body.reasoning).toEqual({ effort: "medium" });
     expect(body.input).toEqual([
