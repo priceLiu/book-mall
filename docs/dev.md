@@ -29,7 +29,9 @@ pnpm dev:all:clean                  # 杀占用端口 + 清各子站 .next + 再
 
 **全站架构、端口、Gateway 密钥逻辑**：见 [全站架构图与配置表.md](./全站架构图与配置表.md)。
 
-**AI 工作台**（独立仓库，不加入 `dev:all`）：见 [AI工作台.md](./AI工作台.md)。本地 `cd ai-workbench && npm run setup && npm start`。
+**XXAI**（独立仓库，不加入 `dev:all`）：见 [XXAI.md](./XXAI.md)。本地 `cd ai-workbench && npm run setup && npm start`。
+
+**运维台**（独立仓库，不加入 `dev:all`）：见 [运维台.md](./运维台.md)。本地 `cd ops-console && npm install && npm start`，打开桌面窗口；本机服务默认 http://127.0.0.1:3013 。
 
 ### 平台简易剪辑台 UI 包
 
@@ -62,7 +64,8 @@ pnpm dev:all:clean                  # 杀占用端口 + 清各子站 .next + 再
 | common-tools（常用工具） | 3010 | http://localhost:3010 |
 | publisher-web（一键发布） | 3011 | http://localhost:3011 |
 | voice_web 前端 / 后端（语音转写，独立仓库） | 5173 / 3012 | http://localhost:5173 |
-| ai-workbench（AI 工作台，独立仓库，桌面应用） | 本机 `127.0.0.1` 动态端口 | 不走 `dev:all`；`cd ai-workbench && npm start` |
+| ai-workbench（XXAI，独立仓库，桌面应用） | 本机 `127.0.0.1` 动态端口 | 不走 `dev:all`；`cd ai-workbench && npm start` |
+| ops-console（运维台，独立仓库，桌面应用） | 3013 | 不走 `dev:all`；`cd ops-console && npm start` |
 
 ### 电商工具箱 · 穿搭动作迁移 Studio
 

@@ -240,6 +240,18 @@ docker compose up -d --build
 
 ---
 
+## 八、book-mall 运维台探测 Cron
+
+生产 **CloudBase 定时 HTTP**（鉴权 `Authorization: Bearer <OPS_CRON_SECRET>`，缺省回退 `CRON_SECRET`）：
+
+| 时间 (CST) | 路径 | 说明 |
+|------------|------|------|
+| 每 5 分钟 | `POST /api/admin/ops/detect` | 扫描失败指纹、平台错误与厂商余额并写工单 |
+
+企业微信推送需配置 `OPS_WECOM_WEBHOOK`。详见 `docs/运维台.md`。
+
+---
+
 ## 八、book-mall AI 小智热闻 Cron（全平台共用）
 
 生产 **CloudBase 定时 HTTP**（鉴权 `Authorization: Bearer <CRON_SECRET>`）：

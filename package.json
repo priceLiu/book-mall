@@ -17,6 +17,8 @@
     "sync:pro2-gu-feng-doc": "node scripts/sync-pro2-gu-feng-category-doc.mjs",
     "sync:ecom-copy-overlay": "node scripts/sync-ecom-copy-overlay-deps.mjs",
     "sync:global-asset-library": "node scripts/sync-global-asset-library.mjs",
+    "sync:platform-agent-kit": "node scripts/sync-platform-agent-kit.mjs",
+    "sync:platform-agent-kit:check": "node scripts/sync-platform-agent-kit.mjs --check",
     "sync:platform-compose-ui": "node scripts/sync-platform-compose-ui.mjs",
     "sync:platform-compose-ui:check": "node scripts/sync-platform-compose-ui.mjs --check",
     "ecom:dev-reset": "node scripts/ecom-toolkit-dev-reset.mjs",

@@ -5362,3 +5362,96 @@ model PlatformAssistantQaEntry {
 
   @@index([enabled, sortOrder(sort: Desc), updatedAt(sort: Desc)])
 }
+
+enum OpsIncidentKind {
+  SYSTEM
+  VENDOR_BALANCE
+  USER
+  VENDOR_TRANSIENT
+  UNKNOWN
+}
+
+enum OpsIncidentStatus {
+  OPEN
+  DIAGNOSING
+  FIXING
+  TESTING
+  FIX_READY
+  DEPLOYING
+  RESOLVED
+  IGNORED
+  FAILED
+}
+
+/// 运维台 · 监控项目登记
+model OpsProject {
+  id              String   @id
+  name            String
+  repoPath        String   @default("")
+  cwd             String   @default("")
+  healthUrl       String   @default("")
+  cloudbaseService String  @default("")
+  typecheckCmd    String   @default("")
+  buildCmd        String   @default("")
+  autoFix         Boolean  @default(true)
+  autoDeploy      Boolean  @default(false)
+  enabled         Boolean  @default(true)
+  repairAgentId   String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  incidents OpsIncident[]
+}
+
+/// 运维台 · 事故工单
+model OpsIncident {
+  id              String            @id @default(cuid())
+  projectId       String
+  project         OpsProject        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  fingerprint     String
+  kind            OpsIncidentKind
+  status          OpsIncidentStatus @default(OPEN)
+  title           String
+  summary         String            @db.Text
+  failCode        String            @default("")
+  occurrenceCount Int               @default(1)
+  affectedUsers   Int               @default(0)
+  agentId         String            @default("")
+  branchName      String            @default("")
+  lastError       String            @default("") @db.Text
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  resolvedAt      DateTime?
+
+  actions OpsActionLog[]
+
+  @@index([projectId, fingerprint, status])
+  @@index([status, updatedAt(sort: Desc)])
+  @@index([kind, updatedAt(sort: Desc)])
+  @@index([fingerprint])
+}
+
+/// 运维台 · 动作日志
+model OpsActionLog {
+  id         String       @id @default(cuid())
+  incidentId String?
+  incident   OpsIncident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+  actor      String
+  agentId    String       @default("")
+  action     String
+  summary    String       @db.Text
+  detail     String       @default("") @db.Text
+  createdAt  DateTime     @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([incidentId, createdAt(sort: Desc)])
+}
+
+/// 运维台 · 本机心跳
+model OpsHeartbeat {
+  id        String   @id @default("local")
+  hostname  String   @default("")
+  version   String   @default("")
+  busy      Boolean  @default(false)
+  lastSeenAt DateTime @default(now())
+}

@@ -472,6 +472,15 @@
 
 ---
 
+## 2026-12-28 — 运维台（OpsProject / OpsIncident / OpsActionLog / OpsHeartbeat）
+
+- **迁移目录**：`prisma/migrations/20261228110000_ops_console/`
+- **新表**：项目登记、事故工单、动作日志、本机心跳。
+- **应用**：`pnpm db:apply-pending` + `pnpm db:generate`。
+- **逻辑**：详见 `docs/运维台产品需求文档PRD.md`。
+
+---
+
 <!-- 模板（复制使用）
 ## YYYY-MM-DD — 标题
 - **迁移/脚本**：

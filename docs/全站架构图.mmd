@@ -27,6 +27,7 @@ flowchart TB
     PW["publisher-web :3011"]
     VW["voice_web :5173 / :3012"]
     AW["ai-workbench desktop · 127.0.0.1"]
+    OC["ops-console desktop · 127.0.0.1:3013"]
   end
 
   subgraph bg ["Async / Background"]
@@ -39,6 +40,8 @@ flowchart TB
   U --> BM
   U --> TW & FW & SW & CW & GWC & PO & EC & QR & DR & CT & PW & VW
   U --> AW
+  U --> OC
+  OC -->|"admin ops API · heartbeat"| BM
 
   TW & CW & SW & PO & EC & QR & DR & CT & PW & VW -->|"Book SSO tools_token"| BM
   TW & CW & SW & PO & EC & QR & CT & VW -->|"introspect / gateway proxy"| BM

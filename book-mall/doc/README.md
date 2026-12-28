@@ -2,10 +2,13 @@
 
 实现任何需求前，须先阅读 **[开发约束与流程](./process/development-constraints.md)**，并对照本产品文档体系制定与勾选计划。
 
+查全部产品名、文件夹、仓库、端口、域名： **[全部应用项目说明](./全部应用项目说明.md)**。
+
 ## 产品与业务
 
 | 文档 | 说明 |
 |------|------|
+| [**全部应用项目说明.md**](./全部应用项目说明.md) | **全部产品名、文件夹、Git 仓库、端口、域名、架构图** |
 | [00-overview.md](./product/00-overview.md) | 文档目的、定位、名词、文档关系 |
 | [01-catalog-and-permissions.md](./product/01-catalog-and-permissions.md) | 产品分类、权限矩阵 |
 | [02-users-billing-and-balance.md](./product/02-users-billing-and-balance.md) | 用户层级、订阅与余额、最低余额线、提现结算 |

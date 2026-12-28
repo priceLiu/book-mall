@@ -1,0 +1,16 @@
+export const DEFAULT_OPS_PROJECTS = [
+  { id: "book-mall", name: "主站 Book", cwd: "book-mall", healthUrl: "https://book.ai-code8.com", cloudbaseService: "book-mall", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm build:docker" },
+  { id: "tool-web", name: "工具站", cwd: "tool-web", healthUrl: "https://tool.ai-code8.com", cloudbaseService: "tool-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "finance-web", name: "财务", cwd: "finance-web", healthUrl: "https://f.ai-code8.com", cloudbaseService: "finance-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "story-web", name: "漫剧", cwd: "story-web", healthUrl: "https://story.ai-code8.com", cloudbaseService: "story-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "canvas-web", name: "画布", cwd: "canvas-web", healthUrl: "https://canvas.ai-code8.com", cloudbaseService: "canvas-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "gateway-web", name: "Gateway", cwd: "gateway-web", healthUrl: "https://gateway.ai-code8.com", cloudbaseService: "gateway-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "prompt-optimizer-platform", name: "提示词优化器", cwd: "prompt-optimizer-platform", healthUrl: "https://prompt.ai-code8.com", cloudbaseService: "prompt-optimizer-platform", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "e-commerce-toolkit", name: "电商工具箱", cwd: "e-commerce-toolkit", healthUrl: "https://ecom.ai-code8.com", cloudbaseService: "e-commerce-toolkit", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "quick-replica-web", name: "快速复制", cwd: "quick-replica-web", healthUrl: "https://cp.ai-code8.com", cloudbaseService: "quick-replica-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "director-web", name: "3D导演台", cwd: "director-web", healthUrl: "https://director.ai-code8.com", cloudbaseService: "director-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "common-tools", name: "常用工具", cwd: "common-tools", healthUrl: "https://com.ai-code8.com", cloudbaseService: "common-tools", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "publisher-web", name: "一键发布", cwd: "publisher-web", healthUrl: "https://publish.ai-code8.com", cloudbaseService: "publisher-web", typecheckCmd: "pnpm exec tsc --noEmit -p tsconfig.json", buildCmd: "pnpm exec next build" },
+  { id: "voice_web", name: "语音转写", cwd: "voice_web", healthUrl: "https://voice.ai-code8.com", cloudbaseService: "voice_web", typecheckCmd: "", buildCmd: "" },
+  { id: "ai-workbench", name: "XXAI", cwd: "ai-workbench", healthUrl: "", cloudbaseService: "", typecheckCmd: "npm run typecheck", buildCmd: "", autoFix: false },
+] as const;
