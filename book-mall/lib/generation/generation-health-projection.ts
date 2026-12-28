@@ -6,6 +6,11 @@ import {
   type GenerationUserFacingBucket as UserFacingBucketKey,
   classifyGenerationUserFacingBucket,
 } from "@private/generation-user-facing-error";
+import {
+  aggregateGenerationBalanceIssues,
+  type GenerationBalanceIssueStats,
+} from "@/lib/generation/generation-balance-issue";
+import type { PlatformVendorBalanceSnapshot } from "@/lib/gateway/platform-vendor-balance";
 import { prismaRead as prisma } from "@/lib/prisma";
 
 export type GenerationHealthCell = {
@@ -26,7 +31,26 @@ export type GenerationHealthPayload = {
   totals: GenerationHealthCell;
   bucketTotals: Record<UserFacingBucketKey, number>;
   modalities: GenerationHealthModalityRow[];
+  balanceIssues: GenerationBalanceIssueStats;
+  vendorBalances?: PlatformVendorBalanceSnapshot;
 };
+
+const BALANCE_FAIL_CODES = [
+  "INSUFFICIENT_CREDITS",
+  "UPSTREAM_INSUFFICIENT_BALANCE",
+  "KIE_QUOTA_EXCEEDED",
+  "PROVIDER_QUOTA_EXCEEDED",
+] as const;
+
+const BALANCE_MESSAGE_FILTERS: Prisma.GatewayRequestLogWhereInput[] = [
+  { failMessage: { contains: "积分不足" } },
+  { failMessage: { contains: "余额不足" } },
+  { failMessage: { contains: "欠费" } },
+  { failMessage: { contains: "insufficient", mode: "insensitive" } },
+  { failMessage: { contains: "overdue", mode: "insensitive" } },
+  { failMessage: { contains: "arrear", mode: "insensitive" } },
+  { failMessage: { contains: "余额" } },
+];
 
 function emptyCell(): GenerationHealthCell {
   return {
@@ -151,12 +175,45 @@ async function aggregateFailed(
   return out;
 }
 
+export async function fetchGenerationBalanceIssueStats(
+  where: Prisma.GatewayRequestLogWhereInput,
+): Promise<GenerationBalanceIssueStats> {
+  const failedWhere: Prisma.GatewayRequestLogWhereInput = {
+    AND: [
+      where,
+      { status: "FAILED" },
+      {
+        OR: [
+          { userFacingBucket: "USER_CREDITS" },
+          { failCode: { in: [...BALANCE_FAIL_CODES] } },
+          ...BALANCE_MESSAGE_FILTERS,
+        ],
+      },
+    ],
+  };
+  const select = {
+    failCode: true,
+    failMessage: true,
+    providerKind: true,
+    model: true,
+  } as const;
+  const [main, arch] = await Promise.all([
+    prisma.gatewayRequestLog.findMany({ where: failedWhere, select }),
+    prisma.gatewayRequestLogArchive.findMany({
+      where: archiveWhere(failedWhere),
+      select,
+    }),
+  ]);
+  return aggregateGenerationBalanceIssues([...main, ...arch]);
+}
+
 export async function fetchGenerationHealthStats(
   where: Prisma.GatewayRequestLogWhereInput,
 ): Promise<GenerationHealthPayload> {
-  const [successMap, failedRows] = await Promise.all([
+  const [successMap, failedRows, balanceIssues] = await Promise.all([
     aggregateSuccess(where),
     aggregateFailed(where),
+    fetchGenerationBalanceIssueStats(where),
   ]);
 
   const modalityCells = new Map<GenerationHealthModality, GenerationHealthCell>();
@@ -205,5 +262,5 @@ export async function fetchGenerationHealthStats(
     }),
   );
 
-  return { totals, bucketTotals, modalities };
+  return { totals, bucketTotals, modalities, balanceIssues };
 }

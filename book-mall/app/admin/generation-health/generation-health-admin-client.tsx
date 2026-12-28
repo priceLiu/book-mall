@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
+import { AdminBalanceIssuePanel } from "@/components/admin/admin-balance-issue-panel";
 import type { GenerationHealthPayload } from "@/lib/generation/generation-health-projection";
 import { GENERATION_USER_FACING_BUCKET_LABEL } from "@private/generation-user-facing-error";
 
@@ -116,6 +117,14 @@ export function GenerationHealthAdminClient() {
               ),
             )}
           </div>
+
+          {data.balanceIssues ? (
+            <AdminBalanceIssuePanel
+              stats={data.balanceIssues}
+              vendorBalances={data.vendorBalances}
+              hint="平台第三方账户当前余额；查不到的厂商显示待接入。下方为窗口内失败计数。"
+            />
+          ) : null}
 
           <p className="text-xs text-muted-foreground">
             窗口内共 {attemptTotal} 次终态（成功 {totals.success} · 失败 {failedTotal}）。失败明细仍以

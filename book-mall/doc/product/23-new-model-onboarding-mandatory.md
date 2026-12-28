@@ -137,6 +137,11 @@
 - [ ] **L9 测试**
   - [ ] 单元测试：body 构建 / 路由 / 积分公式
   - [ ] 端到端：选模 → 生成 → GatewayRequestLog.model 正确 → 扣分正确
+
+- [ ] **L10 余额管理**（新厂商必做，见 `.cursor/rules/platform-vendor-balance-management.mdc`）
+  - [ ] `platform-vendor-balance.ts` / `generation-balance-issue.ts` 已加入该厂商
+  - [ ] 能查余额：驾驶舱显示实时余额；不能查：显示「待接入」
+  - [ ] 该厂商余额不足失败可归到对应厂商，不落「其他厂商」后不再维护
 ```
 
 ---
@@ -250,6 +255,7 @@ pnpm gateway:seed-model-ops -- --confirm # 落库 L5
 4. **用户体验**：选模列表可见；生成前见预估积分；生成后见实际扣分。
 5. **API 文档**：§4.3 模板已填；API 会员可用同一 `modelKey` 调用。
 6. **审计**：`pnpm gateway:audit-gaps` 无未登记缺口；无业务代码直连厂商。
+7. **余额管理**：新厂商已出现在驾驶舱余额管理；能查显示余额，不能查显示「待接入」。
 
 ---
 
@@ -262,6 +268,7 @@ pnpm gateway:seed-model-ops -- --confirm # 落库 L5
 | 未定价即 `gatewayPublished=true` 且上架 | 先 L3 再 L5 |
 | 仅改 `friendly-task-error` 掩盖失败 | 按 debug-before-friendly-errors 修根因 |
 | 子应用复制计费公式 | Single Writer：book-mall `unified-credit-formula` |
+| 新厂商未维护余额管理 | 同步 `platform-vendor-balance.ts`；能查则查，不能查标「待接入」 |
 
 ---
 
@@ -283,3 +290,4 @@ pnpm gateway:seed-model-ops -- --confirm # 落库 L5
 | 日期 | 说明 |
 |------|------|
 | 2026-08-19 | 首版：强制 Gateway + 运营中心 + 成本积分 + API 文档 + 用户扣分可见 |
+| 2026-12-28 | 新厂商必须同步维护驾驶舱余额管理（能查显示余额，不能查显示待接入） |

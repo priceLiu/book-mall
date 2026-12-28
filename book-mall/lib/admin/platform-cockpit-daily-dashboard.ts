@@ -1,6 +1,8 @@
 /**
  * 平台驾驶舱 · 当日（CST）数据看板聚合。
  */
+import type { GenerationBalanceIssueStats } from "@/lib/generation/generation-balance-issue";
+
 import {
   cockpitDailyAppLabel,
   resolveCockpitDailyAppKey,
@@ -11,6 +13,7 @@ import {
 import { cstBusinessDate, cstDayStartUtc } from "@/lib/billing/credit-ops-service";
 import { estimateGatewayLogNetCostYuan } from "@/lib/finance/gateway-log-line-cost";
 import { GATEWAY_USAGE_LOG_SELECT } from "@/lib/gateway/gateway-token-usage-aggregate";
+import { fetchGenerationBalanceIssueStats } from "@/lib/generation/generation-health-projection";
 import { prisma } from "@/lib/prisma";
 
 const PROJECT_TOP_N = 20;
@@ -77,6 +80,7 @@ export type CockpitDailyDashboardSnapshot = {
   byApp: CockpitDailyAppRow[];
   byProject: CockpitDailyProjectRow[];
   details: CockpitDailyDetailRow[];
+  balanceIssues: GenerationBalanceIssueStats;
 };
 
 type Bucket = {
@@ -116,7 +120,7 @@ export async function buildCockpitDailyDashboard(input?: {
   const businessDateCst = input?.businessDateCst ?? cstBusinessDate(now);
   const { start, end } = dayBounds(businessDateCst);
 
-  const [ledgerAgg, statusGroups, logsForAgg, logsForCost, runningCount] =
+  const [ledgerAgg, statusGroups, logsForAgg, logsForCost, runningCount, balanceIssues] =
     await Promise.all([
       prisma.creditLedger.aggregate({
         where: {
@@ -168,6 +172,9 @@ export async function buildCockpitDailyDashboard(input?: {
           status: { in: ["PENDING", "RUNNING"] },
           submittedAt: { gte: start, lt: end },
         },
+      }),
+      fetchGenerationBalanceIssueStats({
+        submittedAt: { gte: start, lt: end },
       }),
     ]);
 
@@ -382,5 +389,6 @@ export async function buildCockpitDailyDashboard(input?: {
     byApp,
     byProject,
     details,
+    balanceIssues,
   };
 }

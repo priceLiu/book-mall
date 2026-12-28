@@ -20,6 +20,7 @@ alwaysApply: false
 6. **选模数据源**：`listModelsForApp` / registry API；**禁止**前端硬编码新模型卡片列表。
 7. **用户可见扣分**：生成前预估积分 + 生成后实际扣分（不单改友好提示掩盖计费/路由问题）。
 8. **API 文档**：PR 内补充 §4.3 模板（`modelKey`、Gateway 路径、计费单位、U₀）。
+9. **余额管理**：新厂商须同步维护驾驶舱余额管理（能查显示余额，不能查显示「待接入」）。见 `.cursor/rules/platform-vendor-balance-management.mdc`。
 
 ## 禁止
 
@@ -32,3 +33,4 @@ alwaysApply: false
 - PR 新增 `modelKey` / 厂商集成 → 检查是否附带 §3 勾选清单与成本测算表。
 - 出现新硬编码模型列表 → 驳回，改走运营中心 + registry。
 - 出现 `VENDOR_*_API_KEY` 业务 env → 驳回，改 Gateway 凭证池。
+- 新厂商未同步余额管理（缺厂商行、能查未查、不能查未标待接入）→ 驳回。

@@ -25,6 +25,13 @@ export function buildCockpitDailyDashboardCsv(daily: CockpitDailyDashboardSnapsh
   lines.push(csvLine(["gateway_succeeded", o.gatewaySucceeded]));
   lines.push(csvLine(["gateway_failed", o.gatewayFailed]));
   lines.push(csvLine(["cost_yuan", o.costYuan]));
+  lines.push(csvLine(["balance_issue_total", daily.balanceIssues.total]));
+  lines.push(csvLine(["balance_user_credits", daily.balanceIssues.userCredits]));
+  lines.push(csvLine(["balance_vendor_total", daily.balanceIssues.vendorTotal]));
+  for (const row of daily.balanceIssues.vendors) {
+    if (row.count <= 0) continue;
+    lines.push(csvLine([`balance_vendor_${row.vendor.toLowerCase()}`, row.count]));
+  }
   lines.push("");
 
   lines.push("# by_app");

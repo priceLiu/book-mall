@@ -11,6 +11,8 @@ import {
   computeDashboardSummaryCardsMerged,
   parseDashboardStatsParts,
 } from "@/lib/gateway/log-dashboard-projection";
+import { canViewFinanceCost } from "@/lib/auth/permissions";
+import { fetchPlatformVendorBalances } from "@/lib/gateway/platform-vendor-balance";
 import { fetchGenerationHealthStats } from "@/lib/generation/generation-health-projection";
 import {
   buildDashboardLogWhere,
@@ -20,7 +22,9 @@ import {
   parseDashboardQueryFromSearchParams,
 } from "@/lib/gateway/log-dashboard-query";
 import { isGatewayLogHistoryMode } from "@/lib/gateway/gateway-hot-window";
+import { resolveGatewaySessionBookUserId } from "@/lib/gateway/log-query-scope";
 import { requireGatewaySessionUser } from "@/lib/gateway/session";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
@@ -116,7 +120,22 @@ export async function GET(request: NextRequest) {
     }
 
     if (needGenerationHealth) {
-      payload.generationHealth = await fetchGenerationHealthStats(where);
+      const generationHealth = await fetchGenerationHealthStats(where);
+      const bookUserId = await resolveGatewaySessionBookUserId({
+        id: user.id,
+        bookUserId: user.bookUserId,
+        email: user.email,
+      });
+      const bookUser = bookUserId
+        ? await prisma.user.findUnique({
+            where: { id: bookUserId },
+            select: { role: true },
+          })
+        : null;
+      if (canViewFinanceCost(bookUser?.role)) {
+        generationHealth.vendorBalances = await fetchPlatformVendorBalances();
+      }
+      payload.generationHealth = generationHealth;
     }
 
     return NextResponse.json(payload);

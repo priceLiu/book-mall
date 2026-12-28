@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { emptyGenerationBalanceIssueStats } from "@/lib/generation/generation-balance-issue";
+
 import { buildCockpitDailyDashboardCsv } from "@/lib/admin/platform-cockpit-daily-export";
 import type { CockpitDailyDashboardSnapshot } from "@/lib/admin/platform-cockpit-daily-dashboard";
 
@@ -24,6 +26,7 @@ const minimalSnapshot: CockpitDailyDashboardSnapshot = {
   byApp: [],
   byProject: [],
   details: [],
+  balanceIssues: emptyGenerationBalanceIssueStats(),
 };
 
 describe("buildCockpitDailyDashboardCsv", () => {
@@ -31,6 +34,8 @@ describe("buildCockpitDailyDashboardCsv", () => {
     const csv = buildCockpitDailyDashboardCsv(minimalSnapshot);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     expect(csv).toContain("credits_gateway,100");
+    expect(csv).toContain("balance_issue_total,0");
+    expect(csv).toContain("balance_user_credits,0");
     expect(csv).toContain("# by_app");
     expect(csv).toContain("# details");
   });

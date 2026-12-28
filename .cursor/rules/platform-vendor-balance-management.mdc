@@ -1,0 +1,34 @@
+---
+description: 接入第三方厂商模型时必须同步维护驾驶舱余额管理
+alwaysApply: true
+---
+
+# 余额管理 · 新厂商同步接入
+
+凡 **新接入第三方厂商**（新 `GatewayProviderKind`，或现有厂商首次走平台代付），必须在同一变更中维护管理端 **余额管理**，禁止只接模型、不接余额。
+
+权威实现：
+
+- 实时余额：`book-mall/lib/gateway/platform-vendor-balance.ts`
+- 失败计数：`book-mall/lib/generation/generation-balance-issue.ts`
+- 展示：Book `/admin`、`/admin/generation-health`、Gateway 状态页「生成健康」
+
+## 必须同步
+
+1. **厂商行**：把新厂商加入 `PLATFORM_VENDOR_BALANCE_ORDER`、`GENERATION_BALANCE_VENDOR_LABEL` / `GENERATION_BALANCE_VENDOR_ORDER`，驾驶舱与生成健康能列出该厂商。
+2. **能查则查**：用平台池凭证调用厂商官方余额接口，解析金额/额度并展示；失败显示「查询失败」，不得显示成 0。
+3. **不能查则待接入**：当前凭证查不到余额时，该行必须显示 **待接入**，不得省略该厂商。
+4. **失败归类**：该厂商「余额不足 / 欠费 / quota」须能归到对应厂商，不得落到「其他厂商」后不再维护。
+5. **单测**：补 parser / 待接入 / 归类测试；`docs/状态.md` 余额管理段同步厂商名单。
+
+## 禁止
+
+- 新厂商上线后余额管理仍无该行
+- 查不到余额时从列表里拿掉，或假装余额为 0
+- 业务代码直连厂商查余额；须走平台凭证池，且不回传密钥
+- 把用户积分余额与第三方厂商余额混成一个数
+
+## Code Review
+
+- PR 新增厂商 / `providerKind` / 平台池凭证，但未改 `platform-vendor-balance.ts` 与余额管理展示 → **驳回**
+- 新厂商余额接口已可用却仍标「待接入」→ **驳回**，改为实时查询

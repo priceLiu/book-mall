@@ -1,8 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
+import { emptyGenerationBalanceIssueStats } from "@/lib/generation/generation-balance-issue";
+import type { PlatformVendorBalanceSnapshot } from "@/lib/gateway/platform-vendor-balance";
+
+import { AdminBalanceIssuePanel } from "@/components/admin/admin-balance-issue-panel";
 import type { CockpitDailyDashboardSnapshot } from "@/lib/admin/platform-cockpit-daily-dashboard";
 import { cstBusinessDate } from "@/lib/billing/cst-business-date";
 
@@ -154,6 +158,27 @@ export function AdminTodayDashboard({
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [vendorBalances, setVendorBalances] =
+    useState<PlatformVendorBalanceSnapshot | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/admin/platform-vendor-balances", { cache: "no-store" })
+      .then(async (res) => {
+        const body = (await res.json()) as {
+          vendorBalances?: PlatformVendorBalanceSnapshot;
+        };
+        if (!cancelled && res.ok && body.vendorBalances) {
+          setVendorBalances(body.vendorBalances);
+        }
+      })
+      .catch(() => {
+        /* 余额查询失败时保留失败计数，不打断看板 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const isToday = businessDate === cstBusinessDate();
   const emptyDayLabel = isToday ? "今日" : "该日";
@@ -164,7 +189,10 @@ export function AdminTodayDashboard({
     setError(null);
     try {
       const qs = new URLSearchParams({ date, format: "json" });
-      const res = await fetch(`/api/admin/platform-cockpit/daily?${qs}`, { cache: "no-store" });
+      const [res, balanceRes] = await Promise.all([
+        fetch(`/api/admin/platform-cockpit/daily?${qs}`, { cache: "no-store" }),
+        fetch("/api/admin/platform-vendor-balances", { cache: "no-store" }),
+      ]);
       const body = (await res.json()) as {
         daily?: CockpitDailyDashboardSnapshot;
         error?: string;
@@ -173,6 +201,12 @@ export function AdminTodayDashboard({
       if (!body.daily) throw new Error("响应缺少 daily");
       setDaily(body.daily);
       setBusinessDate(body.daily.businessDateCst);
+      if (balanceRes.ok) {
+        const balanceBody = (await balanceRes.json()) as {
+          vendorBalances?: PlatformVendorBalanceSnapshot;
+        };
+        if (balanceBody.vendorBalances) setVendorBalances(balanceBody.vendorBalances);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "加载失败");
     } finally {
@@ -366,6 +400,14 @@ export function AdminTodayDashboard({
               : `基于 ${fmtInt(overview.costScanCount)} 条成功日志`
           }
           tone="red"
+        />
+      </div>
+
+      <div className="mt-4">
+        <AdminBalanceIssuePanel
+          stats={daily.balanceIssues ?? emptyGenerationBalanceIssueStats()}
+          vendorBalances={vendorBalances}
+          hint="平台第三方账户当前余额；查不到的厂商显示待接入。下方为失败计数。"
         />
       </div>
 

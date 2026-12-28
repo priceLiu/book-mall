@@ -10,6 +10,34 @@ export type GenerationHealthCell = {
   VENDOR_QUEUE: number;
 };
 
+export type GenerationHealthBalanceVendor = {
+  vendor: string;
+  label: string;
+  count: number;
+};
+
+export type GenerationHealthBalanceIssues = {
+  total: number;
+  userCredits: number;
+  vendorTotal: number;
+  vendors: GenerationHealthBalanceVendor[];
+};
+
+export type GenerationHealthVendorBalanceRow = {
+  vendor: string;
+  label: string;
+  status: string;
+  display: string;
+  amount: number | null;
+  unit: string | null;
+  detail: string | null;
+};
+
+export type GenerationHealthVendorBalances = {
+  generatedAt: string;
+  vendors: GenerationHealthVendorBalanceRow[];
+};
+
 export type GenerationHealthApiPayload = {
   totals: GenerationHealthCell;
   modalities: {
@@ -17,7 +45,11 @@ export type GenerationHealthApiPayload = {
     label: string;
     counts: GenerationHealthCell;
   }[];
+  balanceIssues?: GenerationHealthBalanceIssues;
+  vendorBalances?: GenerationHealthVendorBalances;
 };
+
+const PRIMARY_BALANCE_VENDORS = new Set(["KIE", "BAILIAN", "HUNYUAN", "VOLCENGINE"]);
 
 type Props = {
   data: GenerationHealthApiPayload | null;
@@ -65,6 +97,75 @@ export function GenerationHealthPanel({ data, loading, bookAdminOrigin }: Props)
             <MiniStat label={BUCKET_LABEL.VENDOR_INPUT} value={data.totals.VENDOR_INPUT} />
             <MiniStat label={BUCKET_LABEL.VENDOR_QUEUE} value={data.totals.VENDOR_QUEUE} />
           </div>
+
+          {data.balanceIssues || data.vendorBalances ? (
+            <div className="mb-4 rounded-md border border-[var(--gw-border)] bg-[var(--gw-bg)] p-3">
+              <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-[var(--gw-fg)]">余额管理</p>
+                  <p className="text-[10px] text-[var(--gw-muted)]">
+                    平台第三方账户余额；查不到的厂商显示待接入
+                  </p>
+                </div>
+              </div>
+              {data.vendorBalances ? (
+                <ul className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {data.vendorBalances.vendors.map((row) => (
+                    <li
+                      key={row.vendor}
+                      className="rounded-md border border-[var(--gw-border)] px-2 py-1.5"
+                    >
+                      <div className="text-[10px] text-[var(--gw-muted)]">{row.label}</div>
+                      <div
+                        className={`text-sm font-semibold tabular-nums ${
+                          row.status === "pending" || row.status === "missing_credential"
+                            ? "text-[var(--gw-muted)]"
+                            : row.status === "error" || (row.amount != null && row.amount <= 0)
+                              ? "text-red-400"
+                              : "text-[var(--gw-fg)]"
+                        }`}
+                      >
+                        {row.display}
+                      </div>
+                      {row.detail ? (
+                        <div className="text-[10px] text-[var(--gw-muted)]">{row.detail}</div>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {data.balanceIssues ? (
+                <>
+                  <div className="mb-2 grid grid-cols-2 gap-2">
+                    <MiniStat
+                      label="用户积分余额不足"
+                      value={data.balanceIssues.userCredits}
+                    />
+                    <MiniStat
+                      label="第三方余额不足次数"
+                      value={data.balanceIssues.vendorTotal}
+                    />
+                  </div>
+                  <ul className="space-y-1 text-xs">
+                    {data.balanceIssues.vendors
+                      .filter(
+                        (row) =>
+                          PRIMARY_BALANCE_VENDORS.has(row.vendor) || row.count > 0,
+                      )
+                      .map((row) => (
+                        <li
+                          key={row.vendor}
+                          className="flex items-center justify-between text-[var(--gw-fg)]"
+                        >
+                          <span>{row.label} 余额不足</span>
+                          <span className="tabular-nums">{row.count.toLocaleString()}</span>
+                        </li>
+                      ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] text-left text-xs">
