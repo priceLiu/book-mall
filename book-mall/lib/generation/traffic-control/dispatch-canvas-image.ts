@@ -68,7 +68,10 @@ import {
   promoteCanvasTaskFromGatewayLog,
   resolveCanvasGatewaySubmitCollision,
 } from "@/lib/generation/traffic-control/canvas-orphan-gateway-log";
-import { getDispatchSubmitTimeoutMs } from "@/lib/generation/traffic-control/constants";
+import {
+  getDispatchSubmitTimeoutMs,
+  getSeedreamDispatchSubmitTimeoutMs,
+} from "@/lib/generation/traffic-control/constants";
 
 function taskInputPayload(
   task: Pick<CanvasGenerationTask, "inputPayload">,
@@ -433,7 +436,12 @@ async function submitCanvasImageToGatewayWithTimeout(
   task: CanvasGenerationTask & { project: { userId: string } },
   payload: Record<string, unknown>,
 ): Promise<CanvasImageSubmitResult> {
-  const timeoutMs = getDispatchSubmitTimeoutMs();
+  const modelKey =
+    (typeof payload.modelKey === "string" && payload.modelKey.trim()) ||
+    task.model;
+  const timeoutMs = isVolcengineSeedreamImageModelKey(modelKey)
+    ? getSeedreamDispatchSubmitTimeoutMs()
+    : getDispatchSubmitTimeoutMs();
   return Promise.race([
     submitCanvasImageToGateway(task, payload),
     new Promise<never>((_, reject) =>
@@ -696,6 +704,16 @@ export async function dispatchCanvasImageQueuedTask(
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     await deps.releaseTrafficSlot(scopeKey);
+
+    const { recoverCanvasSeedreamSyncImageFromGateway } = await import(
+      "@/lib/canvas/canvas-seedream-sync-image-recover"
+    );
+    const seedreamRecover = await recoverCanvasSeedreamSyncImageFromGateway(
+      task.id,
+    ).catch(() => "noop" as const);
+    if (seedreamRecover === "succeeded") return "dispatched";
+    if (seedreamRecover === "running") return "skipped";
+    if (seedreamRecover === "failed") return "failed";
 
     if (!vendorJob && isTransientSystemBusyError(e)) {
       const { failInflightCanvasTaskIfLatestGatewayLogFailed } = await import(

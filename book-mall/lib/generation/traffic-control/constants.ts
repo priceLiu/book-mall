@@ -46,16 +46,23 @@ export function getDispatchBatch(): number {
 export function getDispatchingStaleSec(): number {
   /**
    * DISPATCHING 超过此秒数未 submit 厂商 → 释放槽、退回 QUEUED 自动重派。
-   * 提高到 120s：百炼同步 multimodal（qwen-image-edit-max 等）常需 60s+；
+   * 提高到 180s：Seedream 5.0 Pro 同步出图常见 60–90s+，百炼 multimodal 也常需 60s+；
    * 避免提交其实成功却被判超时 → 重派 → 重复 createTask（孤儿日志 + 假性失败）。
    */
-  return readPositiveInt("DISPATCHING_STALE_SEC", 120);
+  return readPositiveInt("DISPATCHING_STALE_SEC", 180);
 }
 
 /** dispatch 内 createTask HTTP 超时（须 < DISPATCHING_STALE_SEC，默认 90s） */
 export function getDispatchSubmitTimeoutMs(): number {
   const staleMs = getDispatchingStaleSec() * 1000;
   const raw = readPositiveInt("DISPATCH_SUBMIT_TIMEOUT_MS", 90_000);
+  return Math.min(raw, Math.max(5_000, staleMs - 2_000));
+}
+
+/** Seedream 同步出图超时：须覆盖 60–90s+ 的厂商耗时，且仍短于 DISPATCHING stale。 */
+export function getSeedreamDispatchSubmitTimeoutMs(): number {
+  const staleMs = getDispatchingStaleSec() * 1000;
+  const raw = readPositiveInt("SEEDREAM_DISPATCH_SUBMIT_TIMEOUT_MS", 170_000);
   return Math.min(raw, Math.max(5_000, staleMs - 2_000));
 }
 

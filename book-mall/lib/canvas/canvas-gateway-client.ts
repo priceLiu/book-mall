@@ -29,12 +29,16 @@ import {
   runGatewayV1KieCreateTask,
 } from "@/lib/gateway/gateway-v1-kie-task-service";
 import {
+  GatewayV1VolcengineImageError,
+  runGatewayV1VolcengineImageGenerations,
+} from "@/lib/gateway/gateway-v1-volcengine-image-service";
+import type { VolcengineImageGenerationsParams } from "@/lib/gateway/volcengine-image-generations-proxy";
+import {
   gatewayV1AudioSpeech,
   gatewayV1ChatCompletionsStream,
   gatewayV1CreateTask,
   gatewayV1ImageParsing,
   gatewayV1RecordInfo,
-  gatewayV1VolcengineImageGenerations,
 } from "@/lib/gateway/gateway-v1-http-client";
 import { gatewayV1ClientMetaForBookUser } from "@/lib/gateway/gateway-log-meta-for-user";
 import { resolveCanvasProjectTeamTenantId } from "@/lib/gateway/resolve-canvas-project-team-tenant";
@@ -494,7 +498,10 @@ function pickDashscopeCredentialForCanvas(
   );
 }
 
-/** Canvas · 火山方舟 Seedream 图像（同步 /images/generations） */
+/** Canvas · 火山方舟 Seedream 图像（同步 /images/generations）
+ * 走进程内 Gateway，避免 book-mall 经公网域名自调用被云托管约 60s 掐成 504。
+ * Seedream 5.0 Pro 常见 60–90s，厂商侧其实已成功时画布会被误标失败。
+ */
 export async function canvasGwVolcengineImageGenerations(
   userId: string,
   opts: {
@@ -524,20 +531,28 @@ export async function canvasGwVolcengineImageGenerations(
       503,
     );
   }
-  return gatewayV1VolcengineImageGenerations({
-    apiKeyId: auth.id,
-    body: {
-      model,
-      prompt: opts.prompt,
-      image: opts.image,
-      parameters: opts.parameters,
-    },
-    meta: await canvasGwMeta(userId, {
-      clientPage: opts.clientPage,
-      projectId: opts.projectId,
-      storyTaskId: opts.canvasTaskId,
-    }),
-  });
+  try {
+    const result = await runGatewayV1VolcengineImageGenerations({
+      auth,
+      body: {
+        model,
+        prompt: opts.prompt,
+        image: opts.image,
+        parameters: opts.parameters as VolcengineImageGenerationsParams | undefined,
+      },
+      logMeta: await canvasGwMeta(userId, {
+        clientPage: opts.clientPage,
+        projectId: opts.projectId,
+        storyTaskId: opts.canvasTaskId,
+      }),
+    });
+    return { images: result.images, logId: result.logId };
+  } catch (e) {
+    if (e instanceof GatewayV1VolcengineImageError) {
+      throw new Error(e.message);
+    }
+    throw e;
+  }
 }
 
 /** Canvas · 百炼可灵 3.0 图像（DashScope 异步；展示在 Gateway · 百炼 Provider） */

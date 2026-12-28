@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { recoverCanvasVideoTaskDisplay } from "@/lib/canvas/canvas-video-display-recover";
 import { recoverCanvasTextLlmFromGateway } from "@/lib/canvas/canvas-text-llm-recover";
 import { recoverCanvasDashscopeSyncImageFromGateway } from "@/lib/canvas/canvas-dashscope-sync-image-recover";
+import { recoverCanvasSeedreamSyncImageFromGateway } from "@/lib/canvas/canvas-seedream-sync-image-recover";
 import { recoverCanvasKieImageFromGateway } from "@/lib/canvas/canvas-kie-image-recover";
 import { isCanvasDashscopeSyncImageTaskPayload } from "@/lib/canvas/canvas-constants";
 
@@ -65,6 +66,24 @@ export async function reconcileCanvasInflightZombies(opts?: {
   for (const t of pseudoTimeoutFailed) {
     if (await recoverCanvasSubmitDispatchTimeoutTask(t.id)) {
       summary.submitTimeoutRecovered += 1;
+    }
+  }
+
+  const seedreamDispatchFailed = await prisma.canvasGenerationTask.findMany({
+    where: {
+      status: "FAILED",
+      kind: "IMAGE",
+      failCode: "IMAGE_DISPATCH_FAILED",
+      updatedAt: { gte: new Date(now - 24 * 60 * 60 * 1000) },
+      ...projectFilter,
+    },
+    orderBy: { updatedAt: "desc" },
+    take: limit,
+    select: { id: true },
+  });
+  for (const t of seedreamDispatchFailed) {
+    if ((await recoverCanvasSeedreamSyncImageFromGateway(t.id)) === "succeeded") {
+      summary.imageKieRecovered += 1;
     }
   }
 

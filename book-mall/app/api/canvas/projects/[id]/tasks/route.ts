@@ -119,6 +119,32 @@ export async function GET(request: NextRequest, ctx: Ctx) {
       }
     }
 
+    const seedreamDispatchFailedIds = tasks
+      .filter(
+        (t) =>
+          t.kind === "IMAGE" &&
+          t.status === "FAILED" &&
+          t.failCode === "IMAGE_DISPATCH_FAILED",
+      )
+      .map((t) => t.id);
+    if (seedreamDispatchFailedIds.length > 0) {
+      const { recoverProjectFailedSeedreamSyncImagesForRead } = await import(
+        "@/lib/canvas/canvas-seedream-sync-image-recover"
+      );
+      const recovered = await recoverProjectFailedSeedreamSyncImagesForRead(
+        seedreamDispatchFailedIds,
+        Math.min(10, seedreamDispatchFailedIds.length),
+      );
+      if (recovered > 0) {
+        tasks = await listProjectTasks({
+          userId: guard.user.id,
+          projectId,
+          nodeIds,
+          lightweight: !recovery,
+        });
+      }
+    }
+
     const pseudoTimeoutIds = tasks.filter(
       (t) =>
         t.status === "FAILED" && t.failCode === "SUBMIT_DISPATCH_TIMEOUT",
