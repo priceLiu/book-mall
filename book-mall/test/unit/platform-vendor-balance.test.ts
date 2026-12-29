@@ -16,8 +16,13 @@ import {
 describe("platform vendor balance parsers", () => {
   it("parses KIE / DeepSeek / Kimi / MiniMax / World Labs / ElevenLabs / Topaz", () => {
     expect(parseKieCreditBalance({ code: 200, data: 2.83 })?.display).toBe(
-      "2.83 credits",
+      "2 积分",
     );
+    expect(parseKieCreditBalance({ code: 200, data: 1002.83 })).toMatchObject({
+      amount: 1002.83,
+      display: "1,002 积分",
+    });
+    expect(parseKieCreditBalance({ code: 401, data: 1002.83 })).toBeNull();
     expect(
       parseDeepseekBalance({
         is_available: true,

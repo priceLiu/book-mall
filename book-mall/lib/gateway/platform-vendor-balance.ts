@@ -151,6 +151,8 @@ export function parseKieCreditBalance(json: unknown): {
   unit: string;
 } | null {
   const root = asRecord(json);
+  const code = asNumber(root?.code);
+  if (code != null && code !== 200) return null;
   const data = root?.data;
   const amount =
     asNumber(data) ??
@@ -161,7 +163,9 @@ export function parseKieCreditBalance(json: unknown): {
     asNumber(root?.credits) ??
     asNumber(root?.balance);
   if (amount == null) return null;
-  return { amount, display: `${formatAmount(amount)} credits`, unit: "credits" };
+  // 官网账单页按整数积分展示；接口可能带回小数，展示向下取整与官网一致。
+  const remaining = Math.floor(amount);
+  return { amount, display: `${formatAmount(remaining, 0)} 积分`, unit: "credits" };
 }
 
 export function parseDeepseekBalance(json: unknown): {
@@ -317,8 +321,11 @@ async function queryVendorBalance(
         Authorization: `Bearer ${apiKey}`,
       });
       const parsed = parseKieCreditBalance(json);
-      if (http >= 200 && http < 300 && parsed) return okRow(vendor, parsed);
-      return errorVendorBalanceRow(vendor, `KIE HTTP ${http}`);
+      const code = asNumber(asRecord(json)?.code);
+      if (http >= 200 && http < 300 && (code == null || code === 200) && parsed) {
+        return okRow(vendor, parsed);
+      }
+      return errorVendorBalanceRow(vendor, `KIE HTTP ${http}${code != null ? `/${code}` : ""}`);
     }
     if (vendor === "DEEPSEEK") {
       const { http, json } = await fetchJson("https://api.deepseek.com/user/balance", {
