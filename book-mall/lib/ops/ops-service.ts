@@ -159,7 +159,6 @@ export async function runOpsDetect(opts?: { hours?: number }) {
       model: log.model,
       source: "gateway",
     });
-    if (kind === "USER") continue;
     const fp = fingerprintOf({
       projectId,
       source: "gateway",
