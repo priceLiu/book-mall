@@ -14,7 +14,12 @@ export async function authorizeOpsAdmin(
       return { ok: true, userId: "local-dev" };
     }
   }
-  const cronSecret = process.env.OPS_CRON_SECRET ?? process.env.CRON_SECRET ?? "";
+  const cronSecret = (
+    process.env.OPS_CRON_SECRET ??
+    process.env.CRON_SECRET ??
+    process.env.TOOLS_SSO_SERVER_SECRET ??
+    ""
+  ).trim();
   if (cronSecret) {
     const auth = req.headers.get("authorization") ?? "";
     const m = auth.match(/^Bearer\s+(.+)$/i);
