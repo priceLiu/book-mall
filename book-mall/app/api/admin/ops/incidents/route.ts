@@ -31,6 +31,8 @@ export async function POST(req: NextRequest) {
     summary?: string;
     failCode?: string;
     affectedUsers?: number;
+    occurrenceKey?: string;
+    occurrenceCount?: number;
   };
   if (!body.projectId || !body.fingerprint || !body.title) {
     return NextResponse.json({ error: "缺少工单字段" }, { status: 400 });
@@ -43,6 +45,8 @@ export async function POST(req: NextRequest) {
     summary: body.summary || body.title,
     failCode: body.failCode || "",
     affectedUsers: body.affectedUsers ?? 1,
+    occurrenceKey: body.occurrenceKey,
+    occurrenceCount: body.occurrenceCount,
   });
   return NextResponse.json({ incident });
 }

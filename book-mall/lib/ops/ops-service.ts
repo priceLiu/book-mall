@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { fetchPlatformVendorBalances } from "@/lib/gateway/platform-vendor-balance";
 import { DEFAULT_OPS_PROJECTS } from "@/lib/ops/ops-defaults";
 import { classifyOpsFailure, fingerprintOf } from "@/lib/ops/ops-classify";
+import { nextOccurrenceCount, normalizeOccurrenceKey, shouldIncrementOccurrence } from "@/lib/ops/ops-occurrence";
 import { notifyOpsWecom } from "@/lib/ops/ops-notify";
 
 const OPEN_STATUSES = ["OPEN", "DIAGNOSING", "FIXING", "TESTING", "FIX_READY", "DEPLOYING"] as const;
@@ -65,9 +66,32 @@ export async function reportOpsIncident(input: {
   summary: string;
   failCode: string;
   affectedUsers: number;
+  occurrenceKey?: string;
+  occurrenceCount?: number;
 }) {
   await ensureDefaultOpsProjects();
   return upsertIncident(input);
+}
+
+async function readLastOccurrenceKey(incidentId: string) {
+  const row = await prisma.opsActionLog.findFirst({
+    where: { incidentId, action: "incident.occurrence" },
+    orderBy: { createdAt: "desc" },
+    select: { detail: true },
+  });
+  return normalizeOccurrenceKey(row?.detail);
+}
+
+async function recordOccurrenceKey(incidentId: string, occurrenceKey: string) {
+  const key = normalizeOccurrenceKey(occurrenceKey);
+  if (!key) return;
+  await appendOpsLog({
+    incidentId,
+    actor: "system",
+    action: "incident.occurrence",
+    summary: "记录一次新的失败事件",
+    detail: key,
+  });
 }
 
 async function upsertIncident(input: {
@@ -78,7 +102,10 @@ async function upsertIncident(input: {
   summary: string;
   failCode: string;
   affectedUsers: number;
+  occurrenceKey?: string;
+  occurrenceCount?: number;
 }) {
+  const occurrenceKey = normalizeOccurrenceKey(input.occurrenceKey);
   const existing = await prisma.opsIncident.findFirst({
     where: {
       projectId: input.projectId,
@@ -87,14 +114,25 @@ async function upsertIncident(input: {
     },
   });
   if (existing) {
-    return prisma.opsIncident.update({
+    const lastKey = await readLastOccurrenceKey(existing.id);
+    const occurrenceCount = nextOccurrenceCount({
+      existingCount: existing.occurrenceCount,
+      lastKey,
+      nextKey: occurrenceKey,
+      reportedCount: input.occurrenceCount,
+    });
+    const updated = await prisma.opsIncident.update({
       where: { id: existing.id },
       data: {
-        occurrenceCount: { increment: 1 },
+        occurrenceCount,
         affectedUsers: Math.max(existing.affectedUsers, input.affectedUsers),
         summary: input.summary,
       },
     });
+    if (shouldIncrementOccurrence(lastKey, occurrenceKey)) {
+      await recordOccurrenceKey(existing.id, occurrenceKey);
+    }
+    return updated;
   }
   const created = await prisma.opsIncident.create({
     data: {
@@ -105,6 +143,10 @@ async function upsertIncident(input: {
       summary: input.summary,
       failCode: input.failCode,
       affectedUsers: input.affectedUsers,
+      occurrenceCount:
+        Number.isFinite(Number(input.occurrenceCount)) && Number(input.occurrenceCount) > 0
+          ? Math.round(Number(input.occurrenceCount))
+          : 1,
     },
   });
   await appendOpsLog({
@@ -114,6 +156,7 @@ async function upsertIncident(input: {
     summary: `开工单 ${created.title}`,
     detail: created.summary,
   });
+  await recordOccurrenceKey(created.id, occurrenceKey);
   if (input.kind === "SYSTEM" || input.kind === "VENDOR_BALANCE") {
     await notifyOpsWecom(
       `【运维台】${input.kind === "VENDOR_BALANCE" ? "厂商余额" : "系统故障"}：${input.title}\n${input.summary}`,
@@ -186,6 +229,7 @@ export async function runOpsDetect(opts?: { hours?: number }) {
     if (kind === "SYSTEM" && logs.length < 2 && users.size < 2) continue;
     if (kind === "UNKNOWN" && logs.length < 3) continue;
     if (kind === "VENDOR_TRANSIENT" && logs.length < 5) continue;
+    const logIds = logs.map((log) => log.id).sort();
     await upsertIncident({
       projectId: projectByCwd.has(projectId) ? projectId : "book-mall",
       fingerprint: fp,
@@ -194,6 +238,8 @@ export async function runOpsDetect(opts?: { hours?: number }) {
       summary: (first.failMessage || "生成失败").slice(0, 1500),
       failCode: first.failCode ?? "",
       affectedUsers: users.size,
+      occurrenceCount: logs.length,
+      occurrenceKey: `gateway:${fp}:${logIds.join(",")}`,
     });
     opened += 1;
   }
@@ -219,6 +265,8 @@ export async function runOpsDetect(opts?: { hours?: number }) {
       summary: err.message.slice(0, 1500),
       failCode: err.code ?? "",
       affectedUsers: err.occurrenceCount,
+      occurrenceCount: err.occurrenceCount,
+      occurrenceKey: `platform-error:${err.id}:${err.occurrenceCount}`,
     });
     opened += 1;
   }
@@ -237,6 +285,7 @@ export async function runOpsDetect(opts?: { hours?: number }) {
       summary: `${row.label} 当前 ${row.display}。请到厂商控制台充值。`,
       failCode: "VENDOR_BALANCE",
       affectedUsers: 0,
+      occurrenceKey: `balance:${row.vendor}`,
     });
     opened += 1;
   }
