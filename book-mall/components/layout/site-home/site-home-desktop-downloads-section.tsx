@@ -10,7 +10,7 @@ const DOWNLOADS = [
   },
   {
     name: "运维台",
-    detail: "本机监控与修复。完整包始终可下；相邻版本优先增量包，校验失败再改完整包。",
+    detail: "本机监控与修复。macOS 可下载 DMG 安装包；完整 zip 始终可下，相邻版本优先增量包。",
     href: "https://github.com/priceLiu/ops-console/releases",
     extraHref: "https://github.com/priceLiu/ops-console",
     extraLabel: "源码仓库",
@@ -24,7 +24,7 @@ export function SiteHomeDesktopDownloadsSection() {
         <div>
           <h2 className="text-lg md:text-xl">桌面应用下载</h2>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
-            XXAI 与运维台在本机运行。新装下载完整包；已安装用户优先增量更新。
+            XXAI 与运维台在本机运行。运维台 macOS 新装下载 DMG；已安装用户优先增量更新。
           </p>
         </div>
       </div>
