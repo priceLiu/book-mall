@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "next build",
+    "build:docker": "next build",
     "start": "next start -p 3011",
     "lint": "next lint"
   },

@@ -8,7 +8,12 @@ export async function POST(req: Request) {
     | { phone?: string; password?: string; code?: string; loginMode?: string }
     | null = null;
   try {
-    body = (await req.json()) as typeof body;
+    body = (await req.json()) as {
+      phone?: string;
+      password?: string;
+      code?: string;
+      loginMode?: string;
+    };
   } catch {
     return NextResponse.json({ error: "无效请求体" }, { status: 400 });
   }

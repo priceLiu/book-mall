@@ -12,7 +12,7 @@ export async function POST(req: Request) {
 
   let body: { deviceType?: string; deviceName?: string } | null = null;
   try {
-    body = (await req.json()) as typeof body;
+    body = (await req.json()) as { deviceType?: string; deviceName?: string };
   } catch {
     return NextResponse.json({ error: "无效请求体" }, { status: 400 });
   }
