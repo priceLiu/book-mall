@@ -48,14 +48,14 @@ priceLiu/book-mall（一个 Git 仓库，推送后云构建可选这一条）
 
 若你用的是腾讯云 **云托管 CloudBase Run**（控制台「新版云托管」），字段名称与官方文档 **[云托管服务设置](https://cloud.tencent.com/document/product/1243/77197)** 一致。同一 Git 仓库请创建 **四个服务**；从 Git 自动构建可参考 **[通过 Git 仓库部署](https://docs.cloudbase.net/run/deploy/deploy/deploying-git)**。
 
-| 控制台配置项 | 主站 | 工具站 | **财务控制台** | **漫剧 story-web** | **canvas-web** | **gateway-web** | **提示词优化器** | **电商工具箱** | **快速复制** | **3D导演台** |
-|-------------|------|--------|----------------|-------------------|----------------|-----------------|------------------|----------------|--------------|--------------|
-| **Git 仓库** | `priceLiu/book-mall` | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 |
-| **分支** | `main` | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 |
-| **目标目录** | `book-mall` | `tool-web` | `finance-web` | `story-web` | `canvas-web` | `gateway-web` | **`prompt-optimizer-platform`** | **`e-commerce-toolkit`** | **`quick-replica-web`** | **`director-web`** | **`common-tools`** |
-| **Dockerfile** | 默认 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 |
-| **容器监听端口** | **3000** | **3001** | **3002** | **3003** | **3004** | **3005** | **3006** | **3007** | **3008** | **3009** | **3010** |
-| **自定义域（示例）** | `book.ai-code8.com` | `tool.ai-code8.com` | `f.ai-code8.com` | `story.ai-code8.com` | `canvas.ai-code8.com` | `gateway.ai-code8.com` | **`prompt.ai-code8.com`** | **`ecom.ai-code8.com`** | **`cp.ai-code8.com`** | **`director.ai-code8.com`** | **`com.ai-code8.com`** |
+| 控制台配置项 | 主站 | 工具站 | **财务控制台** | **漫剧 story-web** | **canvas-web** | **gateway-web** | **提示词优化器** | **电商工具箱** | **快速复制** | **3D导演台** | **常用工具** | **一键发布** |
+|-------------|------|--------|----------------|-------------------|----------------|-----------------|------------------|----------------|--------------|--------------|--------------|--------------|
+| **Git 仓库** | `priceLiu/book-mall` | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 |
+| **分支** | `main` | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 |
+| **目标目录** | `book-mall` | `tool-web` | `finance-web` | `story-web` | `canvas-web` | `gateway-web` | **`prompt-optimizer-platform`** | **`e-commerce-toolkit`** | **`quick-replica-web`** | **`director-web`** | **`common-tools`** | **`publisher-web`** |
+| **Dockerfile** | 默认 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 | 同上 |
+| **容器监听端口** | **3000** | **3001** | **3002** | **3003** | **3004** | **3005** | **3006** | **3007** | **3008** | **3009** | **3010** | **3011** |
+| **自定义域（示例）** | `book.ai-code8.com` | `tool.ai-code8.com` | `f.ai-code8.com` | `story.ai-code8.com` | `canvas.ai-code8.com` | `gw.ai-code8.com` | **`prompt.ai-code8.com`** | **`ecom.ai-code8.com`** | **`cp.ai-code8.com`** | **`director.ai-code8.com`** | **`com.ai-code8.com`** | **`publish.ai-code8.com`** |
 
 要点：
 
@@ -64,6 +64,7 @@ priceLiu/book-mall（一个 Git 仓库，推送后云构建可选这一条）
 - **story-web** 容器内 Next 监听 **3003**。
 - **canvas-web** 监听 **3004**；**gateway-web** **3005**；**prompt-optimizer-platform** **3006**（镜像内多阶段构建上游 Vue + Next 壳）。
 - **e-commerce-toolkit** 监听 **3007**；环境变量见 **`deploy/tencent/e-commerce-toolkit.env.example`**（**`MAIN_SITE_ORIGIN`**、**`TOOLS_SSO_*`** 须配在 **e-commerce-toolkit 服务本身**，不是只配 book-mall）；主站须配置 `NEXT_PUBLIC_ECOMMERCE_WEB_ORIGIN`，6a 代付时 `ECOM_PLATFORM_GATEWAY_API_KEY_ID`。
+- **common-tools** 监听 **3010**；**publisher-web** 监听 **3011**。
 - 每个服务绑定各自域名；TLS 在「访问设置」里绑定。
 
 ### 新建 story-web 服务（逐步）
