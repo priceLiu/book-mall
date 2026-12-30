@@ -4,7 +4,7 @@ import type {
   OpenGlobalAssetLibraryOptions,
 } from "./types";
 
-export type AssetLibraryApp = "canvas" | "ecom" | "quick-replica";
+export type AssetLibraryApp = "canvas" | "ecom" | "quick-replica" | "workbench";
 
 export type AssetLibrarySection = "platform" | "shared" | "project";
 
@@ -41,6 +41,8 @@ export type UnifiedAssetPickItem = {
 
 export type OpenAssetLibraryOptions = OpenGlobalAssetLibraryOptions & {
   app: AssetLibraryApp;
+  /** 桌面 XXAI 等无「本项目」Tab */
+  hideProjectSection?: boolean;
   defaultSection?: AssetLibrarySection;
   projectId?: string;
   ecomModule?: string;

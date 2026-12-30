@@ -37,6 +37,7 @@
 | [**15-team-usage-manual.md**](./product/15-team-usage-manual.md) | **团队/公司版使用手册**（开通/成员席位/公共私有库/账单对账/BYOK/FAQ） |
 | [**我的AI空间.md**](./product/我的AI空间.md) | **我的 AI 空间**（个人中心跨应用 Pin、数字人/音频/视频库、合成创作台） |
 | [**AI 空间功能设计文档.md**](./product/AI%20空间功能设计文档.md) | **AI 空间 · 全局资产库与自由画布**（5 整页模板、5 尺寸档位、12 挂件、公开分享页） |
+| [**27-xxai-asset-library-and-publish.md**](./product/27-xxai-asset-library-and-publish.md) | **XXAI 全能工作台**：资产库、画布/电商托管、一键发布桌面端 |
 | [**prompt-optimizer-platform.md**](./product/prompt-optimizer-platform.md) | **提示词优化器**（上游 Vue 接入、Gateway 断直连、工具月费） |
 
 协作需求草案：[**v1.1**](./v1.1)（独立 AI 工具集成 · 试衣间等）。
@@ -75,6 +76,7 @@
 | [**2026-platform-prelaunch-checklist.md**](./plans/2026-platform-prelaunch-checklist.md) | **上线前验收清单**（按 book / tool / canvas / story / gateway 分项） |
 | [**2026-prompt-optimizer-platform-rollout.md**](./plans/2026-prompt-optimizer-platform-rollout.md) | **提示词优化器平台接入**（vendor + Gateway + 薄壳） |
 | [**2026-phase-d-service-fee-billing.md**](./plans/2026-phase-d-service-fee-billing.md) | **Phase D 技术服务费**（任务勾选与验收） |
+| [**xxai-publish-integration-rollout.md**](./plans/xxai-publish-integration-rollout.md) | **XXAI 工作台实施计划**（SSO、资产库、画布/电商托管、发布桌面端） |
 | [mock-payment-checkout.md](./process/mock-payment-checkout.md) | 模拟收银（过渡）：订阅 + 钱包充值、假二维码、`ALLOW_MOCK_PAYMENT` 与安全说明 |
 | [real-payment-integration.md](./process/real-payment-integration.md) | **正式接入支付**（支付宝扫码等）：异步通知、幂等、合规要点 |
 | [2026-05-11-tools-sso-gold-member.md](./plans/2026-05-11-tools-sso-gold-member.md) | v1.1 工具站 SSO + 黄金会员 — 计划与进度 |

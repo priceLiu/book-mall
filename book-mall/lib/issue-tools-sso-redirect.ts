@@ -13,6 +13,7 @@ import {
   requireToolsSsoServerSecret,
 } from "@/lib/sso-tools-env";
 import { sanitizeToolsRedirectPath } from "@/lib/sanitize-tools-redirect-path";
+import { normalizeWorkbenchSsoCallbackUrl } from "@/lib/workbench/workbench-loopback-sso";
 import { userCanAccessEcommerceToolkit } from "@/lib/ecom/ecom-access";
 import { resolveToolsNavKeysForUser } from "@/lib/tool-subscription-entitlements";
 import {
@@ -55,6 +56,7 @@ export async function issueToolsSsoRedirect(opts: {
   app?: PlatformSsoApp;
   /** Phase F：注册第三方 client；redirectUri 须在其 redirectUris 白名单内 */
   clientId?: string;
+  /** workbench 桌面：loopback `/auth/sso/callback`（动态端口） */
   redirectUri?: string;
 }): Promise<IssueToolsSsoResult> {
   try {
@@ -110,7 +112,20 @@ export async function issueToolsSsoRedirect(opts: {
     callbackBase = uri.split("?")[0] ?? uri;
     ssoClientAllowedNavKeys = client.allowedNavKeys;
   } else {
-    callbackBase = `${getPlatformAppPublicOrigin(app) ?? getToolsPublicOrigin()}/auth/sso/callback`;
+    if (app === "workbench" && opts.redirectUri?.trim()) {
+      const normalized = normalizeWorkbenchSsoCallbackUrl(opts.redirectUri);
+      if (!normalized) {
+        return {
+          ok: false,
+          status: 400,
+          error: "redirect_uri 须为 http://127.0.0.1:<端口>/auth/sso/callback",
+          code: "WORKBENCH_REDIRECT_INVALID",
+        };
+      }
+      callbackBase = normalized;
+    } else {
+      callbackBase = `${getPlatformAppPublicOrigin(app) ?? getToolsPublicOrigin()}/auth/sso/callback`;
+    }
     if (!callbackBase.startsWith("http")) {
       return {
         ok: false,

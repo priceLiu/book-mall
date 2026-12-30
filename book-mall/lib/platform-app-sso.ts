@@ -8,6 +8,7 @@ import {
   getQuickReplicaOrigin,
   getStoryWebOrigin,
   getVoiceWebOrigin,
+  getWorkbenchOrigin,
 } from "@/lib/app-web-origins";
 import { getToolsPublicOrigin } from "@/lib/sso-tools-env";
 
@@ -21,7 +22,8 @@ export type PlatformSsoApp =
   | "director"
   | "common-tools"
   | "publisher"
-  | "voice";
+  | "voice"
+  | "workbench";
 
 /** 子应用公网 Origin（SSO callback 重定向目标）。 */
 export function getPlatformAppPublicOrigin(app: PlatformSsoApp): string | null {
@@ -46,6 +48,8 @@ export function getPlatformAppPublicOrigin(app: PlatformSsoApp): string | null {
       return getPublisherWebOrigin().replace(/\/$/, "") || null;
     case "voice":
       return getVoiceWebOrigin().replace(/\/$/, "") || null;
+    case "workbench":
+      return getWorkbenchOrigin().replace(/\/$/, "") || null;
     default:
       return null;
   }
@@ -75,6 +79,9 @@ export function parsePlatformSsoApp(raw: string | null | undefined): PlatformSso
   }
   if (v === "voice" || v === "voice-web" || v === "voice_web") {
     return "voice";
+  }
+  if (v === "workbench" || v === "xxai" || v === "ai-workbench") {
+    return "workbench";
   }
   return "tool";
 }

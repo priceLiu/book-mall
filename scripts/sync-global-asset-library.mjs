@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = join(ROOT, "e-commerce-toolkit/docker-shared/global-asset-library");
-const TARGET_APPS = ["canvas-web", "book-mall", "quick-replica-web"];
+const TARGET_APPS = ["canvas-web", "book-mall", "quick-replica-web", "ai-workbench"];
 
 const FILES = [
   "types.ts",

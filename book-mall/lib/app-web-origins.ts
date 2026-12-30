@@ -108,6 +108,14 @@ export function getVoiceWebOrigin(): string {
   );
 }
 
+/** XXAI 桌面（loopback）；SSO callback 默认端口，实际可经 redirect_uri 覆盖。 */
+export function getWorkbenchOrigin(): string {
+  return trimOrigin(
+    process.env.NEXT_PUBLIC_WORKBENCH_ORIGIN ?? process.env.WORKBENCH_PUBLIC_ORIGIN,
+    "http://127.0.0.1:3119",
+  );
+}
+
 export function buildAppWebUrl(origin: string, path: string): string {
   const base = origin.replace(/\/$/, "");
   if (!path || path === "/") return `${base}/`;

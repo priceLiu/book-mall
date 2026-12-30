@@ -242,6 +242,14 @@ export function UnifiedAssetLibraryDialog({ open, variant, api, options, onClose
 
   if (!open || typeof document === "undefined") return null;
 
+  const visibleSections = useMemo(
+    () =>
+      options.hideProjectSection || !api.fetchProjectItems
+        ? SECTIONS.filter((s) => s !== "project")
+        : SECTIONS,
+    [api.fetchProjectItems, options.hideProjectSection],
+  );
+
   const showKindNav = section !== "project" && catalogNavKinds.length > 1;
 
   return createPortal(
@@ -267,7 +275,7 @@ export function UnifiedAssetLibraryDialog({ open, variant, api, options, onClose
 
         <div className={`flex shrink-0 items-center gap-2 border-b px-4 py-2 ${theme.filterBar}`}>
           <div className={`flex rounded-full p-0.5 ${theme.segmentedTrack}`}>
-            {SECTIONS.map((s) => (
+            {visibleSections.map((s) => (
               <button
                 key={s}
                 type="button"
