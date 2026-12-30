@@ -154,7 +154,8 @@ export function PublisherDownloadPage({ config }: { config: PublisherDownloadCon
           <div>
             <h2 className="text-lg font-semibold">桌面应用</h2>
             <p className="text-sm text-muted-foreground">
-              原生桌面客户端，支持<strong className="font-medium text-foreground">多账号矩阵</strong>
+              主发布台，当前版本 {config.desktopVersion}。原生桌面客户端，支持
+              <strong className="font-medium text-foreground">多账号矩阵</strong>
               （每个平台账号独立会话分区），适合批量分发与代运营场景。
             </p>
           </div>

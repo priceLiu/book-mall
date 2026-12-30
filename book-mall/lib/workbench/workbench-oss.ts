@@ -43,8 +43,14 @@ export async function uploadWorkbenchBuffer(args: {
   const cfgRaw = readOssEnv();
   if ("error" in cfgRaw) throw new Error(cfgRaw.error);
   const key = buildWorkbenchOssKey(args.userId, args.kind, args.ext);
-  const client = createOssClientFrom(cfgRaw);
-  await ossUploadBuffer(client, key, args.buf, args.contentType);
+  const client = await createOssClientFrom(cfgRaw, { timeoutMs: 120_000 });
+  await ossUploadBuffer(client, {
+    key,
+    buf: args.buf,
+    contentType: args.contentType,
+    useMultipart: args.kind === "video",
+    timeoutMs: 120_000,
+  });
   return publicUrl(cfgRaw, key);
 }
 

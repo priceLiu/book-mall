@@ -709,8 +709,8 @@ export default function LibraryPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <EcomPublishDialog
-                  content="从电商工具箱发起的示例发布：请在资产详情中选择具体文案后使用。"
-                  triggerLabel="一键发布（示例）"
+                  content="从电商工具箱发起发布。请确认标题与正文后，打开一键发布桌面端。"
+                  triggerLabel="一键发布"
                 />
                 <Link
                   href="/workflows/drafts"
@@ -1166,6 +1166,15 @@ function LibraryProjectExpandedContent({
                   onPinToAiSpace={() => void onPinAsset(a)}
                   pinnedToAiSpace={pinnedAssetIds.has(a.id)}
                 />
+                <div className="mt-1">
+                  <EcomPublishDialog
+                    title={a.title ?? ""}
+                    content={a.title?.trim() || "来自电商工具箱的作品"}
+                    images={isVideo ? undefined : [a.ossUrl]}
+                    videoUrl={isVideo ? a.ossUrl : undefined}
+                    triggerLabel="一键发布"
+                  />
+                </div>
               </li>
             );
           })}

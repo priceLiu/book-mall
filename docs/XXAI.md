@@ -1,6 +1,6 @@
 # XXAI
 
-> **状态**：独立桌面项目。本机剪辑与录屏可启动。定位已定为 **全能桌面工作台**（剪辑 + 托管画布/电商 + 资产库 + 唤起一键发布桌面端）。Book SSO、画布/电商窗口、发布桌面端主路径按计划实施。  
+> **状态**：独立桌面项目。本机剪辑与录屏可启动。定位已定为 **全能桌面工作台**（剪辑 + 托管画布/电商 + 资产库 + 唤起一键发布桌面端）。Book SSO、画布/电商窗口、发布桌面端主路径已按计划落地。  
 > **管理入口**：Book [`/admin/pending-features`](http://localhost:3000/admin/pending-features) → **待处理**  
 > **独立仓库**：`priceLiu/ai-workbench`（本地目录 `ai-workbench/`，父仓库 `.gitignore` 忽略）  
 > **功能说明**：[`ai-workbench/doc/功能说明.md`](../ai-workbench/doc/功能说明.md)  
@@ -52,11 +52,11 @@ npm start
 | AW-100 | 独立项目与文档 | 本期完成 |
 | AW-101 | 切断作者回传并改自有升级源 | 本期完成 |
 | AW-102 | 自有 GitHub 仓库与首个 Release | 仓库已建；Actions / 首个安装包待发 |
-| AW-103 | Book SSO `app=workbench` 与首页登录 | 待实施（计划 Phase 2） |
+| AW-103 | Book SSO `app=workbench` 与首页登录 | 已落地：loopback `/workbench-open` |
 | AW-104 | Gateway 模型接入（禁止厂商直连） | 待处理 |
-| AW-105 | 资产库读写与成片入库 `workbench/` | 待实施（计划 Phase 2） |
-| AW-106 | 桌面壳托管画布、电商窗口 | 待实施（计划 Phase 3） |
-| AW-107 | 一键发布改唤起 `publisher-desktop` | 待实施（计划 Phase 4）；当前入口仍打开网页门户，属过渡 |
+| AW-105 | 资产库读写与成片入库 `workbench/` | 已落地 |
+| AW-106 | 桌面壳托管画布、电商窗口 | 已落地 |
+| AW-107 | 一键发布改唤起 `publisher-desktop` | 已落地：loopback / 自定义协议；网页门户仅降级 |
 
 ## 5. 变更记录
 

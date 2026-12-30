@@ -17,3 +17,14 @@ export function normalizeWorkbenchSsoCallbackUrl(raw: string): string | null {
     return null;
   }
 }
+
+export function buildWorkbenchLoopbackRedirect(
+  callbackBase: string,
+  accessToken: string,
+  expiresIn: number,
+): string {
+  const url = new URL(callbackBase);
+  url.searchParams.set("access_token", accessToken);
+  url.searchParams.set("expires_in", String(expiresIn));
+  return url.toString();
+}

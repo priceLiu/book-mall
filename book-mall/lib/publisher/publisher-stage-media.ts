@@ -1,4 +1,4 @@
-import { uploadCanvasUserBuffer } from "@/lib/canvas/canvas-oss";
+import { uploadPublisherBuffer } from "@/lib/publisher/publisher-oss";
 
 function isManagedOssUrl(url: string): boolean {
   const base = process.env.OSS_PUBLIC_URL_BASE?.trim().replace(/\/$/, "");
@@ -26,12 +26,12 @@ async function rehostUrl(userId: string, url: string, kind: "image" | "video"): 
   const buf = Buffer.from(await res.arrayBuffer());
   const ct = res.headers.get("content-type") || (kind === "video" ? "video/mp4" : "image/jpeg");
   const ext = extFromContentType(ct, kind === "video" ? "mp4" : "jpg");
-  return uploadCanvasUserBuffer({
+  return uploadPublisherBuffer({
     userId,
+    kind,
     buf,
     contentType: ct,
     ext,
-    preferBucketUrl: true,
   });
 }
 

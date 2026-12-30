@@ -1,9 +1,12 @@
 import { app, BrowserWindow, ipcMain, session, shell, safeStorage } from "electron";
+import { handoffFromProtocolUrl, startHandoffBridge } from "./handoff";
+import type { PublishHandoff } from "@private/publisher-client";
 import * as http from "node:http";
 import * as path from "node:path";
 import * as fs from "node:fs";
 import { buildClientLoginUrl } from "@private/publisher-client";
 import { getPlatformMeta } from "@private/publisher-sync-core";
+import { publishXiaohongshu } from "./xiaohongshu";
 
 const PUBLISHER_WEB =
   process.env.PUBLISHER_WEB_ORIGIN?.trim() || "http://localhost:3011";
@@ -31,6 +34,16 @@ type StoredAuth = {
 
 let mainWindow: BrowserWindow | null = null;
 let accounts: PlatformAccount[] = [];
+let pendingHandoff: PublishHandoff | null = null;
+
+function deliverHandoff(handoff: PublishHandoff) {
+  pendingHandoff = handoff;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.show();
+    mainWindow.focus();
+    mainWindow.webContents.send("handoff-received", handoff);
+  }
+}
 
 function authFilePath(): string {
   return path.join(app.getPath("userData"), "auth.bin");
@@ -185,9 +198,48 @@ async function detectAccountLoginStatus(acct: PlatformAccount): Promise<LoginSta
   }
 }
 
+app.setAsDefaultProtocolClient("publisher-desktop");
+
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, argv) => {
+    const protocolArg = argv.find((a) => a.startsWith("publisher-desktop://"));
+    if (protocolArg) {
+      const handoff = handoffFromProtocolUrl(protocolArg);
+      if (handoff) deliverHandoff(handoff);
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+      mainWindow.focus();
+    }
+  });
+}
+
+app.on("open-url", (event, url) => {
+  event.preventDefault();
+  const handoff = handoffFromProtocolUrl(url);
+  if (handoff) deliverHandoff(handoff);
+});
+
 app.whenReady().then(() => {
+  if (!gotLock) return;
   accounts = loadAccountsFromDisk();
   createMainWindow();
+  startHandoffBridge(app.getPath("userData"), deliverHandoff);
+
+  const protocolArg = process.argv.find((a) => a.startsWith("publisher-desktop://"));
+  if (protocolArg) {
+    const handoff = handoffFromProtocolUrl(protocolArg);
+    if (handoff) deliverHandoff(handoff);
+  }
+
+  ipcMain.handle("get-pending-handoff", () => {
+    const next = pendingHandoff;
+    pendingHandoff = null;
+    return next;
+  });
 
   ipcMain.handle("get-auth", async () => {
     let auth = loadAuth();
@@ -270,7 +322,74 @@ app.whenReady().then(() => {
 
   ipcMain.handle(
     "publish-batch",
-    async (_e, input: { accountIds: string[]; content: string; title?: string }) => {
+    async (
+      _e,
+      input: {
+        accountIds: string[];
+        content: string;
+        title?: string;
+        images?: string[];
+        videoUrl?: string;
+      },
+    ) => {
+      const auth = loadAuth();
+      if (!auth) {
+        return input.accountIds.map((accountId) => ({
+          accountId,
+          ok: false,
+          message: "请先登录 Book",
+        }));
+      }
+
+      let images = input.images ?? [];
+      let videoUrl = input.videoUrl;
+      if (images.length || videoUrl?.trim()) {
+        try {
+          const stage = await fetch(`${BOOK_ORIGIN}/api/sso/tools/publisher/stage-media`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${auth.accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ imageUrls: images, videoUrl }),
+          });
+          const staged = (await stage.json().catch(() => ({}))) as {
+            images?: string[];
+            videoUrl?: string;
+            error?: string;
+          };
+          if (!stage.ok) {
+            throw new Error(staged.error || "素材暂存失败");
+          }
+          if (staged.images) images = staged.images;
+          if (staged.videoUrl) videoUrl = staged.videoUrl;
+        } catch (e) {
+          const message = e instanceof Error ? e.message : "素材暂存失败";
+          return input.accountIds.map((accountId) => ({ accountId, ok: false, message }));
+        }
+      }
+
+      const platforms = [
+        ...new Set(
+          input.accountIds
+            .map((id) => accounts.find((a) => a.id === id)?.platformId)
+            .filter((p): p is string => Boolean(p)),
+        ),
+      ];
+      const jobRes = await fetch(`${BOOK_ORIGIN}/api/sso/tools/publisher/jobs`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${auth.accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ platforms }),
+      });
+      const job = (await jobRes.json().catch(() => ({}))) as { error?: string; jobId?: string };
+      if (!jobRes.ok) {
+        const message = job.error || "无法创建发布任务";
+        return input.accountIds.map((accountId) => ({ accountId, ok: false, message }));
+      }
+
       const results: Array<{ accountId: string; ok: boolean; message?: string }> = [];
       for (const accountId of input.accountIds) {
         const acct = accounts.find((a) => a.id === accountId);
@@ -280,19 +399,48 @@ app.whenReady().then(() => {
         }
         try {
           const win = new BrowserWindow({
-            show: false,
+            show: true,
+            width: 1100,
+            height: 800,
             webPreferences: { partition: acct.partition },
           });
+          if (acct.platformId === "xiaohongshu") {
+            const xhs = await publishXiaohongshu(win, {
+              title: input.title,
+              content: input.content,
+              images,
+              videoUrl,
+            });
+            results.push({
+              accountId,
+              ok: xhs.ok,
+              message: `任务 ${job.jobId}：${xhs.message}`,
+            });
+            continue;
+          }
           await win.loadURL(platformPublishUrl(acct.platformId));
+          const mediaNote = [
+            videoUrl ? `视频：${videoUrl}` : "",
+            images.length ? `图片 ${images.length} 张` : "",
+          ]
+            .filter(Boolean)
+            .join("；");
           await win.webContents.executeJavaScript(`
             (function(){
+              const title = ${JSON.stringify(input.title ?? "")};
+              const content = ${JSON.stringify(input.content)};
+              const titleEl = document.querySelector('input[placeholder*="标题"], input[type="text"]');
+              if (titleEl && title) {
+                titleEl.value = title;
+                titleEl.dispatchEvent(new Event('input', { bubbles: true }));
+              }
               const ta = document.querySelector('textarea, [contenteditable=true]');
               if (ta) {
-                if (ta.tagName === 'TEXTAREA') ta.value = ${JSON.stringify(input.content)};
-                else ta.innerText = ${JSON.stringify(input.content)};
+                if (ta.tagName === 'TEXTAREA') ta.value = content;
+                else ta.innerText = content;
                 ta.dispatchEvent(new Event('input', { bubbles: true }));
               }
-              return Boolean(ta);
+              return Boolean(ta || titleEl);
             })();
           `);
           results.push({
@@ -300,10 +448,9 @@ app.whenReady().then(() => {
             ok: true,
             message:
               acct.platformId === "wechat_mp"
-                ? "公众号为半自动：已填入草稿，请在页面确认发布"
-                : "已尝试填入内容，请确认平台页面状态",
+                ? `任务 ${job.jobId}：公众号为半自动，已填入草稿。${mediaNote}`
+                : `任务 ${job.jobId}：已打开发布页并填入文案。${mediaNote} 请在平台页确认上传与发布。`,
           });
-          win.close();
         } catch (e) {
           results.push({
             accountId,
@@ -315,6 +462,17 @@ app.whenReady().then(() => {
       return results;
     },
   );
+
+  ipcMain.handle("list-library-assets", async () => {
+    const auth = loadAuth();
+    if (!auth) return { ok: false, error: "请先登录 Book", items: [] };
+    const res = await fetch(`${BOOK_ORIGIN}/api/platform/v1/ai-space/assets?perSource=24`, {
+      headers: { Authorization: `Bearer ${auth.accessToken}` },
+    });
+    const data = (await res.json().catch(() => ({}))) as { items?: unknown[]; error?: string };
+    if (!res.ok) return { ok: false, error: data.error || "读取资产库失败", items: [] };
+    return { ok: true, items: data.items ?? [] };
+  });
 });
 
 app.on("window-all-closed", () => {

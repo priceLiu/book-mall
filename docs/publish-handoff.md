@@ -45,7 +45,7 @@ type PublishHandoff = {
 1. 来源应用编码 `PublishHandoff`。
 2. 唤起 `publisher-desktop`：
    - 优先自定义协议：`publisher-desktop://publish?handoff={base64url(JSON)}`
-   - URL 过长时：本机 loopback 或 Book 短时 draft id（实施 Phase 4 落地其一，并回写本节）
+   - URL 过长时：本机 loopback。桌面端启动后把端口写入用户目录 `handoff-bridge.json`，来源应用 `POST http://127.0.0.1:<port>/handoff`
 3. 桌面端预填标题、正文、图、视频，用户确认后申请 `jobTicket` 并执行。
 
 未安装桌面端：提示打开 Book 下载页，不静默改走其它出口。

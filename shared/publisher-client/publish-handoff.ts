@@ -97,3 +97,10 @@ export function buildPublisherPublishUrl(
   params.set("handoff", encodePublishHandoff(handoff));
   return `${base}/publish?${params.toString()}`;
 }
+
+/** 主路径：唤起一键发布桌面端 */
+export function buildPublisherDesktopHandoffUrl(handoff: PublishHandoff): string {
+  const params = new URLSearchParams();
+  params.set("handoff", encodePublishHandoff(handoff));
+  return `publisher-desktop://publish?${params.toString()}`;
+}

@@ -22,6 +22,7 @@ import {
 import { styleLibraryGridClass } from "@/lib/canvas/style-library-card-chrome";
 import type { StoryProAssetRefKind } from "@/lib/canvas/story-pro-character-asset-catalog";
 import { ProjectAssetMediaCard } from "./project-asset-media-card";
+import { openCanvasPublishDesktop } from "@/lib/open-publisher-desktop";
 
 import { useBookMallBaseUrl } from "@/components/book-mall-base-url-provider";
 import { useDialogs } from "@/components/dialogs/dialog-provider";
@@ -446,11 +447,31 @@ export function ProjectAssetsView({
                           })
                       : undefined
                   }
-                  footer={assetRefThumbGrid(
-                    asset.refs,
-                    STORY_PRO_ASSET_REF_KIND_LABELS,
-                    asset.displayName,
-                  )}
+                  footer={
+                    <>
+                      {assetRefThumbGrid(
+                        asset.refs,
+                        STORY_PRO_ASSET_REF_KIND_LABELS,
+                        asset.displayName,
+                      )}
+                      {pickCharacterHeroUrl(asset) ? (
+                        <button
+                          type="button"
+                          className="mt-1 text-[10px] text-emerald-300/90 underline-offset-2 hover:underline"
+                          onClick={() =>
+                            openCanvasPublishDesktop({
+                              title: asset.displayName,
+                              content: asset.displayName,
+                              ossUrl: pickCharacterHeroUrl(asset)!,
+                              kind: "image",
+                            })
+                          }
+                        >
+                          一键发布
+                        </button>
+                      ) : null}
+                    </>
+                  }
                 />
               ))}
             </div>
@@ -483,11 +504,31 @@ export function ProjectAssetsView({
                         })
                     : undefined
                 }
-                footer={assetRefThumbGrid(
-                  asset.refs,
-                  STORY_PRO_SCENE_REF_KIND_LABELS,
-                  asset.displayName,
-                )}
+                footer={
+                  <>
+                    {assetRefThumbGrid(
+                      asset.refs,
+                      STORY_PRO_SCENE_REF_KIND_LABELS,
+                      asset.displayName,
+                    )}
+                    {pickSceneHeroUrl(asset) ? (
+                      <button
+                        type="button"
+                        className="mt-1 text-[10px] text-emerald-300/90 underline-offset-2 hover:underline"
+                        onClick={() =>
+                          openCanvasPublishDesktop({
+                            title: asset.displayName,
+                            content: asset.displayName,
+                            ossUrl: pickSceneHeroUrl(asset)!,
+                            kind: "image",
+                          })
+                        }
+                      >
+                        一键发布
+                      </button>
+                    ) : null}
+                  </>
+                }
               />
             ))}
           </div>

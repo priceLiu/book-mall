@@ -1,5 +1,16 @@
 /** 一键发布 · 客户端 SDK（扩展 / 桌面 / 网页共用） */
 
+export {
+  buildPublisherDesktopHandoffUrl,
+  buildPublisherPublishUrl,
+  decodePublishHandoff,
+  encodePublishHandoff,
+  handoffToSyncPayload,
+  type PublishHandoff,
+  type PublishHandoffAsset,
+  type PublishHandoffSource,
+} from "./publish-handoff";
+
 export type ClientDeviceType = "WEB" | "EXTENSION" | "DESKTOP";
 
 export type ClientAuthTokens = {

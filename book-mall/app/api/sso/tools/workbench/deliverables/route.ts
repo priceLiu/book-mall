@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     const material = await createAiSpaceVideoMaterial({
       userId: auth.userId,
       name: title.slice(0, 120),
-      category: "draft",
+      category: "compose",
       videoUrl,
       durationSec,
       sourceKind: "upload",

@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getPublisherWebOrigin } from "@/lib/app-web-origins";
 import { getPublisherExtensionConnectHref } from "@/lib/publisher/publisher-open-path";
@@ -26,6 +26,7 @@ export type PublisherDownloadConfig = {
   /** 本地构建包是否就绪（public/downloads） */
   hasLocalExtensionZip: boolean;
   hasLocalMacDesktop: boolean;
+  desktopVersion: string;
 };
 
 const EXTENSION_ZIP = "publisher-extension-chrome.zip";
@@ -51,6 +52,18 @@ function linkFromEnv(
     label,
     enabled: Boolean(raw),
   };
+}
+
+function readDesktopVersion(): string {
+  const fromEnv = process.env.PUBLISHER_DESKTOP_VERSION?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const raw = readFileSync(join(process.cwd(), "..", "publisher-desktop", "package.json"), "utf8");
+    const parsed = JSON.parse(raw) as { version?: string };
+    return parsed.version?.trim() || "0.1.0";
+  } catch {
+    return "0.1.0";
+  }
 }
 
 function zipLink(href: string | null, label: string): PublisherDownloadLink {
@@ -111,5 +124,6 @@ export function getPublisherDownloadConfig(): PublisherDownloadConfig {
     },
     hasLocalExtensionZip: Boolean(extZipHref),
     hasLocalMacDesktop: Boolean(macZipHref),
+    desktopVersion: readDesktopVersion(),
   };
 }

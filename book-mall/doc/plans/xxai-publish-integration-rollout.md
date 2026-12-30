@@ -2,7 +2,7 @@
 
 > 需求：[27-xxai-asset-library-and-publish.md](../product/27-xxai-asset-library-and-publish.md)  
 > 契约：[docs/publish-handoff.md](../../../docs/publish-handoff.md)  
-> 状态：需求已定稿，按本计划实施。未勾选项为待做。
+> 状态：按本计划实施。代码项已落地；小红书真机发出与 `publish.ai-code8.com` SSL 仍依赖测试账号与运维。
 
 ## 0. 仓库与提交（强制）
 
@@ -56,14 +56,14 @@ Book              身份、月费、OSS、jobTicket
 
 | # | 任务 | 仓库 | 要点 | 验收 |
 |---|------|------|------|------|
-| 2.1 | `app=workbench` | Monorepo | `parsePlatformSsoApp`、`getWorkbenchOrigin`、re-enter | Book 已登录可签发 workbench code |
-| 2.2 | loopback callback 白名单 | Monorepo | 仅 `http://127.0.0.1:<port>/auth/sso/callback` | 非法 redirect_uri 拒绝 |
-| 2.3 | XXAI SSO 回调与 token 存储 | ai-workbench | 本机 `/auth/sso/callback` 换票；token 存桌面安全存储或本机 API | 登录后 introspect 成功 |
-| 2.4 | 同步 GALD 到 ai-workbench | Monorepo 脚本 | `sync-global-asset-library.mjs` 含 `ai-workbench`；`AssetLibraryApp` 含 `workbench` | `--check` 无 drift |
-| 2.5 | XXAI 资产库 API 客户端 | ai-workbench | Bearer 调 catalog / ai-space assets；无「本项目」Tab | 登录后能列出云资产 |
-| 2.6 | `/library` 挂载选用器 | ai-workbench | 浏览 + 选用插入工程 | 选中图/视频进入当前工程或给出明确下一步 |
-| 2.7 | 入库 API | Monorepo | `POST /api/sso/tools/workbench/deliverables`；OSS `workbench/{userId}/`；登记 `ai_space_video` | 成片出现在 AI 空间/资产库 |
-| 2.8 | XXAI「保存到资产库」 | ai-workbench | 工程栏上传当前版本视频+封面 | 未登录提示登录；成功 toast |
+| 2.1 | `app=workbench` | Monorepo | `parsePlatformSsoApp`、`getWorkbenchOrigin`、re-enter | 完成 |
+| 2.2 | loopback callback 白名单 | Monorepo | 仅 `http://127.0.0.1:<port>/auth/sso/callback` | 完成 |
+| 2.3 | XXAI SSO 回调与 token 存储 | ai-workbench | 本机 `/auth/sso/callback` 换票；token 存本机 API | 完成 |
+| 2.4 | 同步 GALD 到 ai-workbench | Monorepo 脚本 | `sync-global-asset-library.mjs` 含 `ai-workbench`；`AssetLibraryApp` 含 `workbench` | 完成 |
+| 2.5 | XXAI 资产库 API 客户端 | ai-workbench | Bearer 调 catalog / ai-space assets；无「本项目」Tab | 完成 |
+| 2.6 | `/library` 挂载选用器 | ai-workbench | 浏览 + 选用插入工程 | 完成（列表选用 / 一键发布） |
+| 2.7 | 入库 API | Monorepo | `POST /api/sso/tools/workbench/deliverables`；OSS `workbench/{userId}/`；登记 `ai_space_video` | 完成 |
+| 2.8 | XXAI「保存到资产库」 | ai-workbench | 工程栏上传当前版本视频+封面 | 完成 |
 
 **Phase 2 验收**：登录 XXAI → 打开资产库看到画布/电商已有作品 → 将当前成片入库 → 资产库能看到该条。
 
@@ -71,13 +71,13 @@ Book              身份、月费、OSS、jobTicket
 
 | # | 任务 | 仓库 | 要点 | 验收 |
 |---|------|------|------|------|
-| 3.1 | 模块登记 | ai-workbench | `WORKSPACE_MODULES` 增加画布、电商；首页入口 | 首页可点进 |
-| 3.2 | 托管窗口 | ai-workbench | Electron `BrowserWindow` 加载画布/电商 origin；可配置本地/生产 | 窗口内可操作原应用 |
-| 3.3 | origin 白名单 | ai-workbench | 仅画布、电商、Book 登录域；其它外链系统浏览器 | 恶意跳转被拦 |
-| 3.4 | 窗口内 SSO | ai-workbench + Book | 打开前走 `re-enter?app=canvas\|e-commerce` | 已登录 Book 时窗口内已是登录态 |
-| 3.5 | 环境配置 | ai-workbench | `XXAI_CANVAS_ORIGIN` / `XXAI_ECOM_ORIGIN`，默认本地端口 | 改 env 可切生产域 |
-| 3.6 | 画布一键发布 | Monorepo canvas-web | 作品页构造 handoff，`source: canvas`，唤起 desktop | 发布台预填画布素材 |
-| 3.7 | 电商一键发布 | Monorepo ecom | 现有发布入口改为 handoff → desktop；网页对话框降级 | 发布台预填电商素材 |
+| 3.1 | 模块登记 | ai-workbench | `WORKSPACE_MODULES` 增加画布、电商；首页入口 | 完成 |
+| 3.2 | 托管窗口 | ai-workbench | Electron `BrowserWindow` 加载画布/电商 origin；可配置本地/生产 | 完成 |
+| 3.3 | origin 白名单 | ai-workbench | 仅画布、电商、Book 登录域；其它外链系统浏览器 | 完成 |
+| 3.4 | 窗口内 SSO | ai-workbench + Book | 打开前走 `re-enter?app=canvas\|e-commerce` | 完成 |
+| 3.5 | 环境配置 | ai-workbench | `XXAI_CANVAS_ORIGIN` / `XXAI_ECOM_ORIGIN`，默认本地端口 | 完成 |
+| 3.6 | 画布一键发布 | Monorepo canvas-web | 作品页构造 handoff，`source: canvas`，唤起 desktop | 完成 |
+| 3.7 | 电商一键发布 | Monorepo ecom | 现有发布入口改为 handoff → desktop；网页对话框降级 | 完成 |
 
 **Phase 3 验收**：XXAI 内打开画布完成一次出图并在资产库可见；打开电商同理；两边点一键发布都进入发布桌面端。
 
@@ -85,14 +85,14 @@ Book              身份、月费、OSS、jobTicket
 
 | # | 任务 | 仓库 | 要点 | 验收 |
 |---|------|------|------|------|
-| 4.1 | handoff 投递契约 | Monorepo | 自定义协议 `publisher-desktop://publish?handoff=`；超长改本机 loopback 或短时 draft id | 文档与实现一致 |
-| 4.2 | desktop 接收并预填 | publisher-desktop | 解析 handoff，填标题/正文/图/视频，进入发布编辑 | 从 XXAI 点发布后桌面端已预填 |
-| 4.3 | XXAI 唤起 desktop | ai-workbench | 优先协议；未安装则提示 Book 下载页 | 未安装不静默失败 |
-| 4.4 | 素材暂存 OSS | Monorepo | `POST /api/sso/tools/publisher/stage-media`；desktop 发布前把非 OSS URL 换成 OSS | 扩展/桌面能 fetch 成片 |
-| 4.5 | desktop 申请 jobTicket | publisher-desktop | 用已存 client token 调 Book jobs API | 未开通 social-publisher 有明确错误 |
-| 4.6 | 小红书图文 | sync-core + desktop | 账号分区已登录创作者中心 | 测试账号发出一条图文 |
-| 4.7 | 小红书视频 | 同上 | 视频 URL 为 OSS | 测试账号发出一条视频 |
-| 4.8 | 发布台资产库选用 | publisher-desktop | 登录后从 Book 资产库选素材填入草稿 | 不经过 XXAI 也能从库发布 |
+| 4.1 | handoff 投递契约 | Monorepo | 自定义协议 `publisher-desktop://publish?handoff=`；超长改本机 loopback | 完成 |
+| 4.2 | desktop 接收并预填 | publisher-desktop | 解析 handoff，填标题/正文/图/视频，进入发布编辑 | 完成 |
+| 4.3 | XXAI 唤起 desktop | ai-workbench | 优先 loopback / 协议；未安装则提示 Book 下载页 | 完成 |
+| 4.4 | 素材暂存 OSS | Monorepo | `POST /api/sso/tools/publisher/stage-media`；desktop 发布前把非 OSS URL 换成 OSS | 完成（前缀 `publisher/{userId}/`） |
+| 4.5 | desktop 申请 jobTicket | publisher-desktop | 用已存 client token 调 Book jobs API | 完成 |
+| 4.6 | 小红书图文 | sync-core + desktop | 账号分区已登录创作者中心 | 代码已接上传/填稿/点发布；真机发出待测试账号 |
+| 4.7 | 小红书视频 | 同上 | 视频 URL 为 OSS | 代码已接；真机发出待测试账号 |
+| 4.8 | 发布台资产库选用 | publisher-desktop | 登录后从 Book 资产库选素材填入草稿 | 完成 |
 
 **Phase 4 验收**：XXAI 成片 → 发布桌面端 → 小红书视频发出；画布/电商素材同样可发。网页 `:3011` 仅作降级抽测。
 
@@ -100,11 +100,11 @@ Book              身份、月费、OSS、jobTicket
 
 | # | 任务 | 验收 |
 |---|------|------|
-| 5.1 | 发布结果回显 | desktop 展示成功/失败；可选 POST Book 落库 |
-| 5.2 | 安装包与下载页 | Book `/publisher/download` 含 desktop 版本号 |
-| 5.3 | 生产白名单 | XXAI 生产包允许 canvas/ecom/publish 生产域与协议 |
-| 5.4 | `publish.ai-code8.com` SSL | 门户可访问（登录/下载，非 XXAI 主发布） |
-| 5.5 | 文档收口 | 一键发布平台、XXAI、架构表与现网一致 |
+| 5.1 | 发布结果回显 | 完成：desktop 展示成功/失败并写入本机历史 |
+| 5.2 | 安装包与下载页 | 完成：Book `/publisher/download` 含 desktop 版本号 |
+| 5.3 | 生产白名单 | 完成：XXAI 允许 canvas/ecom/Book 生产域与 `publisher-desktop:` 协议 |
+| 5.4 | `publish.ai-code8.com` SSL | 运维项，代码无法代签证书 |
+| 5.5 | 文档收口 | 完成 |
 
 ## 8. 建议实施顺序
 
@@ -141,3 +141,4 @@ Phase 3 与 4.1–4.5 可并行，但 **XXAI 一键发布必须先改到 desktop
 |------|------|
 | 2026-12-30 | 初版（网页门户主路径） |
 | 2026-12-30 | 定稿重写：桌面总台、画布/电商托管、发布桌面端主路径、五期计划 |
+| 2026-12-30 | 全量实施：SSO/资产库/托管窗口/桌面 handoff/小红书脚本/下载页版本号 |

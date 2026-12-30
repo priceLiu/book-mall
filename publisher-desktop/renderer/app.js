@@ -37,6 +37,10 @@ const NAV = [
 let currentRoute = "home";
 let auth = null;
 let accounts = [];
+let draft = { title: "", content: "", images: [], videoUrl: "", source: "" };
+let publishStatus = "";
+let libraryItems = [];
+let publishHistory = [];
 let accountPlatformFilter = "all";
 let accountStatusFilter = "all";
 let accountSearch = "";
@@ -201,7 +205,11 @@ function renderHome() {
             <h3>最近发布</h3>
             <button type="button" class="widget-link" data-go="history">全部 →</button>
           </div>
-          <p class="empty-state">还没有发布记录</p>
+          ${
+            publishHistory.length
+              ? `<p>${escapeHtml(publishHistory[0].title || "未命名")} · ${escapeHtml(publishHistory[0].at)}</p>`
+              : `<p class="empty-state">还没有发布记录</p>`
+          }
         </div>
       </div>
 
@@ -413,11 +421,15 @@ function renderMainContent() {
     case "drafts":
       return renderPlaceholder("草稿", "草稿箱将在发布流程完善后开放。");
     case "history":
-      return renderPlaceholder("历史", "发布历史记录开发中。");
+      return publishHistory.length
+        ? `<section class="panel"><h1>历史</h1>${publishHistory
+            .map((row) => `<p>${escapeHtml(row.at)} · ${escapeHtml(row.title || "未命名")}<br/>${escapeHtml(row.status)}</p>`)
+            .join("")}</section>`
+        : renderPlaceholder("历史", "还没有发布记录。");
     case "publish-dynamic":
-      return renderPlaceholder("发布动态", "动态发布表单开发中；可先添加账号并完成平台登录。");
+      return renderPublishForm("发布图文");
     case "publish-video":
-      return renderPlaceholder("发布视频", "视频发布表单开发中。");
+      return renderPublishForm("发布视频");
     case "publish-article":
       return renderPlaceholder("发布文章", "文章发布表单开发中。");
     case "publish-podcast":
@@ -427,6 +439,50 @@ function renderMainContent() {
     default:
       return renderHome();
   }
+}
+
+function applyHandoff(handoff) {
+  if (!handoff) return;
+  draft.title = handoff.title || "";
+  draft.content = handoff.content || "";
+  draft.source = handoff.source || "";
+  draft.images = (handoff.assets || []).filter((a) => a.kind === "image").map((a) => a.ossUrl);
+  const video = (handoff.assets || []).find((a) => a.kind === "video");
+  draft.videoUrl = video ? video.ossUrl : "";
+  currentRoute = draft.videoUrl ? "publish-video" : "publish-dynamic";
+  renderSidebar();
+  render();
+}
+
+function renderPublishForm(heading) {
+  const accountChecks = accounts
+    .map(
+      (a) =>
+        `<label style="display:block;margin:4px 0"><input type="checkbox" class="pub-account" value="${a.id}" /> ${a.label} · ${a.platformId}</label>`,
+    )
+    .join("");
+  const library = libraryItems
+    .slice(0, 12)
+    .map((raw) => {
+      const resolved = raw.resolved || {};
+      const url = resolved.mediaUrl || "";
+      const title = resolved.title || "作品";
+      const kind = resolved.kind === "video" ? "video" : "image";
+      return `<button type="button" class="link-btn lib-pick" data-url="${escapeHtml(url)}" data-kind="${kind}" data-title="${escapeHtml(title)}">${escapeHtml(title)}</button>`;
+    })
+    .join(" ");
+  return `<section class="panel">
+    <h1>${heading}</h1>
+    ${draft.source ? `<p>内容来自：${draft.source}</p>` : ""}
+    <input id="pub-title" placeholder="标题" value="${escapeHtml(draft.title)}" style="width:100%;margin:8px 0;padding:8px" />
+    <textarea id="pub-content" placeholder="正文" style="width:100%;min-height:140px;padding:8px">${escapeHtml(draft.content)}</textarea>
+    <p>图片：${draft.images.length} · 视频：${draft.videoUrl ? "已带入" : "无"}</p>
+    <div>${accountChecks || "<p>请先在账号页添加并登录平台账号。</p>"}</div>
+    <p>从资产库选用：${library || "登录后可刷新资产库"}</p>
+    <button type="button" id="pub-refresh-lib">刷新资产库</button>
+    <button type="button" id="pub-submit">发布到所选账号</button>
+    ${publishStatus ? `<p>${escapeHtml(publishStatus)}</p>` : ""}
+  </section>`;
 }
 
 function render() {
@@ -466,6 +522,53 @@ function bindMainEvents() {
   document.getElementById("open-download")?.addEventListener("click", (e) => {
     e.preventDefault();
     api.openExternal?.("http://localhost:3000/publisher/download");
+  });
+
+  document.getElementById("pub-refresh-lib")?.addEventListener("click", async () => {
+    const res = await api.listLibraryAssets?.();
+    libraryItems = res?.items || [];
+    if (res?.error) publishStatus = res.error;
+    render();
+  });
+  document.querySelectorAll(".lib-pick").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const url = btn.dataset.url;
+      const kind = btn.dataset.kind;
+      if (!url) return;
+      if (kind === "video") draft.videoUrl = url;
+      else if (!draft.images.includes(url)) draft.images.push(url);
+      if (!draft.title) draft.title = btn.dataset.title || "";
+      if (!draft.content) draft.content = btn.dataset.title || "";
+      render();
+    });
+  });
+  document.getElementById("pub-submit")?.addEventListener("click", async () => {
+    draft.title = document.getElementById("pub-title")?.value || "";
+    draft.content = document.getElementById("pub-content")?.value || "";
+    const accountIds = [...document.querySelectorAll(".pub-account:checked")].map((el) => el.value);
+    if (!draft.content.trim() || accountIds.length === 0) {
+      publishStatus = "请填写正文并选择至少一个账号。";
+      render();
+      return;
+    }
+    publishStatus = "正在提交…";
+    render();
+    const results = await api.publishBatch(
+      accountIds,
+      draft.content,
+      draft.title,
+      draft.images,
+      draft.videoUrl || undefined,
+    );
+    publishStatus = (results || [])
+      .map((r) => `${r.accountId}: ${r.ok ? "成功" : "失败"} ${r.message || ""}`)
+      .join("； ");
+    publishHistory.unshift({
+      at: new Date().toLocaleString(),
+      title: draft.title,
+      status: publishStatus,
+    });
+    render();
   });
 }
 
@@ -671,9 +774,12 @@ async function init() {
     render();
   });
 
+  api.onHandoff?.((handoff) => applyHandoff(handoff));
   await refreshAuth();
   await refreshAccounts();
-  render();
+  const pending = await api.getPendingHandoff?.();
+  if (pending) applyHandoff(pending);
+  else render();
 }
 
 init();

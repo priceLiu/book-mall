@@ -52,6 +52,12 @@ export function getPlatformMeta(id: string): PlatformSyncMeta | undefined {
   return V1_PLATFORMS.find((p) => p.id === id);
 }
 
+export function xiaohongshuPublishUrl(kind: "image" | "video"): string {
+  return kind === "video"
+    ? "https://creator.xiaohongshu.com/publish/publish?target=video"
+    : "https://creator.xiaohongshu.com/publish/publish?target=image";
+}
+
 export type SyncPayload = {
   title?: string;
   content: string;
