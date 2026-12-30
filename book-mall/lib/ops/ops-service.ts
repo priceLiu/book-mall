@@ -4,6 +4,11 @@ import { DEFAULT_OPS_PROJECTS } from "@/lib/ops/ops-defaults";
 import { classifyOpsFailure, fingerprintOf } from "@/lib/ops/ops-classify";
 import { nextOccurrenceCount, normalizeOccurrenceKey, shouldIncrementOccurrence } from "@/lib/ops/ops-occurrence";
 import { notifyOpsWecom } from "@/lib/ops/ops-notify";
+import {
+  shouldResolveVendorBalanceIncident,
+  vendorBalanceFingerprint,
+  vendorBalanceIsLow,
+} from "@/lib/ops/ops-balance-recovery";
 
 const OPEN_STATUSES = ["OPEN", "DIAGNOSING", "FIXING", "TESTING", "FIX_READY", "DEPLOYING"] as const;
 
@@ -166,6 +171,32 @@ async function upsertIncident(input: {
   return created;
 }
 
+async function resolveRecoveredVendorBalanceIncidents(
+  vendors: Awaited<ReturnType<typeof fetchPlatformVendorBalances>>["vendors"],
+) {
+  const rows = vendors ?? [];
+  const open = await prisma.opsIncident.findMany({
+    where: { kind: "VENDOR_BALANCE", status: { in: [...OPEN_STATUSES] } },
+  });
+  let resolved = 0;
+  for (const incident of open) {
+    if (!shouldResolveVendorBalanceIncident(incident.fingerprint, rows)) continue;
+    await prisma.opsIncident.update({
+      where: { id: incident.id },
+      data: { status: "RESOLVED", resolvedAt: new Date() },
+    });
+    await appendOpsLog({
+      incidentId: incident.id,
+      actor: "system",
+      action: "incident.resolve",
+      summary: `${incident.title} 已恢复，关闭工单`,
+      detail: incident.summary,
+    });
+    resolved += 1;
+  }
+  return resolved;
+}
+
 export async function runOpsDetect(opts?: { hours?: number }) {
   await ensureDefaultOpsProjects();
   const hours = opts?.hours ?? 2;
@@ -272,14 +303,12 @@ export async function runOpsDetect(opts?: { hours?: number }) {
   }
 
   const balances = await fetchPlatformVendorBalances();
+  const balanceResolved = await resolveRecoveredVendorBalanceIncidents(balances.vendors);
   for (const row of balances.vendors ?? []) {
-    if (row.status === "pending") continue;
-    const low = typeof row.amount === "number" && row.amount <= 0;
-    if (!low && row.status !== "error") continue;
-    if (row.status === "error") continue;
+    if (!vendorBalanceIsLow(row)) continue;
     await upsertIncident({
       projectId: "book-mall",
-      fingerprint: `book-mall|balance|${row.vendor}`,
+      fingerprint: vendorBalanceFingerprint(row.vendor),
       kind: "VENDOR_BALANCE",
       title: `${row.label} 余额不足`,
       summary: `${row.label} 当前 ${row.display}。请到厂商控制台充值。`,
@@ -296,7 +325,13 @@ export async function runOpsDetect(opts?: { hours?: number }) {
     summary: `探测完成，处理 ${opened} 条指纹`,
   });
 
-  return { opened, failedLogs: failedLogs.length, errors: errors.length, balances };
+  return {
+    opened,
+    balanceResolved,
+    failedLogs: failedLogs.length,
+    errors: errors.length,
+    balances,
+  };
 }
 
 function mapClientSourceToProject(source: string): string {
