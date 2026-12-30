@@ -7,6 +7,7 @@ import * as fs from "node:fs";
 import { buildClientLoginUrl } from "@private/publisher-client";
 import { getPlatformMeta } from "@private/publisher-sync-core";
 import { publishXiaohongshu } from "./xiaohongshu";
+import { restoreWorkbenchIfOpenedFromIt } from "./workbench-return";
 
 const PUBLISHER_WEB =
   process.env.PUBLISHER_WEB_ORIGIN?.trim() || "http://localhost:3011";
@@ -33,16 +34,67 @@ type StoredAuth = {
 };
 
 let mainWindow: BrowserWindow | null = null;
+let loginWindow: BrowserWindow | null = null;
 let accounts: PlatformAccount[] = [];
 let pendingHandoff: PublishHandoff | null = null;
+let openedFromWorkbench = false;
+let returningToWorkbench = false;
+
+function markOpenedFromWorkbench() {
+  openedFromWorkbench = true;
+}
+
+async function returnToWorkbenchIfNeeded() {
+  if (returningToWorkbench || !openedFromWorkbench) return;
+  returningToWorkbench = true;
+  openedFromWorkbench = false;
+  try {
+    await restoreWorkbenchIfOpenedFromIt(true);
+  } finally {
+    returningToWorkbench = false;
+  }
+}
+
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
 
 function deliverHandoff(handoff: PublishHandoff) {
   pendingHandoff = handoff;
+  focusMainWindow();
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.show();
-    mainWindow.focus();
     mainWindow.webContents.send("handoff-received", handoff);
   }
+}
+
+function applyDesktopAuth(auth: StoredAuth) {
+  saveAuth(auth);
+  focusMainWindow();
+  mainWindow?.webContents.send("auth-updated", auth);
+}
+
+function registerProtocolClient() {
+  if (process.defaultApp) {
+    if (process.argv.length >= 2) {
+      app.setAsDefaultProtocolClient("publisher-desktop", process.execPath, [
+        path.resolve(process.argv[1]),
+      ]);
+    }
+    return;
+  }
+  app.setAsDefaultProtocolClient("publisher-desktop");
+}
+
+function applyProtocolUrl(raw: string) {
+  const handoff = handoffFromProtocolUrl(raw);
+  if (handoff && (handoff.content || (handoff.assets && handoff.assets.length > 0))) {
+    deliverHandoff(handoff);
+    return;
+  }
+  focusMainWindow();
 }
 
 function authFilePath(): string {
@@ -51,6 +103,20 @@ function authFilePath(): string {
 
 function accountsFilePath(): string {
   return path.join(app.getPath("userData"), "accounts.json");
+}
+
+async function ensureAuth(): Promise<StoredAuth | null> {
+  let auth = loadAuth();
+  if (!auth) return null;
+  if (auth.expiresAt < Date.now() + 60_000) {
+    const next = await refreshAccessToken(auth.refreshToken);
+    if (next) {
+      saveAuth(next);
+      mainWindow?.webContents.send("auth-updated", next);
+      return next;
+    }
+  }
+  return auth;
 }
 
 function loadAuth(): StoredAuth | null {
@@ -130,6 +196,9 @@ function createMainWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
+  mainWindow.on("close", () => {
+    void returnToWorkbenchIfNeeded();
+  });
 }
 
 async function refreshAccessToken(refreshToken: string): Promise<StoredAuth | null> {
@@ -149,7 +218,35 @@ async function refreshAccessToken(refreshToken: string): Promise<StoredAuth | nu
   };
 }
 
+function allowedPublisherLoginUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    if (url.username || url.password) return false;
+    if (url.protocol !== "http:" && url.protocol !== "https:") return false;
+    const allowed = new Set(
+      [
+        PUBLISHER_WEB,
+        BOOK_ORIGIN,
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3011",
+        "http://127.0.0.1:3011",
+        "https://book.ai-code8.com",
+      ].map((origin) => origin.replace(/\/$/, "")),
+    );
+    return allowed.has(url.origin);
+  } catch {
+    return false;
+  }
+}
+
 function openSystemLogin() {
+  if (loginWindow && !loginWindow.isDestroyed()) {
+    loginWindow.show();
+    loginWindow.focus();
+    return;
+  }
+
   const server = http.createServer(async (req, res) => {
     const u = new URL(req.url ?? "/", "http://127.0.0.1");
     if (u.pathname !== "/callback") {
@@ -173,9 +270,10 @@ function openSystemLogin() {
       saveAuth(auth);
       mainWindow?.webContents.send("auth-updated", auth);
     }
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    res.end("<html><body><p>登录成功，可关闭此页返回桌面端。</p></body></html>");
+    res.writeHead(204);
+    res.end();
     server.close();
+    if (loginWindow && !loginWindow.isDestroyed()) loginWindow.close();
   });
 
   server.listen(0, "127.0.0.1", () => {
@@ -183,7 +281,51 @@ function openSystemLogin() {
     const port = typeof addr === "object" && addr ? addr.port : 0;
     const loopback = `http://127.0.0.1:${port}/callback`;
     const loginUrl = buildClientLoginUrl(PUBLISHER_WEB, "desktop", "/auth/client-callback", loopback);
-    shell.openExternal(loginUrl);
+    const win = new BrowserWindow({
+      parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
+      modal: false,
+      width: 480,
+      height: 720,
+      minWidth: 400,
+      minHeight: 560,
+      title: "登录一键发布",
+      autoHideMenuBar: true,
+      webPreferences: {
+        partition: "persist:publisher-book-login",
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    loginWindow = win;
+
+    const handleCallback = (event: { preventDefault: () => void }, url: string) => {
+      if (!url.startsWith(loopback)) return false;
+      event.preventDefault();
+      void fetch(url).catch(() => {
+        server.close();
+        if (!win.isDestroyed()) win.close();
+      });
+      return true;
+    };
+
+    win.webContents.on("will-navigate", (event, url) => {
+      if (handleCallback(event, url)) return;
+      if (!allowedPublisherLoginUrl(url)) event.preventDefault();
+    });
+    win.webContents.on("will-redirect", (event, url) => {
+      if (handleCallback(event, url)) return;
+      if (!allowedPublisherLoginUrl(url)) event.preventDefault();
+    });
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (allowedPublisherLoginUrl(url)) void win.loadURL(url);
+      return { action: "deny" };
+    });
+    win.on("closed", () => {
+      loginWindow = null;
+      server.close();
+    });
+    void win.loadURL(loginUrl);
   });
 }
 
@@ -198,7 +340,7 @@ async function detectAccountLoginStatus(acct: PlatformAccount): Promise<LoginSta
   }
 }
 
-app.setAsDefaultProtocolClient("publisher-desktop");
+registerProtocolClient();
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -206,34 +348,31 @@ if (!gotLock) {
 } else {
   app.on("second-instance", (_event, argv) => {
     const protocolArg = argv.find((a) => a.startsWith("publisher-desktop://"));
-    if (protocolArg) {
-      const handoff = handoffFromProtocolUrl(protocolArg);
-      if (handoff) deliverHandoff(handoff);
-    }
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.show();
-      mainWindow.focus();
-    }
+    if (protocolArg) applyProtocolUrl(protocolArg);
+    else focusMainWindow();
   });
 }
 
 app.on("open-url", (event, url) => {
   event.preventDefault();
-  const handoff = handoffFromProtocolUrl(url);
-  if (handoff) deliverHandoff(handoff);
+  applyProtocolUrl(url);
 });
 
 app.whenReady().then(() => {
   if (!gotLock) return;
   accounts = loadAccountsFromDisk();
   createMainWindow();
-  startHandoffBridge(app.getPath("userData"), deliverHandoff);
+  startHandoffBridge(
+    app.getPath("userData"),
+    deliverHandoff,
+    focusMainWindow,
+    applyDesktopAuth,
+    () => Boolean(loadAuth()),
+    markOpenedFromWorkbench,
+  );
 
   const protocolArg = process.argv.find((a) => a.startsWith("publisher-desktop://"));
-  if (protocolArg) {
-    const handoff = handoffFromProtocolUrl(protocolArg);
-    if (handoff) deliverHandoff(handoff);
-  }
+  if (protocolArg) applyProtocolUrl(protocolArg);
 
   ipcMain.handle("get-pending-handoff", () => {
     const next = pendingHandoff;
@@ -332,7 +471,7 @@ app.whenReady().then(() => {
         videoUrl?: string;
       },
     ) => {
-      const auth = loadAuth();
+      const auth = await ensureAuth();
       if (!auth) {
         return input.accountIds.map((accountId) => ({
           accountId,
@@ -386,7 +525,10 @@ app.whenReady().then(() => {
       });
       const job = (await jobRes.json().catch(() => ({}))) as { error?: string; jobId?: string };
       if (!jobRes.ok) {
-        const message = job.error || "无法创建发布任务";
+        const message =
+          jobRes.status === 401
+            ? "Book 登录已过期，请重新登录后再发布"
+            : job.error || "无法创建发布任务";
         return input.accountIds.map((accountId) => ({ accountId, ok: false, message }));
       }
 
@@ -464,7 +606,7 @@ app.whenReady().then(() => {
   );
 
   ipcMain.handle("list-library-assets", async () => {
-    const auth = loadAuth();
+    const auth = await ensureAuth();
     if (!auth) return { ok: false, error: "请先登录 Book", items: [] };
     const res = await fetch(`${BOOK_ORIGIN}/api/platform/v1/ai-space/assets?perSource=24`, {
       headers: { Authorization: `Bearer ${auth.accessToken}` },
@@ -475,6 +617,11 @@ app.whenReady().then(() => {
   });
 });
 
+app.on("before-quit", () => {
+  void returnToWorkbenchIfNeeded();
+});
+
 app.on("window-all-closed", () => {
+  void returnToWorkbenchIfNeeded();
   if (process.platform !== "darwin") app.quit();
 });

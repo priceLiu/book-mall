@@ -15,9 +15,9 @@
 XXAI 是用户本机的 **全能工作台**：
 
 - 本机完成通用剪辑、录屏运镜与出片。
-- 登录 Book 后使用全站资产库。
+- 打开 XXAI 时可登录 Book。登录页嵌在 XXAI 窗口内，不打开系统浏览器，也不留下 loopback 回调页。登录后资产库、画布、电商和一键发布共用这次登录。桌面端会静默续签，不会因为短时 tools JWT 在约 10 分钟后掉线。
 - 在独立窗口中打开 **同一套** 画布（`canvas-web`）与电商工具箱（`e-commerce-toolkit`），不另做一套 UI。
-- 「一键发布」唤起 **`publisher-desktop`**，经 [`PublishHandoff`](./publish-handoff.md) 预填草稿。
+- 「一键发布」唤起 **`publisher-desktop`**，经 [`PublishHandoff`](./publish-handoff.md) 预填草稿。从 XXAI 打开后关闭一键发布，会回到 XXAI；单独打开的一键发布关闭后不唤起工作台。
 
 画布、电商、发布桌面端与 XXAI **分仓或分进程**；账号与素材真源在 Book。
 
@@ -29,7 +29,7 @@ XXAI 是用户本机的 **全能工作台**：
 | 产品名 | XXAI |
 | 运行 | 桌面应用，本机 `127.0.0.1` |
 | 画布 / 电商 | 桌面壳托管已部署 Web 应用；禁止把源码搬进 XXAI |
-| 一键发布 | 主路径 `publisher-desktop`；`publisher-web` 只负责登录/下载/降级 |
+| 一键发布 | 主路径 `publisher-desktop`；工作台已登录则直接打开；未安装则提示下载或自动安装；`publisher-web` 只负责登录/下载/降级 |
 | 更新 | 只访问 `priceLiu/ai-workbench` 的 GitHub 清单与 Release |
 | 登录 / 模型 | Book SSO `app=workbench`；生成类能力经 Gateway，禁止厂商直连 |
 | 存储 | 工程与素材默认在本机用户目录 `XXAI`；云入库 OSS 前缀 `workbench/` |
@@ -62,6 +62,8 @@ npm start
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-30 | 从 XXAI 打开的一键发布，关闭后回到工作台；单独打开则不唤起 |
+| 2026-12-30 | Book 登录改在 XXAI 窗口内完成，不再打开系统浏览器回调页 |
 | 2026-12-30 | 定位改为全能桌面工作台；画布/电商托管接入；发布主路径改为桌面端 |
 | 2026-12-28 | 产品名由「AI 工作台」改为 XXAI；Dock、进程与窗口显示 XXAI |
 | 2026-12-26 | 建立独立项目；工作区可见；更新改走自有 GitHub |

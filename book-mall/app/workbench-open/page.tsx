@@ -8,7 +8,6 @@ import {
   buildWorkbenchLoopbackRedirect,
   normalizeWorkbenchSsoCallbackUrl,
 } from "@/lib/workbench/workbench-loopback-sso";
-import { WorkbenchOpenClient } from "./workbench-open-client";
 
 export const metadata: Metadata = {
   title: "正在登录 XXAI…",
@@ -46,10 +45,11 @@ export default async function WorkbenchOpenPage({
     );
   }
 
-  const target = buildWorkbenchLoopbackRedirect(
-    loopback,
-    issued.accessToken,
-    issued.expiresIn,
+  redirect(
+    buildWorkbenchLoopbackRedirect(
+      loopback,
+      issued.accessToken,
+      issued.expiresIn,
+    ),
   );
-  return <WorkbenchOpenClient targetUrl={target} />;
 }

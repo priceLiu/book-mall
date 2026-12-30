@@ -44,11 +44,12 @@ type PublishHandoff = {
 
 1. 来源应用编码 `PublishHandoff`。
 2. 唤起 `publisher-desktop`：
-   - 优先自定义协议：`publisher-desktop://publish?handoff={base64url(JSON)}`
-   - URL 过长时：本机 loopback。桌面端启动后把端口写入用户目录 `handoff-bridge.json`，来源应用 `POST http://127.0.0.1:<port>/handoff`
+   - XXAI 优先本机 loopback：`POST /focus` 打开窗口，`POST /from-workbench` 标记这次由工作台打开，`POST /handoff` 投递草稿。从工作台打开的一键发布关闭后回到 XXAI；单独打开则不唤起。若 XXAI 已登录 Book 而桌面端尚未持有客户端凭证，再经 Book `/api/sso/client/bootstrap` 签发 DESKTOP 会话并 `POST /auth`。开发机上未打包 Electron 的 `publisher-desktop://` 可能被其它同 bundle id 的 Electron 抢走，不能作为 XXAI 主路径。
+   - 浏览器里的画布 / 电商仍可用自定义协议：`publisher-desktop://publish?handoff={base64url(JSON)}`。未打包启动时须把 `process.execPath` 与应用目录一并登记。
+   - 桌面端启动后把端口写入用户目录 `handoff-bridge.json`。
 3. 桌面端预填标题、正文、图、视频，用户确认后申请 `jobTicket` 并执行。
 
-未安装桌面端：提示打开 Book 下载页，不静默改走其它出口。
+未安装桌面端：XXAI 提示下载安装；macOS 可自动下载 Book 安装包并装到用户「应用程序」。不静默改走其它出口。
 
 ### 3.2 降级（网页 + 扩展）
 
@@ -76,3 +77,4 @@ type PublishHandoff = {
 |------|------|
 | 2026-12-30 | 初版：网页 `/publish?handoff=` |
 | 2026-12-30 | 定稿：主路径改为 `publisher-desktop` 协议/loopback；网页为降级 |
+| 2026-12-30 | XXAI 打开桌面端改为 loopback `/focus` 与本机启动，避免自定义协议被其它 Electron 抢走 |

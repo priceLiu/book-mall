@@ -41,6 +41,7 @@ let draft = { title: "", content: "", images: [], videoUrl: "", source: "" };
 let publishStatus = "";
 let libraryItems = [];
 let publishHistory = [];
+let selectedAccountIds = [];
 let accountPlatformFilter = "all";
 let accountStatusFilter = "all";
 let accountSearch = "";
@@ -451,41 +452,93 @@ function applyHandoff(handoff) {
   draft.videoUrl = video ? video.ossUrl : "";
   currentRoute = draft.videoUrl ? "publish-video" : "publish-dynamic";
   renderSidebar();
-  render();
+  render({ preserveForm: true });
+}
+
+function capturePublishDraft() {
+  const titleEl = document.getElementById("pub-title");
+  const contentEl = document.getElementById("pub-content");
+  if (titleEl) draft.title = titleEl.value;
+  if (contentEl) draft.content = contentEl.value;
+  const boxes = [...document.querySelectorAll(".pub-account")];
+  if (boxes.length) {
+    selectedAccountIds = boxes.filter((el) => el.checked).map((el) => el.value);
+  }
+}
+
+function renderSelectedMedia() {
+  const imageCards = draft.images
+    .map(
+      (url, index) => `<figure class="publish-thumb">
+        <img src="${escapeHtml(url)}" alt="已选图片 ${index + 1}" />
+        <button type="button" class="publish-thumb-remove" data-remove-image="${index}" aria-label="移除图片 ${index + 1}">×</button>
+      </figure>`,
+    )
+    .join("");
+  const videoCard = draft.videoUrl
+    ? `<figure class="publish-thumb publish-thumb-video">
+        <video src="${escapeHtml(draft.videoUrl)}" muted playsinline preload="metadata"></video>
+        <button type="button" class="publish-thumb-remove" data-remove-video="1" aria-label="移除视频">×</button>
+      </figure>`
+    : "";
+  if (!imageCards && !videoCard) {
+    return `<p class="publish-meta">尚未选择图片或视频 · 未选图时将用小红书「文字配图」生成封面</p>`;
+  }
+  return `<div class="publish-selected">
+    <p class="publish-meta">已选图片：${draft.images.length} · 视频：${draft.videoUrl ? "已带入" : "无"}</p>
+    <div class="publish-thumbs">${imageCards}${videoCard}</div>
+  </div>`;
+}
+
+function renderLibraryPicks() {
+  const picks = libraryItems.slice(0, 12).map((raw) => {
+    const resolved = raw.resolved || {};
+    const url = resolved.mediaUrl || "";
+    const title = resolved.title || "作品";
+    const kind = resolved.kind === "video" ? "video" : "image";
+    const selected = kind === "video" ? draft.videoUrl === url : draft.images.includes(url);
+    const media =
+      kind === "video"
+        ? `<video src="${escapeHtml(url)}" muted playsinline preload="metadata"></video>`
+        : `<img src="${escapeHtml(url)}" alt="${escapeHtml(title)}" />`;
+    return `<button type="button" class="lib-pick${selected ? " selected" : ""}" data-url="${escapeHtml(url)}" data-kind="${kind}" data-title="${escapeHtml(title)}">
+      <span class="lib-pick-media">${url ? media : ""}</span>
+      <span class="lib-pick-title">${escapeHtml(title)}</span>
+    </button>`;
+  });
+  return picks.join("") || `<span>暂无素材，可先刷新资产库</span>`;
 }
 
 function renderPublishForm(heading) {
   const accountChecks = accounts
     .map(
       (a) =>
-        `<label style="display:block;margin:4px 0"><input type="checkbox" class="pub-account" value="${a.id}" /> ${a.label} · ${a.platformId}</label>`,
+        `<label class="publish-account"><input type="checkbox" class="pub-account" value="${a.id}" ${
+          selectedAccountIds.includes(a.id) ? "checked" : ""
+        } /> ${a.label} · ${a.platformId}</label>`,
     )
     .join("");
-  const library = libraryItems
-    .slice(0, 12)
-    .map((raw) => {
-      const resolved = raw.resolved || {};
-      const url = resolved.mediaUrl || "";
-      const title = resolved.title || "作品";
-      const kind = resolved.kind === "video" ? "video" : "image";
-      return `<button type="button" class="link-btn lib-pick" data-url="${escapeHtml(url)}" data-kind="${kind}" data-title="${escapeHtml(title)}">${escapeHtml(title)}</button>`;
-    })
-    .join(" ");
-  return `<section class="panel">
+  return `<div class="main-scroll">
+    <section class="panel publish-form">
     <h1>${heading}</h1>
     ${draft.source ? `<p>内容来自：${draft.source}</p>` : ""}
-    <input id="pub-title" placeholder="标题" value="${escapeHtml(draft.title)}" style="width:100%;margin:8px 0;padding:8px" />
-    <textarea id="pub-content" placeholder="正文" style="width:100%;min-height:140px;padding:8px">${escapeHtml(draft.content)}</textarea>
-    <p>图片：${draft.images.length} · 视频：${draft.videoUrl ? "已带入" : "无"}</p>
+    <input id="pub-title" class="publish-input" placeholder="标题" value="${escapeHtml(draft.title)}" />
+    <textarea id="pub-content" class="publish-input publish-content" placeholder="正文">${escapeHtml(draft.content)}</textarea>
+    ${renderSelectedMedia()}
     <div>${accountChecks || "<p>请先在账号页添加并登录平台账号。</p>"}</div>
-    <p>从资产库选用：${library || "登录后可刷新资产库"}</p>
-    <button type="button" id="pub-refresh-lib">刷新资产库</button>
-    <button type="button" id="pub-submit">发布到所选账号</button>
-    ${publishStatus ? `<p>${escapeHtml(publishStatus)}</p>` : ""}
-  </section>`;
+    <p class="publish-library-label">从资产库选用</p>
+    <div class="publish-library">${renderLibraryPicks()}</div>
+    <div class="publish-actions">
+      <button type="button" class="btn-secondary" id="pub-refresh-lib">刷新资产库</button>
+      <button type="button" class="btn-primary" id="pub-submit">发布到所选账号</button>
+    </div>
+    ${publishStatus ? `<p class="publish-status">${escapeHtml(publishStatus)}</p>` : ""}
+  </section>
+  </div>`;
 }
 
-function render() {
+function render(options = {}) {
+  if (!options.preserveForm) capturePublishDraft();
   document.getElementById("main-root").innerHTML = renderMainContent();
   bindMainEvents();
   if (currentRoute === "accounts") bindAccountEvents();
@@ -524,7 +577,10 @@ function bindMainEvents() {
     api.openExternal?.("http://localhost:3000/publisher/download");
   });
 
+  document.getElementById("pub-title")?.addEventListener("input", capturePublishDraft);
+  document.getElementById("pub-content")?.addEventListener("input", capturePublishDraft);
   document.getElementById("pub-refresh-lib")?.addEventListener("click", async () => {
+    capturePublishDraft();
     const res = await api.listLibraryAssets?.();
     libraryItems = res?.items || [];
     if (res?.error) publishStatus = res.error;
@@ -535,17 +591,31 @@ function bindMainEvents() {
       const url = btn.dataset.url;
       const kind = btn.dataset.kind;
       if (!url) return;
-      if (kind === "video") draft.videoUrl = url;
-      else if (!draft.images.includes(url)) draft.images.push(url);
+      if (kind === "video") draft.videoUrl = draft.videoUrl === url ? "" : url;
+      else if (draft.images.includes(url)) draft.images = draft.images.filter((item) => item !== url);
+      else draft.images.push(url);
       if (!draft.title) draft.title = btn.dataset.title || "";
       if (!draft.content) draft.content = btn.dataset.title || "";
       render();
     });
   });
+  document.querySelectorAll("[data-remove-image]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const index = Number(btn.dataset.removeImage);
+      if (!Number.isInteger(index)) return;
+      draft.images.splice(index, 1);
+      render();
+    });
+  });
+  document.querySelector("[data-remove-video]")?.addEventListener("click", () => {
+    draft.videoUrl = "";
+    render();
+  });
   document.getElementById("pub-submit")?.addEventListener("click", async () => {
     draft.title = document.getElementById("pub-title")?.value || "";
     draft.content = document.getElementById("pub-content")?.value || "";
-    const accountIds = [...document.querySelectorAll(".pub-account:checked")].map((el) => el.value);
+    capturePublishDraft();
+    const accountIds = selectedAccountIds.slice();
     if (!draft.content.trim() || accountIds.length === 0) {
       publishStatus = "请填写正文并选择至少一个账号。";
       render();
