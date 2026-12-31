@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { UPSTREAM_STORY_CHAT_MAX_TOKENS_THRESHOLD } from "@/lib/gateway/format-fetch-error";
 import { ASSISTANT_NEWS_MAX_TOKENS } from "@/lib/platform-assistant/config";
-import { shouldFallbackPlatformAssistantChat } from "@/lib/platform-assistant/platform-gateway";
+import {
+  extractAssistantChatText,
+  platformAssistantNonThinkingParams,
+  shouldFallbackPlatformAssistantChat,
+} from "@/lib/platform-assistant/platform-gateway";
 
 describe("platform assistant news timeout contract", () => {
   it("uses story-chat max_tokens so Gateway waits up to 10 minutes", () => {
@@ -41,5 +45,61 @@ describe("shouldFallbackPlatformAssistantChat", () => {
     expect(shouldFallbackPlatformAssistantChat(400, "model required")).toBe(
       false,
     );
+  });
+});
+
+describe("extractAssistantChatText", () => {
+  it("reads assistant content and ignores reasoning-only payloads", () => {
+    expect(
+      extractAssistantChatText(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: "",
+                reasoning_content: "先想一想今天的模型发布……",
+              },
+            },
+          ],
+        }),
+      ),
+    ).toBe("");
+  });
+
+  it("reads plain assistant markdown", () => {
+    expect(
+      extractAssistantChatText(
+        JSON.stringify({
+          choices: [{ message: { content: "📰 热闻\n" } }],
+        }),
+      ),
+    ).toBe("📰 热闻");
+  });
+
+  it("joins array text parts", () => {
+    expect(
+      extractAssistantChatText(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: [{ type: "text", text: "📰 热闻" }],
+              },
+            },
+          ],
+        }),
+      ),
+    ).toBe("📰 热闻");
+  });
+});
+
+describe("platformAssistantNonThinkingParams", () => {
+  it("turns thinking off for Qwen3.5 news models", () => {
+    expect(platformAssistantNonThinkingParams("qwen3.5-27b")).toEqual({
+      enable_thinking: false,
+    });
+    expect(platformAssistantNonThinkingParams("qwen3.5-flash")).toEqual({
+      enable_thinking: false,
+    });
   });
 });

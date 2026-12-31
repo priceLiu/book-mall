@@ -217,18 +217,53 @@ export function shouldFallbackPlatformAssistantChat(
   return /连接超时|timeout|timed out|Gateway Time-out|fetch failed/i.test(errText);
 }
 
-function extractAssistantChatText(raw: string): string {
+/**
+ * Qwen3.5 默认开启思考。非流式热闻若思考占满 max_tokens，`content` 会空，
+ * 推理过程在 `reasoning_content`。热闻只要成稿，关闭思考。
+ */
+export function platformAssistantNonThinkingParams(
+  modelKey: string,
+): Record<string, unknown> {
+  const m = modelKey.trim().toLowerCase();
+  if (m.startsWith("deepseek-v4") || m === "deepseek-reasoner") {
+    return { enable_thinking: false, thinking_mode: "disabled" };
+  }
+  return { enable_thinking: false };
+}
+
+function textFromChatContent(content: unknown): string {
+  if (typeof content === "string") return content.trim();
+  if (!Array.isArray(content)) return "";
+  const parts: string[] = [];
+  for (const part of content) {
+    if (typeof part === "string" && part.trim()) {
+      parts.push(part.trim());
+      continue;
+    }
+    if (!part || typeof part !== "object") continue;
+    const p = part as { type?: unknown; text?: unknown };
+    if (p.type === "text" && typeof p.text === "string" && p.text.trim()) {
+      parts.push(p.text.trim());
+    }
+  }
+  return parts.join("\n").trim();
+}
+
+/** 只取 assistant `content`；思考过程不能当热闻正文。 */
+export function extractAssistantChatText(raw: string): string {
+  if (!raw.trim()) return "";
   let parsed: unknown = null;
   try {
-    parsed = raw ? JSON.parse(raw) : null;
+    parsed = JSON.parse(raw);
   } catch {
-    parsed = null;
+    return raw.trim();
   }
-  const choice = (parsed as { choices?: { message?: { content?: string } }[] })
-    ?.choices?.[0];
-  const text =
-    typeof choice?.message?.content === "string" ? choice.message.content : raw;
-  return text.trim();
+  if (!parsed || typeof parsed !== "object") return raw.trim();
+  const choice = (
+    parsed as { choices?: { message?: { content?: unknown } }[] }
+  ).choices?.[0];
+  if (!choice) return "";
+  return textFromChatContent(choice.message?.content);
 }
 
 /** 平台代付：流式对话，返回可直接透传的 SSE ReadableStream。 */
@@ -291,6 +326,7 @@ export async function platformChatCompletion(opts: {
   maxTokens?: number;
   temperature?: number;
   clientPage?: string;
+  disableThinking?: boolean;
 }): Promise<string> {
   const apiKeyId = await resolvePlatformApiKeyId();
   const auth = await resolveGatewayApiKeyById(apiKeyId);
@@ -307,6 +343,7 @@ export async function platformChatCompletion(opts: {
       stream: false,
       max_tokens: opts.maxTokens ?? 1024,
       temperature: opts.temperature ?? 0.5,
+      ...(opts.disableThinking ? platformAssistantNonThinkingParams(model) : {}),
     };
     try {
       const res = await runGatewayV1ChatCompletions({
@@ -318,7 +355,16 @@ export async function platformChatCompletion(opts: {
         },
       });
       if (res.status >= 200 && res.status < 300) {
-        return extractAssistantChatText(res.text);
+        const text = extractAssistantChatText(res.text);
+        if (text) return text;
+        lastErr = "模型返回空内容";
+        if (model !== models.at(-1)) {
+          console.warn(
+            `[platform-assistant] chat model ${model} returned empty content, trying fallback`,
+          );
+          continue;
+        }
+        throw new PlatformAssistantGatewayError("对话失败：模型返回空内容", 502);
       }
       lastErr = res.text;
       if (
