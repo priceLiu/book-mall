@@ -23,8 +23,10 @@ export function homeV2QuickReplicaHref(templateId?: string): string {
   );
 }
 
-/** XXAI（AI 工作台）桌面端完整安装包 */
-export const XXAI_DOWNLOAD_HREF = "https://github.com/priceLiu/ai-workbench/releases";
+/** XXAI 桌面安装包 · OSS 固定地址，每版覆盖上传，不改此 URL */
+const XXAI_DESKTOP_OSS = "https://tool-mall.oss-cn-guangzhou.aliyuncs.com/desktop/xxai";
+export const XXAI_DOWNLOAD_HREF = `${XXAI_DESKTOP_OSS}/XXAI-mac-arm64.dmg`;
+export const XXAI_WINDOWS_DOWNLOAD_HREF = `${XXAI_DESKTOP_OSS}/XXAI-Setup-x64.exe`;
 
 export const HOME_V2_ANCHORS = {
   top: "#top",

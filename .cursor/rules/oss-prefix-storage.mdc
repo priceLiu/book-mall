@@ -15,6 +15,7 @@ alwaysApply: true
 | 电商 | `ecom/` |
 | 一键复刻 | `quick-replica/` |
 | 语音转写 | `voice/{userId}/audio/` 与 `voice/{userId}/records/` |
+| XXAI 安装包 | `desktop/xxai/`（固定文件名，每版覆盖：`XXAI-mac-arm64.dmg`、`XXAI-Setup-x64.exe`） |
 
 禁止把 A 产品对象写进 B 产品前缀。语音不得写入 `canvas/user-upload/`。
 

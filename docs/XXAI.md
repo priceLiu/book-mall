@@ -34,7 +34,7 @@ XXAI 是用户本机的 **全能工作台**：
 | 一键发布 | 主路径 `publisher-desktop`；工作台已登录则直接打开；未安装则提示下载或自动安装；`publisher-web` 只负责登录/下载/降级 |
 | 更新 | 只访问 `priceLiu/ai-workbench` 的 GitHub 清单与 Release |
 | 登录 / 模型 | Book SSO `app=workbench`；生成类能力经 Gateway，禁止厂商直连 |
-| 存储 | 工程与素材默认在本机用户目录 `XXAI`；云入库 OSS 前缀 `workbench/` |
+| 存储 | 工程与素材默认在本机用户目录 `XXAI`；云入库 OSS 前缀 `workbench/`；安装包 `desktop/xxai/`（每版覆盖） |
 
 ## 3. 本地启动
 
@@ -47,13 +47,31 @@ npm start
 
 联调云能力时另起 Book `:3000`；测托管时起画布 `:3004`、电商 `:3007`；测发布时起 `publisher-desktop`。
 
+## 3.1 Book 下载安装包
+
+每版覆盖同一 OSS 对象，Book「下载工作台」URL 不改：
+
+| 平台 | 对象 | 构建 |
+|---|---|---|
+| Mac Apple 芯片 | `desktop/xxai/XXAI-mac-arm64.dmg` | 本机 `npm run build:installer` |
+| Windows x64 | `desktop/xxai/XXAI-Setup-x64.exe` | **必须在 Windows 64 位**上 `npm run build:installer`；或修好 GitHub Actions 账单后跑 `desktop-release.yml` |
+
+```sh
+cd book-mall
+pnpm exec dotenv -e .env.local -- tsx scripts/publish-xxai-desktop.ts --mac ../ai-workbench/release/XXAI-*-mac-arm64.dmg
+# Windows 包打好后再覆盖：
+# pnpm exec dotenv -e .env.local -- tsx scripts/publish-xxai-desktop.ts --win ../ai-workbench/release/windows/XXAI-Setup-*-x64.exe
+```
+
+Mac 不能交叉编译 Windows 安装器。GitHub Actions 目前因账号账单限额无法跑 `windows-2025`。
+
 ## 4. 待处理
 
 | 编号 | 事项 | 状态 |
 |---|---|---|
 | AW-100 | 独立项目与文档 | 本期完成 |
 | AW-101 | 切断作者回传并改自有升级源 | 本期完成 |
-| AW-102 | 自有 GitHub 仓库与首个 Release | 自动更新代码已接；首个带清单的 Release 待发 |
+| AW-102 | 自有 GitHub 仓库与首个 Release | Book 下载走 OSS 固定地址覆盖更新；Mac arm64 已发；Windows 需在 Win 机或修复 Actions 账单后补 |
 | AW-103 | Book SSO `app=workbench` 与首页登录 | 已落地：loopback `/workbench-open` |
 | AW-104 | Gateway 模型接入（禁止厂商直连） | 已落地：设置页读取 `app=workbench` 模型；调用走 Book Gateway |
 | AW-105 | 资产库读写与成片入库 `workbench/` | 已落地：统一选用器，可插入通用剪辑工程 |
@@ -64,6 +82,7 @@ npm start
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-31 | Book「下载工作台」改为 OSS 固定地址 `desktop/xxai/XXAI-mac-arm64.dmg`，之后每版覆盖 |
 | 2026-12-31 | 画布、电商打开时显示过渡动画，避免白屏 |
 | 2026-12-31 | 首页改为对话门户；对话可调用各应用功能 |
 | 2026-12-31 | 托管窗口加固、资产库选用插入工程、Gateway `app=workbench`、安装包自动下载更新 |
