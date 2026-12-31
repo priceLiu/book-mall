@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { XXAI_DOWNLOAD_HREF } from "@/lib/site-home-v2/links";
 
 const DOWNLOADS = [
   {
     name: "XXAI",
     detail: "桌面剪辑与录屏。完整安装包走 GitHub Release；客户端可按清单增量或完整更新。",
-    href: "https://github.com/priceLiu/ai-workbench/releases",
+    href: XXAI_DOWNLOAD_HREF,
     extraHref: "https://raw.githubusercontent.com/priceLiu/ai-workbench/main/upgrade.json",
     extraLabel: "更新清单",
   },

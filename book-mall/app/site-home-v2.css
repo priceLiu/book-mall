@@ -501,6 +501,28 @@ html:has(.home-v2-chrome-shell) body {
   color: #ffffff;
   text-decoration: none !important;
 }
+[data-site-home-v2] .nav-cta-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+}
+[data-site-home-v2] a.apple-nav-link--cta-secondary {
+  min-height: 28px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--apple-nav-link-hover) !important;
+  box-shadow: 0 0 0 1px color-mix(in oklab, white, transparent 70%);
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+[data-site-home-v2] a.apple-nav-link--cta-secondary:hover {
+  background: color-mix(in oklab, white, transparent 88%);
+  color: var(--apple-nav-link-hover);
+  text-decoration: none !important;
+}
 [data-site-home-v2] .nav-links a.is-active,
 [data-site-home-v2] .nav-links a[aria-current="page"],
 [data-site-home-v2] .nav-links .nav-trigger.is-active {
@@ -625,6 +647,22 @@ html:has(.home-v2-chrome-shell) body {
 [data-site-home-v2] .mobile-nav a.apple-nav-link--cta:hover {
   background: var(--accent-hover);
   color: #ffffff;
+}
+[data-site-home-v2] .mobile-nav a.apple-nav-link--cta-secondary {
+  width: auto;
+  align-self: center;
+  margin-top: var(--space-3);
+  min-height: 36px;
+  padding: 8px 18px;
+  font-size: var(--text-sm);
+  justify-content: center;
+  background: transparent;
+  color: var(--apple-nav-link-hover);
+  box-shadow: 0 0 0 1px color-mix(in oklab, white, transparent 70%);
+}
+[data-site-home-v2] .mobile-nav a.apple-nav-link--cta-secondary:hover {
+  background: color-mix(in oklab, white, transparent 88%);
+  color: var(--apple-nav-link-hover);
 }
 
 /* Hero · 两屏：文案屏 + 产品舞台屏（对齐 index.html） */

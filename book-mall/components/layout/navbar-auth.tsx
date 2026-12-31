@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { BOOK_PORTAL_EXTERNAL_LINK_PROPS } from "@/lib/portal-nav";
 import { NavbarSignOutButton } from "./navbar-sign-out-button";
 
 export async function NavbarAuth({
@@ -30,7 +31,11 @@ export async function NavbarAuth({
     return (
       <div className="home-v2-nav-auth">
         {isAdminUser ? (
-          <Link href="/admin" className="apple-nav-link home-v2-auth-hide-mobile">
+          <Link
+            href="/admin"
+            className="apple-nav-link home-v2-auth-hide-mobile"
+            {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}
+          >
             管理后台
           </Link>
         ) : null}
@@ -57,7 +62,9 @@ export async function NavbarAuth({
     return (
       <div className="site-home-nav-auth">
         {isAdminUser ? (
-          <Link href="/admin" className="site-home-nav-action-link">管理后台</Link>
+          <Link href="/admin" className="site-home-nav-action-link" {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}>
+            管理后台
+          </Link>
         ) : null}
         <Link href="/account" className="site-home-nav-action-primary">个人中心</Link>
         <NavbarSignOutButton appearance="site-home" />
@@ -84,7 +91,9 @@ export async function NavbarAuth({
     <div className="flex h-9 flex-wrap items-center justify-end gap-2">
       {isAdminUser ? (
         <Button asChild variant="ghost" size="sm" className="hidden h-9 shrink-0 px-3 sm:inline-flex">
-          <Link href="/admin">管理后台</Link>
+          <Link href="/admin" {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}>
+            管理后台
+          </Link>
         </Button>
       ) : null}
       <Button asChild size="sm" className="shrink-0">

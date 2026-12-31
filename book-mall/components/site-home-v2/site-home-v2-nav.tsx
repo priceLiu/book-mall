@@ -10,6 +10,7 @@ import {
 } from "@/lib/portal-nav";
 import {
   HOME_V2_ANCHORS,
+  XXAI_DOWNLOAD_HREF,
   homeV2CanvasHref,
   homeV2QuickReplicaHref,
 } from "@/lib/site-home-v2/links";
@@ -228,13 +229,22 @@ export function SiteHomeV2Nav({
           <div className="nav-group nav-group--account">
             {authSlot}
             {isAdminShell ? null : (
-              <a
-                className="apple-nav-link apple-nav-link--cta home-v2-auth-hide-mobile"
-                href={homeV2CanvasHref()}
-                {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}
-              >
-                开始创作
-              </a>
+              <span className="nav-cta-pair home-v2-auth-hide-mobile">
+                <a
+                  className="apple-nav-link apple-nav-link--cta"
+                  href={homeV2CanvasHref()}
+                  {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}
+                >
+                  开始创作
+                </a>
+                <a
+                  className="apple-nav-link apple-nav-link--cta-secondary"
+                  href={XXAI_DOWNLOAD_HREF}
+                  {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}
+                >
+                  下载工作台
+                </a>
+              </span>
             )}
           </div>
         </div>
@@ -321,6 +331,14 @@ export function SiteHomeV2Nav({
                   onClick={() => setMobileOpen(false)}
                 >
                   开始创作
+                </a>
+                <a
+                  className="apple-nav-link apple-nav-link--cta-secondary"
+                  href={XXAI_DOWNLOAD_HREF}
+                  {...BOOK_PORTAL_EXTERNAL_LINK_PROPS}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  下载工作台
                 </a>
               </>
             )}

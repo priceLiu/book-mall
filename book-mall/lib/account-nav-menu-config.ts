@@ -162,7 +162,7 @@ export function buildAccountNavMenuGroups(input: {
           href: "/admin",
           label: "管理后台",
           icon: Settings,
-          external: true,
+          openInNewTab: true,
         },
         {
           kind: "link",

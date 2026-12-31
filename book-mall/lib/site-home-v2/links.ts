@@ -23,6 +23,9 @@ export function homeV2QuickReplicaHref(templateId?: string): string {
   );
 }
 
+/** XXAI（AI 工作台）桌面端完整安装包 */
+export const XXAI_DOWNLOAD_HREF = "https://github.com/priceLiu/ai-workbench/releases";
+
 export const HOME_V2_ANCHORS = {
   top: "#top",
   scenes: "#scenes",
