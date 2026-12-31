@@ -302,6 +302,16 @@ export async function listActiveRoutes(): Promise<
   return routes;
 }
 
+function catalogAppTagMatches(tags: string[], appTag: string): boolean {
+  const normalized = tags.map((t) => t.toLowerCase());
+  if (normalized.includes(appTag)) return true;
+  // XXAI 尚未单独上架时，复用已对工具站开放的模型，仍走同一把用户 sk-gw。
+  if (appTag === "workbench") {
+    return normalized.includes("tool") || normalized.includes("canvas");
+  }
+  return false;
+}
+
 export async function listModelsForApp(input: ListModelsForAppInput): Promise<RegistryModelRow[]> {
   const cached = getCachedModelsForApp(input);
   if (cached) return cached;
@@ -382,7 +392,7 @@ export async function listModelsForApp(input: ListModelsForAppInput): Promise<Re
     const seenKeys = new Set<string>();
     const out: RegistryModelRow[] = [];
     for (const { route, catalog } of routes) {
-      if (!catalog.appTags.some((t) => t.toLowerCase() === appTag)) continue;
+      if (!catalogAppTagMatches(catalog.appTags, appTag)) continue;
       if (input.role && catalog.role !== input.role) continue;
       if (!isGatewayProviderBound(input.boundKinds, route.providerKind)) continue;
       if (seenKeys.has(route.modelKey)) continue;
@@ -417,7 +427,7 @@ export async function listModelsForApp(input: ListModelsForAppInput): Promise<Re
   for (const { route, catalog } of routes) {
     // listActiveRoutes 已过滤 catalog.active + gatewayPublished
     if (!catalog.gatewayPublished) continue;
-    if (!catalog.appTags.some((t) => t.toLowerCase() === appTag)) continue;
+    if (!catalogAppTagMatches(catalog.appTags, appTag)) continue;
     if (input.role && catalog.role !== input.role) continue;
 
     const priceRow = priceByCanonical.get(catalog.canonicalKey);

@@ -56,6 +56,7 @@ async function returnToWorkbenchIfNeeded() {
 }
 
 function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) createMainWindow();
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
@@ -198,6 +199,9 @@ function createMainWindow() {
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
   mainWindow.on("close", () => {
     void returnToWorkbenchIfNeeded();
+  });
+  mainWindow.on("closed", () => {
+    mainWindow = null;
   });
 }
 
@@ -624,4 +628,9 @@ app.on("before-quit", () => {
 app.on("window-all-closed", () => {
   void returnToWorkbenchIfNeeded();
   if (process.platform !== "darwin") app.quit();
+});
+
+app.on("activate", () => {
+  if (!app.isReady()) return;
+  focusMainWindow();
 });

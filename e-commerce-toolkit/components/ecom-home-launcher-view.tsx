@@ -381,12 +381,6 @@ export function EcomHomeLauncherBody({
   }, [layouts, phase, contentInsetTop]);
 
   const ecomGrid = layouts.ecom ?? { cols: 5, rows: 4, tilePx: MAX_TILE_PX };
-  const marketingGrid = layouts.marketing ?? { cols: 3, rows: 3, tilePx: MAX_TILE_PX };
-  const gridBlockHeight = Math.max(
-    gridPixelSize(ecomGrid.cols, ecomGrid.rows, ecomGrid.tilePx).h,
-    gridPixelSize(marketingGrid.cols, marketingGrid.rows, marketingGrid.tilePx).h,
-  );
-  const orangeBandHeight = gridBlockHeight + ECOM_HOME_LAUNCHER_BAND_EXTRA_Y_PX * 2;
 
   if (phase === "collapsed") return null;
 
@@ -395,9 +389,10 @@ export function EcomHomeLauncherBody({
       ref={viewportRef}
       className={cn(
         "absolute inset-0 min-h-0 w-full overflow-x-visible overflow-y-hidden",
-        variant === "landing" ? "bg-[var(--ecom-shell-bg)]" : "bg-[var(--ecom-workspace-bg)]",
+        variant === "landing" ? "bg-[var(--ecom-shell-bg)]" : "",
         className,
       )}
+      style={variant === "landing" ? undefined : { backgroundColor: homeOrangeBandBackgroundColor() }}
     >
       <div
         ref={contentRef}
@@ -418,11 +413,10 @@ export function EcomHomeLauncherBody({
         }}
       >
         <div
-          className="pointer-events-none absolute top-1/2 z-0 -translate-y-1/2"
+          className="pointer-events-none absolute inset-y-0 z-0"
           style={{
             left: -bandBleedX.left,
             width: `calc(100% + ${bandBleedX.left + bandBleedX.right}px)`,
-            height: orangeBandHeight,
             backgroundColor: homeOrangeBandBackgroundColor(),
           }}
           aria-hidden

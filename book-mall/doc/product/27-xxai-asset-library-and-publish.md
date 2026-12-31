@@ -137,36 +137,36 @@
 
 - [x] `PublishHandoff` 编解码
 - [x] `publisher-web` 可解析 `?handoff=`（保留为降级）
-- [x] XXAI 有一键发布入口与工程栏交接（**当前仍打开网页门户，待改为桌面端**）
+- [x] XXAI 有一键发布入口与工程栏交接（主路径已改为桌面端）
 
 ### Phase 1 — 定稿文档与契约
 
-- [ ] 本需求、计划、handoff 契约、XXAI / 一键发布说明与架构表口径一致
+- [x] 本需求、计划、handoff 契约、XXAI / 一键发布说明与架构表口径一致
 
 ### Phase 2 — Book SSO 与资产库
 
-- [ ] AW-103：`app=workbench`、loopback callback、XXAI 登录
-- [ ] XXAI `/library` 挂载统一资产库（Bearer）
-- [ ] 成片保存到 `workbench/` 并登记 AI 空间
+- [x] AW-103：`app=workbench`、loopback callback、XXAI 登录
+- [x] XXAI `/library` 挂载统一资产库（Bearer）
+- [x] 成片保存到 `workbench/` 并登记 AI 空间
 
 ### Phase 3 — 画布 / 电商托管进 XXAI
 
-- [ ] XXAI 模块入口 + 独立窗口打开画布、电商
-- [ ] 窗口内 SSO 与 origin 白名单
-- [ ] 画布/电商「一键发布」走同一 handoff
+- [x] XXAI 模块入口 + 独立窗口打开画布、电商
+- [x] 窗口内 SSO 与 origin 白名单
+- [x] 画布/电商「一键发布」走同一 handoff
 
 ### Phase 4 — 发布桌面端主路径 + 小红书 V1
 
-- [ ] `publisher-desktop` 接收 handoff 并预填
-- [ ] XXAI 唤起发布桌面端（未安装则提示下载）
-- [ ] 发布前素材暂存 OSS
-- [ ] 小红书图文 + 视频 E2E
+- [x] `publisher-desktop` 接收 handoff 并预填
+- [x] XXAI 唤起发布桌面端（未安装则提示下载）
+- [x] 发布前素材暂存 OSS
+- [ ] 小红书图文 + 视频 E2E（全面测试阶段，需测试账号）
 
 ### Phase 5 — 生产与体验
 
-- [ ] 发布结果回显；可选 Book 任务记录
-- [ ] 桌面端安装包与 Book 下载页
-- [ ] 生产域名与画布/电商托管白名单
+- [x] 发布结果回显；可选 Book 任务记录
+- [x] 桌面端安装包与 Book 下载页
+- [x] 生产域名与画布/电商托管白名单
 
 ## 9. 变更记录
 
@@ -174,3 +174,4 @@
 |------|------|
 | 2026-12-30 | 初稿（网页门户 + 扩展） |
 | 2026-12-30 | **定稿**：XXAI 为全能桌面总台；画布/电商桌面壳托管同一套 Web；一键发布主路径改为 `publisher-desktop` |
+| 2026-12-31 | 验收勾选与实现同步；后续收口见 28 号需求 |

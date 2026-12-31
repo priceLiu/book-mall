@@ -2008,7 +2008,7 @@ const SEED_ITEMS: {
   },
   {
     title: "AW-102 自有 GitHub 仓库与首个 Release",
-    description: "仓库已建 priceLiu/ai-workbench。待推送 GitHub Actions 工作流，并发布含 mac-update.json / windows-update.json 的首个安装包。",
+    description: "仓库已建 priceLiu/ai-workbench。自动更新代码已接；待发布含 mac-update.json / windows-update.json 的首个安装包。",
     docPath: "docs/XXAI.md",
     sortOrder: 972,
     listKind: "PENDING",
@@ -2019,13 +2019,15 @@ const SEED_ITEMS: {
     docPath: "docs/XXAI.md",
     sortOrder: 973,
     listKind: "PENDING",
+    completed: true,
   },
   {
     title: "AW-104 Gateway 模型接入（禁止厂商直连）",
-    description: "工作台内模型调用改走 Book 关联的 sk-gw 与 Gateway，禁止业务直连厂商。",
+    description: "工作台云端模型走 Book 关联的 sk-gw 与 Gateway，禁止业务直连厂商。本机出片仍用本机 Agent。",
     docPath: "docs/XXAI.md",
     sortOrder: 974,
     listKind: "PENDING",
+    completed: true,
   },
   {
     title: "AW-105 与 Book 素材/账号后续整合",
@@ -2033,6 +2035,7 @@ const SEED_ITEMS: {
     docPath: "docs/XXAI.md",
     sortOrder: 975,
     listKind: "PENDING",
+    completed: true,
   },
   {
     title: "OC-100 运维台独立项目与 PRD",

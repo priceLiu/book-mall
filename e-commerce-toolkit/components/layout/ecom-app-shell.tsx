@@ -184,7 +184,7 @@ export function EcomAppShell({
         >
           <EcomMobileBar bookOrigin={bookOrigin} />
           <EcomAuthBanner />
-          <div className="relative min-h-0 flex-1 overflow-hidden pb-3">
+          <div className={cn("relative min-h-0 flex-1 overflow-hidden", pathname !== "/" && "pb-3")}>
             {children}
             <EcomHomeLauncherChrome />
           </div>

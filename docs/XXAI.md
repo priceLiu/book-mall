@@ -3,10 +3,10 @@
 > **状态**：独立桌面项目。本机剪辑与录屏可启动。定位已定为 **全能桌面工作台**（剪辑 + 托管画布/电商 + 资产库 + 唤起一键发布桌面端）。Book SSO、画布/电商窗口、发布桌面端主路径已按计划落地。  
 > **管理入口**：Book [`/admin/pending-features`](http://localhost:3000/admin/pending-features) → **待处理**  
 > **独立仓库**：`priceLiu/ai-workbench`（本地目录 `ai-workbench/`，父仓库 `.gitignore` 忽略）  
-> **功能说明**：[`ai-workbench/doc/功能说明.md`](../ai-workbench/doc/功能说明.md)  
+> **功能说明**：[`ai-workbench/doc/功能说明.md`](../ai-workbench/doc/功能说明.md) · [`对话门户`](../ai-workbench/doc/对话门户.md)  
 > **部署说明**：[`ai-workbench/doc/部署说明.md`](../ai-workbench/doc/部署说明.md)  
 > **升级机制**：[`ai-workbench/doc/升级机制.md`](../ai-workbench/doc/升级机制.md)  
-> **需求 / 计划**：[`27-xxai-asset-library-and-publish.md`](../book-mall/doc/product/27-xxai-asset-library-and-publish.md) · [`xxai-publish-integration-rollout.md`](../book-mall/doc/plans/xxai-publish-integration-rollout.md)
+> **需求 / 计划**：[`27-xxai-asset-library-and-publish.md`](../book-mall/doc/product/27-xxai-asset-library-and-publish.md) · [`28-xxai-workbench-canvas-ecom-autoupdate.md`](../book-mall/doc/product/28-xxai-workbench-canvas-ecom-autoupdate.md) · [`xxai-publish-integration-rollout.md`](../book-mall/doc/plans/xxai-publish-integration-rollout.md) · [`xxai-workbench-integration-rollout.md`](../book-mall/doc/plans/xxai-workbench-integration-rollout.md)
 
 ---
 
@@ -14,10 +14,12 @@
 
 XXAI 是用户本机的 **全能工作台**：
 
+- 打开 XXAI 后进入新的门户壳。左边是对话列表，右边是流式对话和全部应用入口。对话可以直接调用各应用已登记的功能。打开应用后壳收成左侧竖菜单。竖菜单点最大化回到完整门户，再点一次回到竖菜单。原来的 AI 工作台保留自有功能，作为独立窗口打开。
 - 本机完成通用剪辑、录屏运镜与出片。
 - 打开 XXAI 时可登录 Book。登录页嵌在 XXAI 窗口内，不打开系统浏览器，也不留下 loopback 回调页。登录后资产库、画布、电商和一键发布共用这次登录。桌面端会静默续签，不会因为短时 tools JWT 在约 10 分钟后掉线。
-- 在独立窗口中打开 **同一套** 画布（`canvas-web`）与电商工具箱（`e-commerce-toolkit`），不另做一套 UI。
+- 在独立窗口中打开 **同一套** 画布（`canvas-web`）与电商工具箱（`e-commerce-toolkit`），不另做一套 UI。打开过程显示深色过渡动画，页面就绪后再进入。打开时壳收成左侧竖菜单，关闭最后一个托管窗口后回到工作台。
 - 「一键发布」唤起 **`publisher-desktop`**，经 [`PublishHandoff`](./publish-handoff.md) 预填草稿。从 XXAI 打开后关闭一键发布，会回到 XXAI；单独打开的一键发布关闭后不唤起工作台。
+- 云端模型走 Book 关联的 Gateway；安装包支持自动检查、自动下载校验，确认后重启完成更新。
 
 画布、电商、发布桌面端与 XXAI **分仓或分进程**；账号与素材真源在 Book。
 
@@ -51,17 +53,20 @@ npm start
 |---|---|---|
 | AW-100 | 独立项目与文档 | 本期完成 |
 | AW-101 | 切断作者回传并改自有升级源 | 本期完成 |
-| AW-102 | 自有 GitHub 仓库与首个 Release | 仓库已建；Actions / 首个安装包待发 |
+| AW-102 | 自有 GitHub 仓库与首个 Release | 自动更新代码已接；首个带清单的 Release 待发 |
 | AW-103 | Book SSO `app=workbench` 与首页登录 | 已落地：loopback `/workbench-open` |
-| AW-104 | Gateway 模型接入（禁止厂商直连） | 待处理 |
-| AW-105 | 资产库读写与成片入库 `workbench/` | 已落地 |
-| AW-106 | 桌面壳托管画布、电商窗口 | 已落地 |
+| AW-104 | Gateway 模型接入（禁止厂商直连） | 已落地：设置页读取 `app=workbench` 模型；调用走 Book Gateway |
+| AW-105 | 资产库读写与成片入库 `workbench/` | 已落地：统一选用器，可插入通用剪辑工程 |
+| AW-106 | 桌面壳托管画布、电商窗口 | 已落地：登录后续开、独立 session、聚焦时重新 re-enter |
 | AW-107 | 一键发布改唤起 `publisher-desktop` | 已落地：loopback / 自定义协议；网页门户仅降级 |
 
 ## 5. 变更记录
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-31 | 画布、电商打开时显示过渡动画，避免白屏 |
+| 2026-12-31 | 首页改为对话门户；对话可调用各应用功能 |
+| 2026-12-31 | 托管窗口加固、资产库选用插入工程、Gateway `app=workbench`、安装包自动下载更新 |
 | 2026-12-30 | 从 XXAI 打开的一键发布，关闭后回到工作台；单独打开则不唤起 |
 | 2026-12-30 | Book 登录改在 XXAI 窗口内完成，不再打开系统浏览器回调页 |
 | 2026-12-30 | 定位改为全能桌面工作台；画布/电商托管接入；发布主路径改为桌面端 |

@@ -25,7 +25,9 @@ export async function GET(req: Request) {
       ? "ecom"
       : app === "qr" || app === "quick-replica-web"
         ? "quick-replica"
-        : app;
+        : app === "xxai" || app === "ai-workbench"
+          ? "workbench"
+          : app;
 
   const roleParam = url.searchParams.get("role")?.trim().toUpperCase();
   const sceneKey = url.searchParams.get("sceneKey")?.trim() || undefined;
