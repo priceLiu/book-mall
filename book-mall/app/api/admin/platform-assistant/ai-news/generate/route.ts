@@ -6,7 +6,7 @@ import { runDailyAiNewsGeneration } from "@/lib/platform-assistant/ai-news-servi
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 600;
 
 async function requireAdmin() {
   const session = await getServerSession(authOptions);

@@ -14,11 +14,14 @@ import {
 } from "@/lib/gateway/proxy-common";
 import { buildGatewayInputSummary } from "@/lib/gateway/log-input-summary";
 import {
-  gatewayV1ChatCompletions,
   gatewayV1ChatCompletionsStream,
   gatewayV1Embeddings,
   gatewayV1ClientMeta,
 } from "@/lib/gateway/gateway-v1-http-client";
+import {
+  GatewayV1ChatError,
+  runGatewayV1ChatCompletions,
+} from "@/lib/gateway/gateway-v1-chat-service";
 import { resolveModelChain } from "@/lib/platform-assistant/platform-assistant-model-config-service";
 
 export class PlatformAssistantGatewayError extends Error {
@@ -204,6 +207,30 @@ function isVendorInsufficientBalance(status: number, errText: string): boolean {
   return /insufficient|余额|balance|quota|credit/i.test(errText);
 }
 
+/** 主模型超时 / 502 / 504 / 余额不足时切兜底链（热闻文档：失败走 flash）。 */
+export function shouldFallbackPlatformAssistantChat(
+  status: number,
+  errText: string,
+): boolean {
+  if (isVendorInsufficientBalance(status, errText)) return true;
+  if (status === 408 || status === 502 || status === 504) return true;
+  return /连接超时|timeout|timed out|Gateway Time-out|fetch failed/i.test(errText);
+}
+
+function extractAssistantChatText(raw: string): string {
+  let parsed: unknown = null;
+  try {
+    parsed = raw ? JSON.parse(raw) : null;
+  } catch {
+    parsed = null;
+  }
+  const choice = (parsed as { choices?: { message?: { content?: string } }[] })
+    ?.choices?.[0];
+  const text =
+    typeof choice?.message?.content === "string" ? choice.message.content : raw;
+  return text.trim();
+}
+
 /** 平台代付：流式对话，返回可直接透传的 SSE ReadableStream。 */
 export async function platformChatStream(opts: {
   model: string;
@@ -256,7 +283,7 @@ export async function platformChatStream(opts: {
   );
 }
 
-/** 平台代付：非流式对话，返回 assistant 文本。 */
+/** 平台代付：非流式对话，返回 assistant 文本。进程内直调 Gateway，避免公网自调用被 nginx 504。 */
 export async function platformChatCompletion(opts: {
   model: string;
   fallbackModels?: string[];
@@ -266,6 +293,10 @@ export async function platformChatCompletion(opts: {
   clientPage?: string;
 }): Promise<string> {
   const apiKeyId = await resolvePlatformApiKeyId();
+  const auth = await resolveGatewayApiKeyById(apiKeyId);
+  if (!auth) {
+    throw new PlatformAssistantGatewayError("平台 Gateway Key 无效", 503);
+  }
   const models = resolveModelChain(opts.model, opts.fallbackModels ?? []);
   let lastErr = "";
 
@@ -277,43 +308,55 @@ export async function platformChatCompletion(opts: {
       max_tokens: opts.maxTokens ?? 1024,
       temperature: opts.temperature ?? 0.5,
     };
-    const res = await gatewayV1ChatCompletions({
-      apiKeyId,
-      body,
-      meta: gatewayV1ClientMeta("TOOL", {
-        clientPage: opts.clientPage ?? "platform-assistant/completion",
-      }),
-    });
-    if (res.status >= 200 && res.status < 300) {
-      let parsed: unknown = null;
-      try {
-        parsed = res.text ? JSON.parse(res.text) : null;
-      } catch {
-        parsed = null;
+    try {
+      const res = await runGatewayV1ChatCompletions({
+        auth,
+        body,
+        logMeta: {
+          clientSource: "TOOL",
+          clientPage: opts.clientPage ?? "platform-assistant/completion",
+        },
+      });
+      if (res.status >= 200 && res.status < 300) {
+        return extractAssistantChatText(res.text);
       }
-      const choice = (parsed as { choices?: { message?: { content?: string } }[] })
-        ?.choices?.[0];
-      const text =
-        typeof choice?.message?.content === "string"
-          ? choice.message.content
-          : res.text;
-      return text.trim();
-    }
-    lastErr = res.text;
-    if (isVendorInsufficientBalance(res.status, res.text) && model !== models.at(-1)) {
-      console.warn(
-        `[platform-assistant] chat model ${model} insufficient balance, trying fallback`,
+      lastErr = res.text;
+      if (
+        shouldFallbackPlatformAssistantChat(res.status, res.text) &&
+        model !== models.at(-1)
+      ) {
+        console.warn(
+          `[platform-assistant] chat model ${model} failed HTTP ${res.status}, trying fallback`,
+        );
+        continue;
+      }
+      throw new PlatformAssistantGatewayError(
+        `对话失败 (HTTP ${res.status}): ${res.text.slice(0, 200)}`,
+        502,
       );
-      continue;
+    } catch (e) {
+      if (e instanceof PlatformAssistantGatewayError) throw e;
+      const status = e instanceof GatewayV1ChatError ? e.status : 502;
+      const errText = e instanceof Error ? e.message : String(e);
+      lastErr = errText;
+      if (
+        shouldFallbackPlatformAssistantChat(status, errText) &&
+        model !== models.at(-1)
+      ) {
+        console.warn(
+          `[platform-assistant] chat model ${model} failed: ${errText.slice(0, 160)}, trying fallback`,
+        );
+        continue;
+      }
+      throw new PlatformAssistantGatewayError(
+        `对话失败 (HTTP ${status}): ${errText.slice(0, 200)}`,
+        502,
+      );
     }
-    throw new PlatformAssistantGatewayError(
-      `对话失败 (HTTP ${res.status}): ${res.text.slice(0, 200)}`,
-      502,
-    );
   }
 
   throw new PlatformAssistantGatewayError(
-    `对话失败：厂商余额不足，请稍后再试。${lastErr.slice(0, 120)}`,
+    `对话失败：厂商暂不可用，请稍后再试。${lastErr.slice(0, 120)}`,
     502,
   );
 }

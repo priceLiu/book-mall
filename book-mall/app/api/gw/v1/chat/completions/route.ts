@@ -28,6 +28,8 @@ import {
 import { runGatewayPollWorker } from "@/lib/gateway/poll-service";
 
 export const dynamic = "force-dynamic";
+/** 长文 / 热闻 Chat 可能超过默认网关等待；与 UPSTREAM_STORY_CHAT_TIMEOUT_MS 对齐 */
+export const maxDuration = 600;
 
 export async function POST(request: NextRequest) {
   try {

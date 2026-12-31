@@ -1,6 +1,7 @@
 /** 平台 AI 导览助手 · 运行时配置（检索参数 / 限流；模型见 DB 配置）。 */
 
-export const ASSISTANT_NEWS_MAX_TOKENS = 4096;
+/** 热闻长文输出；须 ≥ 8000，以便 Gateway 走 10 分钟 STORY 超时（默认 180s 不够 qwen3.5-27b 偶发慢响应）。 */
+export const ASSISTANT_NEWS_MAX_TOKENS = 8000;
 
 /** 检索 top-k（提高召回，覆盖跨应用/总览类问题） */
 export const ASSISTANT_TOP_K = 8;

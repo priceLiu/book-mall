@@ -24,6 +24,17 @@ describe("resolveUpstreamChatTimeoutMs", () => {
     expect(ms).toBe(180_000);
   });
 
+  it("uses story timeout for AI news max_tokens 8000", () => {
+    const ms = resolveUpstreamChatTimeoutMs(
+      "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      {
+        method: "POST",
+        body: JSON.stringify({ max_tokens: 8_000 }),
+      },
+    );
+    expect(ms).toBeGreaterThanOrEqual(600_000);
+  });
+
   it("uses createTask timeout for createTask endpoint", () => {
     const ms = resolveUpstreamChatTimeoutMs("https://api.kie.ai/api/v1/createTask", {
       method: "POST",

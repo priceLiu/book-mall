@@ -11,5 +11,6 @@
 | [membership-flags.md](./membership-flags.md) | `getMembershipFlags` 与前台「高级会员状态」 |
 | [admin-access.md](./admin-access.md) | 管理后台路径、角色、`ADMIN_EMAILS` |
 | [admin-billing-and-refunds.md](./admin-billing-and-refunds.md) | 5.3 / 6.3 计费配置、订单与提现审核 |
+| [platform-assistant-ai-news-timeout.md](./platform-assistant-ai-news-timeout.md) | 热闻 Gateway 超时、进程内 Chat、失败兜底 |
 
 新增逻辑文档时：**文件名小写 + 短横线**；在本文 README 表格中增一行。
