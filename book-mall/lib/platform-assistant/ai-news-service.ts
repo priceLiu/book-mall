@@ -100,6 +100,7 @@ export async function generateAiNewsBriefNow(now = new Date()): Promise<string> 
     maxTokens: ASSISTANT_NEWS_MAX_TOKENS,
     temperature: 0.35,
     clientPage: "platform-assistant/ai-news-generate",
+    disableThinking: true,
   });
   if (!content) {
     throw new PlatformAssistantGatewayError("热闻生成结果为空", 502);
