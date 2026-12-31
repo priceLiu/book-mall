@@ -250,16 +250,19 @@ export async function gatewayFetch(
   init: RequestInit,
   ctx?: { hop?: "internal" | "upstream"; providerKind?: string },
 ): Promise<Response> {
-  const reqInit =
+  const timeoutMs =
+    ctx?.hop === "upstream" ? upstreamTimeoutMs(url, init) : 0;
+  const reqInit = () =>
     ctx?.hop === "upstream"
-      ? mergeUpstreamAbortSignal(init, upstreamTimeoutMs(url, init))
+      ? mergeUpstreamAbortSignal(init, timeoutMs)
       : init;
   try {
-    return await fetch(url, reqInit);
+    return await fetch(url, reqInit());
   } catch (e) {
     if (ctx?.hop === "upstream" && isTransientUpstreamConnectError(e)) {
       try {
-        return await fetch(url, reqInit);
+        // 每次重试重建 AbortSignal.timeout，避免复用已 abort 的 signal 立刻失败。
+        return await fetch(url, reqInit());
       } catch (retryErr) {
         throw formatGatewayFetchError(url, retryErr, ctx);
       }

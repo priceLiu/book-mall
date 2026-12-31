@@ -8,7 +8,7 @@ import { authorizeInternalCron } from "@/lib/platform-assistant/internal-cron-au
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 600;
 
 export async function POST(req: NextRequest) {
   const auth = authorizeInternalCron(req);
