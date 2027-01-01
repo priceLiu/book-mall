@@ -10,6 +10,9 @@ import OSS from "ali-oss";
 const KEYS = {
   mac: "desktop/xxai/XXAI-mac-arm64.dmg",
   win: "desktop/xxai/XXAI-Setup-x64.exe",
+  macUpdate: "desktop/xxai/mac-update.json",
+  winUpdate: "desktop/xxai/windows-update.json",
+  upgrade: "desktop/xxai/upgrade.json",
 } as const;
 
 async function upload(
@@ -42,10 +45,16 @@ async function main() {
   const args = process.argv.slice(2);
   const macIdx = args.indexOf("--mac");
   const winIdx = args.indexOf("--win");
+  const macUpdateIdx = args.indexOf("--mac-update");
+  const winUpdateIdx = args.indexOf("--windows-update");
+  const upgradeIdx = args.indexOf("--upgrade");
   const mac = macIdx >= 0 ? args[macIdx + 1] : undefined;
   const win = winIdx >= 0 ? args[winIdx + 1] : undefined;
-  if (!mac && !win) {
-    throw new Error("Usage: --mac <dmg> and/or --win <exe>");
+  const macUpdate = macUpdateIdx >= 0 ? args[macUpdateIdx + 1] : undefined;
+  const winUpdate = winUpdateIdx >= 0 ? args[winUpdateIdx + 1] : undefined;
+  const upgrade = upgradeIdx >= 0 ? args[upgradeIdx + 1] : undefined;
+  if (!mac && !win && !macUpdate && !winUpdate && !upgrade) {
+    throw new Error("Usage: --mac <dmg> and/or --win <exe> and/or --mac-update <json> --windows-update <json> --upgrade <json>");
   }
   const client = new OSS({
     accessKeyId,
@@ -66,6 +75,18 @@ async function main() {
   if (win) {
     await upload(client, KEYS.win, win, "application/octet-stream");
     console.log(`${base}/${KEYS.win}`);
+  }
+  if (macUpdate) {
+    await upload(client, KEYS.macUpdate, macUpdate, "application/json");
+    console.log(`${base}/${KEYS.macUpdate}`);
+  }
+  if (winUpdate) {
+    await upload(client, KEYS.winUpdate, winUpdate, "application/json");
+    console.log(`${base}/${KEYS.winUpdate}`);
+  }
+  if (upgrade) {
+    await upload(client, KEYS.upgrade, upgrade, "application/json");
+    console.log(`${base}/${KEYS.upgrade}`);
   }
 }
 
