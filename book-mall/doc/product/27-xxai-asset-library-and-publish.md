@@ -23,7 +23,7 @@
 | # | 目标 |
 |---|------|
 | G1 | XXAI 是 **全能桌面工作台**：视频制作 + 进入画布/电商 + 资产库 + 一键发布 |
-| G2 | 画布、电商以 **桌面壳托管同一套已部署 Web 应用** 接入 XXAI（独立窗口 + Book SSO），浏览器仍可单独打开同一套 |
+| G2 | 画布、电商以 **桌面壳托管同一套已部署 Web 应用** 接入 XXAI（Tab 视图 + Book SSO），浏览器仍可单独打开同一套 |
 | G3 | 资产库读写经 Book Platform API；画布、电商、XXAI 入库作品共用同一 OSS 真源 |
 | G4 | **一键发布主路径是 `publisher-desktop`**；XXAI / 画布 / 电商用同一份 `PublishHandoff` 唤起发布台 |
 | G5 | 首期打通 **小红书** 图文/视频（桌面端 `publisher-sync-core` 执行） |

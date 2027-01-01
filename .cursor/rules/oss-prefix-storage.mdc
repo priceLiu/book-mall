@@ -34,3 +34,4 @@ alwaysApply: true
 - 新上传未走 Book OSS → 驳回
 - 语音对象不在 `voice/` 前缀 → 驳回
 - 历史只落本地盘、重建即丢 → 驳回
+- XXAI 发版未覆盖 `desktop/xxai/` 固定文件名、或覆盖后未回复用户 → 驳回（见 `xxai-desktop-oss-overwrite.mdc`）

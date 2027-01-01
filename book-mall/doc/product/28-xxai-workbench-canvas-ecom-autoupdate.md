@@ -7,15 +7,15 @@
 
 ## 1. 背景
 
-2026-12-30 已定稿：XXAI 是桌面总台；画布、电商以独立窗口托管同一套 Web；Book 提供登录、资产与准入；一键发布主路径是 `publisher-desktop`。第一轮代码已能打开这些入口。本轮要把工作台收成 **可运行、已集成画布与电商、可自动更新** 的版本，供全面测试。
+2026-12-30 已定稿：XXAI 是桌面总台；画布、电商托管同一套 Web；Book 提供登录、资产与准入；一键发布主路径是 `publisher-desktop`。2027-01-01 起 XXAI 改为 AI 浏览器：单窗口 Tab 托管画布、电商，系统浏览器仍可单独打开。
 
 ## 2. 产品定位（保持不变）
 
 | 产品 | 仓库 | 本轮职责 |
 |------|------|----------|
-| **XXAI** | `priceLiu/ai-workbench` | 桌面总台：本机剪辑、Book 登录、资产库、托管画布/电商、唤起发布、自动更新 |
-| **画布** | Monorepo `canvas-web` | 只维护这一套 Web；XXAI 用独立窗口打开 |
-| **电商工具箱** | Monorepo `e-commerce-toolkit` | 只维护这一套 Web；XXAI 用独立窗口打开 |
+| **XXAI** | `priceLiu/ai-workbench` | AI 浏览器工作台：单窗口 Tab、对话栏、本机剪辑、Book 登录、资产库、托管画布/电商、唤起发布、自动更新 |
+| **画布** | Monorepo `canvas-web` | 只维护这一套 Web；XXAI 用 Tab 打开，系统浏览器仍可单独打开 |
+| **电商工具箱** | Monorepo `e-commerce-toolkit` | 只维护这一套 Web；XXAI 用 Tab 打开，系统浏览器仍可单独打开 |
 | **Book** | `book-mall` | 身份、SSO、资产、Gateway 关联、月费；不把 Book 主站整站嵌进 XXAI |
 | **一键发布桌面端** | `publisher-desktop` | 独立进程；可单独打开 |
 
@@ -35,7 +35,7 @@
 | # | 目标 |
 |---|------|
 | G1 | 打开 XXAI 即可登录 Book；登录页嵌在应用内；会话静默续签 |
-| G2 | XXAI 内打开画布、电商独立窗口，登录态正确，可完成制作 |
+| G2 | XXAI 内以 Tab 打开画布、电商，登录态正确，可完成制作；系统浏览器仍可单独打开 |
 | G3 | 资产库可浏览、选用，并把素材插入通用剪辑工程 |
 | G4 | 画布 / 电商 / XXAI 成片都能经同一 `PublishHandoff` 进入发布桌面端 |
 | G5 | XXAI 云端模型调用走 Book 用户关联的同一把 `sk-gw` 与 Gateway |

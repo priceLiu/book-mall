@@ -1,0 +1,44 @@
+---
+description: XXAI 每次发版必须覆盖 OSS 安装包，完成后必须回复用户
+alwaysApply: true
+---
+
+# XXAI 发版 · OSS 覆盖（强制）
+
+凡 **发布 / 打安装包 / 让 Book 能下载** XXAI（AI 工作台），必须把新包 **覆盖** 到固定 OSS 对象，**禁止**改 Book 下载 URL、禁止用带版本号的新文件名当线上入口。
+
+## 固定对象（同名覆盖）
+
+| 平台 | OSS Key | Book |
+|---|---|---|
+| Mac Apple 芯片 | `desktop/xxai/XXAI-mac-arm64.dmg` | `XXAI_DOWNLOAD_HREF` |
+| Windows x64 | `desktop/xxai/XXAI-Setup-x64.exe` | `XXAI_WINDOWS_DOWNLOAD_HREF` |
+
+公开地址：`https://tool-mall.oss-cn-guangzhou.aliyuncs.com/` + 上表 Key。
+
+## 必须执行
+
+```sh
+cd book-mall
+pnpm exec dotenv -e .env.local -- tsx scripts/publish-xxai-desktop.ts --mac ../ai-workbench/release/XXAI-*-mac-arm64.dmg
+# Windows 包存在时再加： --win ../ai-workbench/release/windows/XXAI-Setup-*-x64.exe
+```
+
+然后 `curl -sI` 对应 URL，确认 **HTTP 200** 且 `Content-Length` 为新包大小。
+
+## 覆盖完成后必须回复用户
+
+不得静默结束。回复须写明：
+
+1. 已覆盖（不是新文件名）
+2. 平台（Mac / Windows）
+3. 公开下载 URL
+4. HEAD 结果（200 + 字节数）
+
+未覆盖 OSS、或未向用户确认覆盖结果，视为发版未完成。
+
+## 禁止
+
+- 上传 `XXAI-1.2.0-mac-arm64.dmg` 之类版本化 Key 当作 Book 下载
+- 改 `book-mall/lib/site-home-v2/links.ts` 里的下载常量来跟版本号
+- 只打 GitHub Release、不覆盖 OSS
