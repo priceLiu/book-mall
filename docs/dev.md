@@ -64,7 +64,8 @@ pnpm dev:all:clean                  # 杀占用端口 + 清各子站 .next + 再
 | common-tools（常用工具） | 3010 | http://localhost:3010 |
 | publisher-web（一键发布） | 3011 | http://localhost:3011 |
 | voice_web 前端 / 后端（语音转写，独立仓库） | 5173 / 3012 | http://localhost:5173 |
-| ai-workbench（XXAI，独立仓库，桌面应用） | 本机 `127.0.0.1` 动态端口 | 不走 `dev:all`；`cd ai-workbench && npm start` |
+| ai-workbench（XXAI 正式版，桌面应用） | 3119 | 应用程序「XXAI」 |
+| ai-workbench（XXAI 开发，独立仓库） | 3129 | 不走 `dev:all`；`cd ai-workbench && npm start`，打开「XXAI Dev」 |
 | ops-console（运维台正式版，桌面应用） | 3013 | 应用程序「运维台」 |
 | ops-console（运维台开发，独立仓库） | 3014 | 不走 `dev:all`；`cd ops-console && npm start` |
 
